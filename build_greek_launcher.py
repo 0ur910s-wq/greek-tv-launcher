@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,7 +72,7 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="42" android:versionName="6.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="43" android:versionName="6.1">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -95,7 +95,7 @@ import android.app.*;import android.content.*;import android.content.pm.*;import
 import java.io.*;import java.net.*;import java.text.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity{
  SharedPreferences sp; boolean dark=true;
- TextView clock,clockSec,clockWeather,topLine,wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wBroadcasts,wRadio,wRemind; MediaPlayer radioPlayer; String radioNow=""; boolean radioPlaying=false;
+ TextView clock,clockSec,clockWeather,topLine,wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wBroadcasts,wRemind;
  List<NewsItem> newsList=new ArrayList<>(),sportList=new ArrayList<>(),scoreList=new ArrayList<>();
  List<BcItem> bcList=new ArrayList<>();
  String fullNews="Φόρτωση…",fullScores="Φόρτωση…",fullGoogle="Φόρτωση…",fullWeather="Φόρτωση…",fullSportNews="Φόρτωση…",fullBroadcasts="Φόρτωση μεταδόσεων…";
@@ -144,7 +144,7 @@ public class MainActivity extends Activity{
  void applyAccent(int i){sp.edit().putInt("accent",i).apply();
   build();tickOnce();loadAll();Toast.makeText(this,"Χρώμα έμφασης: "+accentNames[i],Toast.LENGTH_SHORT).show();}
  protected void onCreate(Bundle s){super.onCreate(s);sp=getSharedPreferences("gr",MODE_PRIVATE);dark=sp.getBoolean("dark",true);if(!sp.getBoolean("theme51",false)){if(sp.getInt("wallpaper",0)==6)sp.edit().putInt("wallpaper",10).putInt("theme",10).apply();sp.edit().putBoolean("theme51",true).apply();}
-  if(!sp.getBoolean("theme52",false)){SharedPreferences.Editor e=sp.edit();if(sp.contains("wallpaper"))e.putInt("wallpaper",Math.min(11,sp.getInt("wallpaper",0)+1));if(sp.contains("theme"))e.putInt("theme",Math.min(11,sp.getInt("theme",0)+1));e.putBoolean("theme52",true).apply();}if(!sp.getBoolean("widgets53",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:new String[]{"radio","remind"})if(!cur.contains(x))o.add(x);for(String x:cur.split(","))if(!x.isEmpty()&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().putBoolean("widgets53",true).apply();}if(!sp.getBoolean("notvhub60",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:cur.split(","))if(!x.isEmpty()&&!x.equals("tvhub")&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().remove("tvhub_url").remove("tvhub_title").remove("tvhub_pos").remove("tvhub_dur").remove("tvhub_history").putBoolean("notvhub60",true).apply();}
+  if(!sp.getBoolean("theme52",false)){SharedPreferences.Editor e=sp.edit();if(sp.contains("wallpaper"))e.putInt("wallpaper",Math.min(11,sp.getInt("wallpaper",0)+1));if(sp.contains("theme"))e.putInt("theme",Math.min(11,sp.getInt("theme",0)+1));e.putBoolean("theme52",true).apply();}if(!sp.getBoolean("widgets53",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:new String[]{"remind"})if(!cur.contains(x))o.add(x);for(String x:cur.split(","))if(!x.isEmpty()&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().putBoolean("widgets53",true).apply();}if(!sp.getBoolean("notvhub60",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:cur.split(","))if(!x.isEmpty()&&!x.equals("tvhub")&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().remove("tvhub_url").remove("tvhub_title").remove("tvhub_pos").remove("tvhub_dur").remove("tvhub_history").putBoolean("notvhub60",true).apply();}if(!sp.getBoolean("noradio61",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:cur.split(","))if(!x.isEmpty()&&!x.equals("radio")&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().remove("radio_last").putBoolean("noradio61",true).apply();}
   fullBroadcasts=sp.getString("broadcastcache","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();}
  boolean lastNotifAccess=false;boolean notifAccessInit=false;
  protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);if(clock!=null)tickOnce();
@@ -186,7 +186,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v6.0",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v6.1",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -256,7 +256,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v6.0 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v6.1 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -293,7 +293,7 @@ public class MainActivity extends Activity{
   focusFx(card,()->{if(id.equals(moveWidgetId)){GradientDrawable mg=glass(true);mg.setStroke(5,Color.rgb(52,211,153));card.setBackground(mg);}else card.setBackground(glass(card.isFocused()));});
   return b;
  }
- String[] defaultWidgetOrder(){return new String[]{"radio","news","sportnews","score","cal","remind","weather","note","mem"};}
+ String[] defaultWidgetOrder(){return new String[]{"news","sportnews","score","cal","remind","weather","note","mem"};}
  List<String> loadWidgetOrder(){
   // v3.2: a saved order is exact — a widget missing from it was
   // removed by the user (Remove) and stays removed until added back.
@@ -311,7 +311,6 @@ public class MainActivity extends Activity{
   if(id.equals("score"))return "Live σκορ";
   if(id.equals("sportnews"))return "Αθλητικές ειδήσεις";
   if(id.equals("weather"))return "Καιρός";
-  if(id.equals("radio"))return "Ραδιόφωνο";
   if(id.equals("remind"))return "Υπενθυμίσεις";
   return id;
  }
@@ -357,7 +356,6 @@ public class MainActivity extends Activity{
    else if(id.equals("score"))wScore=widget(widgetRow,id,"●","LIVE ΣΚΟΡ",Color.rgb(52,211,153),firstLines(fullScores,3),v->showScores());
    else if(id.equals("sportnews"))wSportNews=widget(widgetRow,id,"⚽","ΑΘΛΗΤΙΚΕΣ ΕΙΔΗΣΕΙΣ",Color.rgb(34,197,94),firstLines(fullSportNews,2),v->showNews("Αθλητικές ειδήσεις",sportList,fullSportNews));
    else if(id.equals("weather"))wWeather=widget(widgetRow,id,"☁","ΚΑΙΡΟΣ",Color.rgb(96,200,255),firstLines(fullWeather,2),v->showText("Καιρός",fullWeather));
-   else if(id.equals("radio"))wRadio=widget(widgetRow,id,"♫","ΡΑΔΙΟΦΩΝΟ",Color.rgb(251,146,60),radioBody(),v->showRadio());
    else if(id.equals("remind"))wRemind=widget(widgetRow,id,"⏰","ΥΠΕΝΘΥΜΙΣΕΙΣ",Color.rgb(245,176,65),remindBody(),v->showReminders());
   }
   // + tile so a removed widget can always be added back
@@ -1840,7 +1838,7 @@ public class MainActivity extends Activity{
   String[] items={(isDefaultHome()?"🏠 Αρχική οθόνη: Εγώ ✓":"🏠 Κάνε με αρχική οθόνη"),"⚙ Ρυθμίσεις συσκευής (Android TV)","Περιοχή καιρού: "+weatherPlaceLabel(),"Αγαπημένη ομάδα: "+team(),"Άθλημα: "+sport(),
    "🎨 Θέμα: "+wallNames[themeIdx()],"🖼 Φόντο: "+wallNames[wallIdx()],"✨ Χρώμα έμφασης: "+accentNames[accentIdx()],
    "Προσθήκη εφαρμογής στη μπάρα","Αφαίρεση από τη μπάρα","Επαναφορά μπάρας",
-   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","♫ Ραδιόφωνο","⏰ Υπενθυμίσεις",(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
+   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
   showList("Ρυθμίσεις",items,w->{
    if(w==0)requestHome();
    else if(w==1)openDeviceSettings();
@@ -1864,8 +1862,7 @@ public class MainActivity extends Activity{
    else if(w==14)connectGoogle();
    else if(w==15){sp.edit().remove("gaccount").apply();loadAll();}
    else if(w==16)loadAll();
-   else if(w==17)showRadio();
-   else if(w==18)showReminders();
+   else if(w==17)showReminders();
    else showSimkl();
   });
  }
@@ -3057,7 +3054,7 @@ public class MainActivity extends Activity{
   }
  }
 
- // ================= Simkl / Radio / Reminders =================
+ // ================= Simkl / Reminders =================
  // ---- Simkl (optional): PIN/device connect, token on device only.
  // Needs a free Simkl developer app client_id (simkl.com/settings/
  // developer) because Simkl does not issue tokens without one.
@@ -3512,57 +3509,6 @@ public class MainActivity extends Activity{
     }).start();
    });}).start();
  }
- // ---- Radio widget: Greek stations, plays in background of launcher
- String[][] radioStations={
-  {"ΕΡΑσπορ","https://radiostreaming.ert.gr/ert-erasport"},
-  {"ΕΡΤ Πρώτο Πρόγραμμα","https://radiostreaming.ert.gr/ert-proto"},
-  {"ΕΡΤ Δεύτερο Πρόγραμμα","https://radiostreaming.ert.gr/ert-deftero"},
-  {"Kosmos 93.6 (ΕΡΤ)","https://radiostreaming.ert.gr/ert-kosmos"},
-  {"Μελωδία 99.2","https://stream.radiojar.com/melodia992"},
-  {"Δίεση 101.3","https://stream.radiojar.com/diesi1013"},
-  {"En Lefko 87.7","https://stream.radiojar.com/enlefko877"},
-  {"Pepper 96.6","https://netradio.live24.gr/pepper9660"},
-  {"Red 96.3","https://netradio.live24.gr/red9630"},
-  {"Galaxy 92","https://netradio.live24.gr/galaxy9292"}};
- String radioBody(){
-  if(radioPlaying&&!radioNow.isEmpty())return "▶ Παίζει: "+radioNow+"\nOK: σταθμοί · παύση";
-  String last=sp.getString("radio_last","");
-  return (last.isEmpty()?"Ελληνικοί σταθμοί":last)+"\nOK: επιλογή σταθμού";}
- void showRadio(){
-  List<String> items=new ArrayList<>();
-  if(radioPlaying)items.add("⏸ Παύση — "+radioNow);
-  for(String[] st:radioStations)
-   items.add((radioPlaying&&st[0].equals(radioNow)?"▶ ":"♫ ")+st[0]);
-  items.add("📻 Όλοι οι σταθμοί (Greek Web Radio)");
-  final int off=radioPlaying?1:0;
-  showList("Ραδιόφωνο",items.toArray(new String[0]),w->{
-   if(off==1&&w==0)radioStop();
-   else if(w<off+radioStations.length)radioPlay(radioStations[w-off][0],radioStations[w-off][1]);
-   else showWeb("https://greek-web-radio.pages.dev/","Greek Web Radio");});}
- void radioPlay(final String name,final String url){
-  radioStop();
-  Toast.makeText(this,"♫ "+name+" — φόρτωση…",Toast.LENGTH_SHORT).show();
-  try{
-   radioPlayer=new MediaPlayer();
-   radioPlayer.setAudioAttributes(new AudioAttributes.Builder()
-    .setUsage(AudioAttributes.USAGE_MEDIA)
-    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
-   radioPlayer.setDataSource(url);
-   radioPlayer.setOnPreparedListener(mp->{mp.start();radioPlaying=true;radioNow=name;
-    sp.edit().putString("radio_last",name).apply();
-    if(wRadio!=null)wRadio.setText(radioBody());
-    Toast.makeText(this,"▶ Παίζει: "+name,Toast.LENGTH_SHORT).show();});
-   radioPlayer.setOnErrorListener((mp,what,extra)->{radioPlaying=false;
-    if(wRadio!=null)wRadio.setText(radioBody());
-    Toast.makeText(this,"Ο σταθμός δεν απάντησε τώρα — δοκιμάστε άλλον",Toast.LENGTH_LONG).show();
-    return true;});
-   radioPlayer.prepareAsync();
-  }catch(Exception e){
-   Toast.makeText(this,"Δεν ξεκίνησε ο σταθμός",Toast.LENGTH_LONG).show();}}
- void radioStop(){
-  try{if(radioPlayer!=null){radioPlayer.stop();radioPlayer.release();}}catch(Exception e){}
-  radioPlayer=null;radioPlaying=false;
-  if(wRadio!=null)wRadio.setText(radioBody());}
  // ---- Reminders widget: match + personal, notification on time
  List<String[]> reminderRows(){
   List<String[]> out=new ArrayList<>();
@@ -3646,7 +3592,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','42','--version-name','6.0'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','43','--version-name','6.1'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
