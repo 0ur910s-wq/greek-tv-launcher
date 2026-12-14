@@ -15,7 +15,7 @@ img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectang
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="27" android:versionName="4.5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="28" android:versionName="4.6">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -85,7 +85,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v4.5",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v4.6",12,true,dark?Color.argb(220,170,220,255):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -155,7 +155,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v4.5 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v4.6 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -556,7 +556,7 @@ public class MainActivity extends Activity{
    rowItem.setOnFocusChangeListener((view,f)->{bg.run();
     view.animate().scaleX(f?1.012f:1f).scaleY(f?1.012f:1f).setDuration(180).start();
     if(f)view.post(()->{android.graphics.Rect r=new android.graphics.Rect(0,0,view.getWidth(),view.getHeight());view.requestRectangleOnScreen(r,false);});});
-   rowItem.setOnClickListener(v->openArticle(item.link,item.title));
+   rowItem.setOnClickListener(v->openArticle(item));
    LinearLayout.LayoutParams rp2=new LinearLayout.LayoutParams(-1,-2);rp2.setMargins(0,3,0,3);list.addView(rowItem,rp2);
    View sep=new View(this);sep.setBackgroundColor(dark?Color.argb(34,255,255,255):Color.argb(38,20,60,110));
    list.addView(sep,new LinearLayout.LayoutParams(-1,1));
@@ -564,7 +564,7 @@ public class MainActivity extends Activity{
   }
   sv.addView(list);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout foot=panelFooter(d,null);root.addView(foot);showPanel(d,root);
-  attachSelectable(d,sv,selRows,foot,idx->openArticle(items.get(idx).link,items.get(idx).title));
+  attachSelectable(d,sv,selRows,foot,idx->openArticle(items.get(idx)));
  }
  // v3.7: live-score rows are selectable; OK opens embedded details
  // (score/status/competition/time) and, when the source gives a
@@ -756,19 +756,28 @@ public class MainActivity extends Activity{
   String[] r2=httpFollow(url);
   return publisherUrl(r2[0]);
  }
- void openArticle(String url,String title){
-  if(url==null||url.trim().isEmpty()){Toast.makeText(this,"Δεν υπάρχει σύνδεσμος για αυτή την είδηση",Toast.LENGTH_LONG).show();return;}
-  final String u=url.trim();
+ void openArticle(NewsItem item){
+  if(item==null)return;
+  String url=item.link==null?"":item.link.trim();
+  String title=item.title==null?"Είδηση":item.title;
+  String desc=item.desc==null?"":item.desc.trim();
+  // v4.6: direct Greek RSS feeds carry description/full text.
+  // If we already have real text, show it instantly: never blank,
+  // never dependent on publisher page rendering (Eurohoops etc).
+  if(desc.length()>=240){showReader(title,desc+(item.source.isEmpty()?"":"\n\n— "+item.source),url);return;}
+  if(url.isEmpty()){
+   showReader(title,desc.isEmpty()?title:desc,url);return;}
   Toast.makeText(this,"Φόρτωση άρθρου…",Toast.LENGTH_SHORT).show();
   new Thread(()->{
-   String target=u;
-   try{if(isGoogleNews(u)){String r=resolveGoogleNews(u);if(r!=null)target=r;}}catch(Exception e){}
+   String target=url;
+   try{if(isGoogleNews(url)){String r=resolveGoogleNews(url);if(r!=null)target=r;}}catch(Exception e){}
    String[] reader=null;
    try{reader=fetchReader(target,title);}catch(Exception e){}
    final String ft=target;final String[] fr=reader;
    runOnUiThread(()->{
     if(fr!=null&&fr[1]!=null&&fr[1].trim().length()>80)showReader(fr[0],fr[1],ft);
-    else showReader(title,"Δεν φορτώθηκε το κείμενο του άρθρου αυτή τη στιγμή.\n\nΠατήστε «Άνοιγμα αρχικής σελίδας» παρακάτω για να ανοίξει η σελίδα της πηγής στον ενσωματωμένο browser, ή Πίσω για να διαλέξετε άλλη είδηση.",ft);
+    else if(desc.length()>40)showReader(title,desc+(item.source.isEmpty()?"":"\n\n— "+item.source),ft);
+    else showReader(title,(desc.isEmpty()?"":desc+"\n\n")+"Δεν φορτώθηκε ολόκληρο το κείμενο από την πηγή αυτή τη στιγμή. Πατήστε «Άνοιγμα αρχικής σελίδας» για την αρχική σελίδα, ή Πίσω για άλλη είδηση.",ft);
    });
   }).start();
  }
@@ -811,6 +820,69 @@ public class MainActivity extends Activity{
    return new String[]{title,out.toString().trim()};
   }catch(Exception e){return null;}
  }
+ String[] fetchReaderWp(String url,String fallbackTitle){
+  // WordPress sites (Eurohoops, in.gr, many Greek portals):
+  // REST API by slug returns full content.rendered, no JS/consent.
+  try{
+   Uri u=Uri.parse(url);List<String> seg=u.getPathSegments();
+   String slug="";for(int i=seg.size()-1;i>=0;i--){String x=seg.get(i);
+    if(!x.isEmpty()&&!x.matches("[0-9]+")){slug=x;break;}}
+   if(slug.isEmpty())return null;
+   String base=u.getScheme()+"://"+u.getHost();
+   String[] eps={base+"/wp-json/wp/v2/posts?slug="+URLEncoder.encode(slug,"UTF-8"),
+                 base+"/wp-json/wp/v2/search?search="+URLEncoder.encode(slug.replace('-',' '),"UTF-8")+"&per_page=1"};
+   for(String ep:eps){
+    String[] r=httpFollowBody(ep);String j=r[1]==null?"":r[1].trim();
+    if(!j.startsWith("["))continue;
+    JSONArray a=new JSONArray(j);if(a.length()==0)continue;
+    JSONObject o=a.getJSONObject(0);
+    String title=fallbackTitle;
+    JSONObject tt=o.optJSONObject("title");
+    if(tt!=null){String t=cleanHtmlText(tt.optString("rendered",""));if(t.length()>8)title=t;}
+    String body="";
+    JSONObject cc=o.optJSONObject("content");
+    if(cc!=null)body=htmlToParagraphs(cc.optString("rendered",""));
+    if(body.length()<200){JSONObject ex=o.optJSONObject("excerpt");
+     if(ex!=null)body=htmlToParagraphs(ex.optString("rendered",""));}
+    if(body.length()>=200)return new String[]{title,body};
+   }
+  }catch(Exception e){}
+  return null;
+ }
+ String[] fetchReaderAmp(String url,String fallbackTitle){
+  String[] vars={url+(url.endsWith("/")?"amp/":"/amp/"),url+(url.contains("?")?"&output=1":"?output=1"),url+(url.contains("?")?"&amp=1":"?amp=1")};
+  for(String v:vars){
+   try{String[] r=httpFollowBody(v);String html=r[1]==null?"":r[1];
+    if(html.length()<800)continue;
+    String body=htmlToParagraphs(html.replaceAll("(?is)<(script|style|nav|header|footer|aside)[^>]*>.*?</\\1>"," "));
+    if(body.length()>=350)return new String[]{fallbackTitle,body};
+   }catch(Exception e){}
+  }
+  return null;
+ }
+ String htmlToParagraphs(String h){
+  if(h==null)return "";
+  String t=h.replaceAll("(?is)<br\\s*/?>","\n")
+   .replaceAll("(?is)</(p|h2|h3|li|div|blockquote)>","\n\n");
+  t=cleanHtmlTextKeepLines(t);
+  StringBuilder out=new StringBuilder();java.util.HashSet<String> seen=new java.util.HashSet<>();
+  for(String raw:t.split("\n")){
+   String l=raw.trim();
+   if(l.length()<25)continue;
+   String low=l.toLowerCase(new Locale("el"));
+   if(low.contains("cookies")||low.startsWith("διαβάστε")&&l.length()<90)continue;
+   if(seen.contains(l))continue;seen.add(l);
+   if(out.length()>0)out.append("\n\n");out.append(l);
+   if(out.length()>14000)break;
+  }
+  return out.toString().trim();
+ }
+ String cleanHtmlTextKeepLines(String h){
+  String t=h.replaceAll("(?is)<script.*?</script>"," ").replaceAll("(?is)<style.*?</style>"," ")
+   .replaceAll("(?is)<[^>]+>"," ");
+  try{t=android.text.Html.fromHtml(t.replace("\n","<br>")).toString();}catch(Exception e){}
+  return t.replace('\u00a0',' ').replaceAll("[ \\t]+"," ");
+ }
  String[] fetchReader(String url,String fallbackTitle){
   // v4.5 BUGFIX: httpFollow() stopped at the first publisher
   // redirect and returned an EMPTY body, so extraction failed and
@@ -818,7 +890,10 @@ public class MainActivity extends Activity{
   // redirect and actually download the article page.
   String[] r=httpFollowBody(url);
   String html=r[1]==null?"":r[1];
-  if(html.length()<500)return fetchReaderJina(url,fallbackTitle);
+  if(html.length()<500){
+   String[] wp=fetchReaderWp(url,fallbackTitle);if(wp!=null)return wp;
+   String[] amp=fetchReaderAmp(url,fallbackTitle);if(amp!=null)return amp;
+   return fetchReaderJina(url,fallbackTitle);}
   String title=fallbackTitle==null?"Είδηση":fallbackTitle;
   java.util.regex.Matcher og=java.util.regex.Pattern.compile("(?is)property=\"og:title\"[^>]*content=\"([^\"]+)\"").matcher(html);
   if(og.find()){String t=cleanHtmlText(og.group(1));if(t.length()>8)title=t;}
@@ -855,6 +930,12 @@ public class MainActivity extends Activity{
    if(ogd.find()){String dd=cleanHtmlText(ogd.group(1));
     if(dd.length()>60&&!out.toString().contains(dd.substring(0,Math.min(40,dd.length()))))
      out.insert(0,dd+(out.length()>0?"\n\n":""));}
+  }
+  if(out.length()<900){
+   String[] wp=fetchReaderWp(url,title);
+   if(wp!=null&&wp[1].length()>out.length())return wp;
+   String[] amp=fetchReaderAmp(url,title);
+   if(amp!=null&&amp[1].length()>out.length())return amp;
   }
   if(out.length()<600){
    String[] j=fetchReaderJina(url,title);
@@ -1007,7 +1088,7 @@ public class MainActivity extends Activity{
     // v4.4: force readable DARK rendering; kill consent/cookie overlays
     // that leave a black/blank page on Android TV WebView.
     try{view.evaluateJavascript(
-     "(function(){var s=document.createElement('style');s.innerHTML='html,body{background:#0b1220!important;color:#e8eef7!important;opacity:1!important;visibility:visible!important}body *{opacity:1!important;background-color:transparent!important;color:#e8eef7!important;border-color:#334155!important}a{color:#7cc4ff!important}';document.head&&document.head.appendChild(s);"
+     "(function(){var s=document.createElement('style');s.innerHTML='html,body{background:#0b1220!important;color:#e8eef7!important;opacity:1!important;visibility:visible!important}body p,body li,body h1,body h2,body h3,body span{color:#e8eef7!important}img{max-width:100%!important;height:auto!important}a{color:#7cc4ff!important}';document.head&&document.head.appendChild(s);"
      +"document.querySelectorAll('[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[class*=paywall i]').forEach(function(e){e.style.display='none'});"
      +"document.documentElement.style.overflow='auto';document.body&&(document.body.style.overflow='auto');})();",null);}catch(Exception e){}
    }
@@ -1559,7 +1640,7 @@ public class MainActivity extends Activity{
    if(wBroadcasts!=null)wBroadcasts.setText(firstLines(bc,6));
    tickOnce();});}).start();}
  String firstLines(String s,int max){String[] a=s.split("\n");StringBuilder o=new StringBuilder();for(int i=0;i<Math.min(max,a.length);i++){if(i>0)o.append("\n");o.append(a[i]);}return o.toString();}
- String fetch(String u){try{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Mozilla/5.0");BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String l;while((l=br.readLine())!=null)sb.append(l).append('\n');return sb.toString();}catch(Exception e){return "";}}
+ String fetch(String u){try{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent",GN_UA);c.setRequestProperty("Accept","application/rss+xml,application/xml,text/xml,text/html,*/*");c.setRequestProperty("Accept-Language","el-GR,el;q=0.9");BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String l;while((l=br.readLine())!=null&&sb.length()<3000000)sb.append(l).append('\n');return sb.toString();}catch(Exception e){return "";}}
  String weatherPlaceLabel(){
   if(sp.getBoolean("weatherAuto",true)){
    String n=sp.getString("autoPlace","");
@@ -1727,61 +1808,111 @@ public class MainActivity extends Activity{
   }catch(Exception e){return place[0]+": καιρός μη διαθέσιμος τώρα\nΕλέγξτε το ίντερνετ και πατήστε Ανανέωση.";}
  }
  String strip(String s){return s.replace("<![CDATA[","").replace("]]>","").replaceAll("<[^>]+>","").replace("&amp;","&").replace("&quot;","\"").replace("&#39;","'").replace("&apos;","'").trim();}
- String rssLink(String part){try{if(part.contains("<link>"))return strip(part.split("<link>")[1].split("</link>")[0]);}catch(Exception e){}return "";}
- String newsText(){String x=fetch("https://news.google.com/rss?hl=el&gl=GR&ceid=GR:el");StringBuilder out=new StringBuilder();
-  List<NewsItem> items=new ArrayList<>();
-  try{String[] parts=x.split("<item>");for(int i=1;i<Math.min(15,parts.length);i++){String part=parts[i];if(!part.contains("<title>"))continue;String t=strip(part.split("<title>")[1].split("</title>")[0]);if(t.isEmpty())continue;long when=part.contains("<pubDate>")?parsePubDate(strip(part.split("<pubDate>")[1].split("</pubDate>")[0])):0;items.add(new NewsItem(when,t,rssLink(part)));out.append("• ").append(t).append("\n");}}catch(Exception e){}
-  newsList=items;
-  return out.length()>0?out.toString().trim():"Ειδήσεις μη διαθέσιμες τώρα";}
- static class NewsItem{long when;String title,link;NewsItem(long w,String t){when=w;title=t;link="";}NewsItem(long w,String t,String l){when=w;title=t;link=l==null?"":l;}}
+ static class NewsItem{long when;String title,link,desc="",source="";NewsItem(long w,String t){when=w;title=t;link="";}NewsItem(long w,String t,String l){when=w;title=t;link=l==null?"":l;}NewsItem(long w,String t,String l,String d,String src){when=w;title=t;link=l==null?"":l;desc=d==null?"":d;source=src==null?"":src;}}
+ String rssLink(String part){
+  try{if(part.contains("<link>"))return strip(part.split("<link>")[1].split("</link>")[0]);}catch(Exception e){}
+  try{java.util.regex.Matcher m=java.util.regex.Pattern.compile("<link[^>]*href=\"([^\"]+)\"").matcher(part);
+   if(m.find())return strip(m.group(1));}catch(Exception e){}
+  return "";}
+ String rssTag(String part,String tag){
+  try{String open="<"+tag+">";if(part.contains(open))
+   return part.split(java.util.regex.Pattern.quote(open))[1].split("</"+tag+">")[0];}catch(Exception e){}
+  try{java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?is)<"+tag+"[^>]*>(.*?)</"+tag+">").matcher(part);
+   if(m.find())return m.group(1);}catch(Exception e){}
+  return "";}
+ String rssDesc(String part){
+  String full=rssTag(part,"content:encoded");
+  String d=htmlToParagraphs(full);
+  if(d.length()<240){String dd=htmlToParagraphs(rssTag(part,"description"));
+   if(dd.length()>d.length())d=dd;}
+  // Google News descriptions are link lists, not article text.
+  if(d.contains("news.google.")||d.length()<40)return d.length()>=40&&!d.contains("news.google.")?d:"";
+  return d;}
  long parsePubDate(String x){
-  String[] pats={"EEE, dd MMM yyyy HH:mm:ss zzz","EEE, dd MMM yyyy HH:mm:ss Z","EEE, d MMM yyyy HH:mm:ss zzz"};
-  for(String pat:pats){try{SimpleDateFormat f=new SimpleDateFormat(pat,Locale.US);f.setLenient(true);return f.parse(x.trim()).getTime();}catch(Exception e){}}
+  if(x==null)return 0;x=x.trim();
+  String[] pats={"EEE, dd MMM yyyy HH:mm:ss zzz","EEE, dd MMM yyyy HH:mm:ss Z","EEE, d MMM yyyy HH:mm:ss zzz","EEE, dd MMM yyyy HH:mm zzz","yyyy-MM-dd'T'HH:mm:ssZ","yyyy-MM-dd'T'HH:mm:ss.SSSZ","yyyy-MM-dd HH:mm:ss"};
+  for(String pat:pats){try{SimpleDateFormat f=new SimpleDateFormat(pat,Locale.US);f.setLenient(true);return f.parse(x).getTime();}catch(Exception e){}}
+  try{String iso=x.replace("Z","+0000").replaceAll("([+-]\\d\\d):(\\d\\d)$","$1$2");
+   SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ",Locale.US);return f.parse(iso).getTime();}catch(Exception e){}
   return 0;
  }
- void addRssToday(List<NewsItem> items,java.util.HashSet<String> seen,String url){
+ boolean isTodayAthens(long when){
+  if(when<=0)return false;
+  TimeZone tz=TimeZone.getTimeZone("Europe/Athens");
+  Calendar today=Calendar.getInstance(tz),c=Calendar.getInstance(tz);
+  c.setTimeInMillis(when);
+  return c.get(Calendar.YEAR)==today.get(Calendar.YEAR)
+   &&c.get(Calendar.DAY_OF_YEAR)==today.get(Calendar.DAY_OF_YEAR)
+   &&when<=System.currentTimeMillis()+10*60*1000;
+ }
+ // v4.6: direct Greek RSS (publisher feeds with description /
+ // content:encoded), so opening a headline always has text.
+ // Google News only as supplement/fallback.
+ void addRss(List<NewsItem> items,java.util.HashSet<String> seen,String url,String source,boolean todayOnly){
   try{
-   String x=fetch(url);String[] parts=x.split("<item>");
-   TimeZone tz=TimeZone.getTimeZone("Europe/Athens");
-   Calendar today=Calendar.getInstance(tz);
+   String x=fetch(url);if(x==null||!x.contains("<item"))return;
+   String[] parts=x.split("<item[ >]");
    for(int i=1;i<parts.length;i++){
     String part=parts[i];
-    if(!part.contains("<title>")||!part.contains("<pubDate>"))continue;
-    String t=strip(part.split("<title>")[1].split("</title>")[0]);
-    String pd=strip(part.split("<pubDate>")[1].split("</pubDate>")[0]);
-    long when=parsePubDate(pd);
-    if(t.isEmpty()||when<=0||seen.contains(t))continue;
-    Calendar c=Calendar.getInstance(tz);c.setTimeInMillis(when);
-    // Μόνο σημερινές (ώρα Ελλάδας), όχι χθεσινές/παλιές
-    if(c.get(Calendar.YEAR)!=today.get(Calendar.YEAR)||c.get(Calendar.DAY_OF_YEAR)!=today.get(Calendar.DAY_OF_YEAR))continue;
-    if(when>System.currentTimeMillis()+10*60*1000)continue;
-    seen.add(t);items.add(new NewsItem(when,t,rssLink(part)));
+    String t=cleanHtmlText(rssTag(part,"title"));
+    if(t.isEmpty())continue;
+    String key=t.toLowerCase(new Locale("el")).replaceAll("[^\\p{L}\\p{N}]","");
+    if(seen.contains(key))continue;
+    long when=parsePubDate(strip(rssTag(part,"pubDate")));
+    if(when<=0)when=parsePubDate(strip(rssTag(part,"dc:date")));
+    if(todayOnly&&!isTodayAthens(when))continue;
+    String link=rssLink(part);
+    if(link.isEmpty())link=strip(rssTag(part,"guid"));
+    seen.add(key);
+    String title=source.isEmpty()||t.contains(" - "+source)?t:t+" - "+source;
+    items.add(new NewsItem(when,title,link,rssDesc(part),source));
    }
   }catch(Exception e){}
  }
+ void addRssToday(List<NewsItem> items,java.util.HashSet<String> seen,String url){
+  addRss(items,seen,url,"",true);}
+ String newsText(){
+  List<NewsItem> items=new ArrayList<>();java.util.HashSet<String> seen=new java.util.HashSet<>();
+  addRss(items,seen,"https://www.in.gr/feed/","in.gr",false);
+  addRss(items,seen,"https://www.iefimerida.gr/rss.xml","iefimerida",false);
+  addRss(items,seen,"https://www.protothema.gr/rss","protothema",false);
+  addRss(items,seen,"https://www.ertnews.gr/feed/","ertnews",false);
+  addRss(items,seen,"https://www.newsit.gr/feed/","newsit",false);
+  if(items.size()<6)addRss(items,seen,"https://news.google.com/rss?hl=el&gl=GR&ceid=GR:el","",false);
+  Collections.sort(items,(a,b)->Long.compare(b.when,a.when));
+  newsList=new ArrayList<>(items.subList(0,Math.min(15,items.size())));
+  if(newsList.isEmpty())return "Ειδήσεις μη διαθέσιμες τώρα";
+  StringBuilder out=new StringBuilder();
+  for(NewsItem n:newsList)out.append("• ").append(n.title).append("\n");
+  return out.toString().trim();}
  String sportNewsText(){
   List<NewsItem> items=new ArrayList<>();java.util.HashSet<String> seen=new java.util.HashSet<>();
+  addRss(items,seen,"https://www.eurohoops.net/el/feed/","Eurohoops",true);
+  addRss(items,seen,"https://www.gazzetta.gr/rss.xml","Gazzetta",true);
+  addRss(items,seen,"https://www.sport24.gr/rss.xml","Sport24",true);
+  addRss(items,seen,"https://www.sdna.gr/rss.xml","SDNA",true);
+  addRss(items,seen,"https://www.sport-fm.gr/rss.xml","ΣΠΟΡ FM",true);
+  addRss(items,seen,"https://www.athletiko.gr/rss.xml","Athletiko",true);
   try{
    if(!team().equals("Όλες")){
     String q=java.net.URLEncoder.encode(team()+" when:1d","UTF-8");
     addRssToday(items,seen,"https://news.google.com/rss/search?q="+q+"&hl=el&gl=GR&ceid=GR:el");
    }
-   String q2=java.net.URLEncoder.encode("αθλητικά Ελλάδα when:1d","UTF-8");
-   addRssToday(items,seen,"https://news.google.com/rss/search?q="+q2+"&hl=el&gl=GR&ceid=GR:el");
-   String q3=java.net.URLEncoder.encode("Super League OR EuroLeague OR Παναθηναϊκός OR Ολυμπιακός OR ΑΕΚ OR ΠΑΟΚ when:1d","UTF-8");
-   addRssToday(items,seen,"https://news.google.com/rss/search?q="+q3+"&hl=el&gl=GR&ceid=GR:el");
+   if(items.size()<8){
+    String q2=java.net.URLEncoder.encode("αθλητικά Ελλάδα when:1d","UTF-8");
+    addRssToday(items,seen,"https://news.google.com/rss/search?q="+q2+"&hl=el&gl=GR&ceid=GR:el");
+   }
   }catch(Exception e){}
   Collections.sort(items,(a,b)->Long.compare(b.when,a.when));
   sportList=new ArrayList<>(items.subList(0,Math.min(14,items.size())));
-  if(items.isEmpty())return "Δεν βρέθηκαν σημερινές αθλητικές ειδήσεις ακόμα.\nΠατήστε Ανανέωση αργότερα.";
+  if(sportList.isEmpty())return "Δεν βρέθηκαν σημερινές αθλητικές ειδήσεις ακόμα.\nΠατήστε Ανανέωση αργότερα.";
   StringBuilder out=new StringBuilder();
   SimpleDateFormat tf=new SimpleDateFormat("HH:mm",new Locale("el","GR"));
   tf.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
-  int max=Math.min(14,items.size());
-  for(int i=0;i<max;i++){
-   NewsItem n=items.get(i);
-   out.append("• ").append(tf.format(new Date(n.when))).append("  ").append(n.title);
-   if(i<max-1)out.append("\n");
+  for(int i=0;i<sportList.size();i++){
+   NewsItem n=sportList.get(i);
+   out.append("• ").append(n.when>0?tf.format(new Date(n.when))+"  ":"").append(n.title);
+   if(i<sportList.size()-1)out.append("\n");
   }
   return out.toString();
  }
@@ -2382,7 +2513,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','27','--version-name','4.5'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','28','--version-name','4.6'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
