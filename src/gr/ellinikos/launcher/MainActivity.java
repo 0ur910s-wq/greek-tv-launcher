@@ -94,7 +94,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v5.8",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v5.9",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -164,7 +164,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v5.8 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v5.9 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -466,6 +466,12 @@ public class MainActivity extends Activity{
   final Button closeBtn=close;
   if(closeBtn!=null)closeBtn.setFocusable(false);
   final int[] sel={0};final boolean[] picked={false};
+  // v5.9: long-press OK opens Move/Remove/Add while OK is still
+  // held; the release (ACTION_UP) then reached this dialog and
+  // instantly picked the first row, so the menu closed too fast.
+  // Only a FRESH OK press (repeatCount 0) inside the dialog may
+  // pick; repeats/releases from the opening long-press are ignored.
+  final boolean[] okFreshDown={false};
   Runnable paint=()->{
    for(int i=0;i<rows.size();i++){
     View r=rows.get(i);boolean on=i==sel[0];
@@ -495,7 +501,9 @@ public class MainActivity extends Activity{
     return true;
    }
    if(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER||code==KeyEvent.KEYCODE_NUMPAD_ENTER){
-    if(ev.getAction()==KeyEvent.ACTION_UP){
+    if(ev.getAction()==KeyEvent.ACTION_DOWN&&ev.getRepeatCount()==0)okFreshDown[0]=true;
+    if(ev.getAction()==KeyEvent.ACTION_UP&&okFreshDown[0]){
+     okFreshDown[0]=false;
      if(sel[0]>=rows.size())d.dismiss();
      else if(!picked[0]){picked[0]=true;pick.onPick(sel[0]);}
     }
