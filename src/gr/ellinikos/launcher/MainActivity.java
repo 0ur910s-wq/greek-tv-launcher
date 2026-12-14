@@ -94,7 +94,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v5.3",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v5.4",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -164,7 +164,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v5.3 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v5.4 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -3109,7 +3109,7 @@ public class MainActivity extends Activity{
    TextView info=tv("Το Simkl δίνει σύνδεση μόνο σε εγγεγραμμένη εφαρμογή.\n"
     +"1) Από κινητό/υπολογιστή: simkl.com/settings/developer → δημιουργήστε εφαρμογή (TV / devices) και αντιγράψτε το client_id.\n"
     +"2) Επικολλήστε/γράψτε το εδώ μία φορά.\n"
-    +"3) Θα εμφανιστεί κωδικός PIN· τον βάζετε στο simkl.com/pin από το κινητό και η TV συνδέεται μόνη της.\n"
+    +"3) Θα εμφανιστεί QR code και κωδικός PIN· σκανάρετε το QR με την κάμερα του κινητού (ο κωδικός μπαίνει μόνος του) ή βάλτε τον PIN στο simkl.com/pin, πατήστε «Allow» και η TV συνδέεται μόνη της.\n"
     +"Χωρίς Simkl, το TV Hub και η συνέχιση επεισοδίου δουλεύουν κανονικά.",18,false,panelFg());
    info.setLineSpacing(4f,1.2f);info.setPadding(10,18,10,10);root.addView(info);
    EditText e=new EditText(this);e.setHint("client_id Simkl…");e.setTextSize(20);
@@ -3118,7 +3118,7 @@ public class MainActivity extends Activity{
    eg.setStroke(1,Color.argb(90,190,220,255));e.setBackground(eg);
    LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.setMargins(0,16,0,0);
    root.addView(e,ep);
-   Button save=panelButton("Σύνδεση με PIN",v->{
+   Button save=panelButton("Σύνδεση με QR / PIN",v->{
     String v2=e.getText().toString().trim();
     if(v2.length()<8){Toast.makeText(this,"Βάλτε πρώτα το client_id",Toast.LENGTH_LONG).show();return;}
     sp.edit().putString("simkl_client",v2).apply();d.dismiss();simklPinFlow();});
@@ -3131,7 +3131,7 @@ public class MainActivity extends Activity{
  String httpForm(String url,String form,String bearer){
   try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setRequestMethod(form==null?"GET":"POST");c.setConnectTimeout(9000);c.setReadTimeout(9000);
-   c.setRequestProperty("User-Agent","GreekTVLauncher/5.3");
+   c.setRequestProperty("User-Agent","GreekTVLauncher/5.4");
    c.setRequestProperty("simkl-api-key",sp.getString("simkl_client",""));
    if(bearer!=null&&!bearer.isEmpty())c.setRequestProperty("Authorization","Bearer "+bearer);
    if(form!=null){c.setDoOutput(true);
@@ -3146,7 +3146,7 @@ public class MainActivity extends Activity{
  String httpJson(String url,String json,String bearer){
   try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setRequestMethod("POST");c.setConnectTimeout(9000);c.setReadTimeout(9000);
-   c.setRequestProperty("User-Agent","GreekTVLauncher/5.3");
+   c.setRequestProperty("User-Agent","GreekTVLauncher/5.4");
    c.setRequestProperty("simkl-api-key",sp.getString("simkl_client",""));
    c.setRequestProperty("Content-Type","application/json");
    if(bearer!=null&&!bearer.isEmpty())c.setRequestProperty("Authorization","Bearer "+bearer);
@@ -3158,40 +3158,217 @@ public class MainActivity extends Activity{
    StringBuilder sb=new StringBuilder();String l;
    while((l=br.readLine())!=null&&sb.length()<500000)sb.append(l);
    return sb.toString();}catch(Exception e){return "";}}
+ // ---- QR code (byte mode, EC level M, versions 1-6), generated
+ // locally on the TV: the Simkl PIN link never leaves the device.
+ // Mask 0 fixed (valid; decoders read the format bits).
+ int qrGfMul(int x,int y){int z=0;
+  for(int i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);if(((y>>>i)&1)!=0)z^=x;}
+  return z;}
+ int[] qrRsDivisor(int deg){int[] res=new int[deg];res[deg-1]=1;int root=1;
+  for(int i=0;i<deg;i++){
+   for(int j=0;j<res.length;j++){res[j]=qrGfMul(res[j],root);
+    if(j+1<res.length)res[j]^=res[j+1];}
+   root=qrGfMul(root,0x02);}
+  return res;}
+ int[] qrRsRemainder(byte[] data,int off,int len,int[] div){
+  int[] res=new int[div.length];
+  for(int k=0;k<len;k++){int factor=(data[off+k]&0xFF)^res[0];
+   System.arraycopy(res,1,res,0,res.length-1);res[res.length-1]=0;
+   for(int i=0;i<div.length;i++)res[i]^=qrGfMul(div[i],factor);}
+  return res;}
+ void qrSet(boolean[][] mod,boolean[][] func,int size,int x,int y,boolean dark){
+  if(x>=0&&x<size&&y>=0&&y<size){mod[y][x]=dark;func[y][x]=true;}}
+ void qrApp(java.util.List<Integer> bits,int val,int n){
+  for(int i=n-1;i>=0;i--)bits.add((val>>>i)&1);}
+ Bitmap qrBitmap(String text,int px){
+  try{
+   int[] eccPer={0,10,16,26,18,24,16},numBlk={0,1,1,1,2,2,4},remBits={0,0,7,7,7,7,7};
+   byte[] data=text.getBytes("UTF-8");int ver=0,dataCw=0;
+   for(int v=1;v<=6;v++){
+    int raw=((16*v+128)*v+64-25)/8;if(v==1)raw=26;
+    int dc=raw-eccPer[v]*numBlk[v];
+    if(4+8+8*data.length<=dc*8){ver=v;dataCw=dc;break;}}
+   if(ver==0)return null;
+   // bitstream: mode 0100, length 8, data, terminator, pads
+   java.util.List<Integer> bits=new ArrayList<>();
+   qrApp(bits,0x4,4);qrApp(bits,data.length,8);
+   for(byte b:data)qrApp(bits,b&0xFF,8);
+   int cap=dataCw*8;
+   qrApp(bits,0,Math.min(4,cap-bits.size()));
+   qrApp(bits,0,(8-bits.size()%8)%8);
+   int pad=0xEC;
+   while(bits.size()<cap){qrApp(bits,pad,8);pad^=0xEC^0x11;}
+   byte[] dat=new byte[dataCw];
+   for(int i=0;i<dataCw;i++){int by=0;
+    for(int j=0;j<8;j++)by=(by<<1)|bits.get(i*8+j);dat[i]=(byte)by;}
+   // blocks + interleave
+   int nb=numBlk[ver],el=eccPer[ver];
+   int raw=((16*ver+128)*ver+64-25)/8;if(ver==1)raw=26;
+   int numShort=nb-raw%nb,shortLen=raw/nb;
+   byte[][] blocks=new byte[nb][];int k=0;int[] div=qrRsDivisor(el);
+   for(int i=0;i<nb;i++){
+    int datLen=shortLen-el+(i>=numShort?1:0);
+    byte[] block=new byte[shortLen+1];
+    System.arraycopy(dat,k,block,0,datLen);
+    int[] ecc=qrRsRemainder(dat,k,datLen,div);k+=datLen;
+    for(int j=0;j<el;j++)block[block.length-el+j]=(byte)ecc[j];
+    blocks[i]=block;}
+   java.util.List<Integer> fin=new ArrayList<>();
+   for(int i=0;i<blocks[0].length;i++)
+    for(int j=0;j<nb;j++)
+     if(i!=shortLen-el||j>=numShort){
+      int by=blocks[j][i]&0xFF;
+      for(int t=7;t>=0;t--)fin.add((by>>>t)&1);}
+   for(int i=0;i<remBits[ver];i++)fin.add(0);
+   // matrix
+   int size=ver*4+17;
+   boolean[][] mod=new boolean[size][size],func=new boolean[size][size];
+   for(int i=0;i<size;i++){
+    qrSet(mod,func,size,6,i,i%2==0);qrSet(mod,func,size,i,6,i%2==0);}
+   int[][] finders={{3,3},{size-4,3},{3,size-4}};
+   for(int[] f:finders)
+    for(int dy=-4;dy<=4;dy++)for(int dx=-4;dx<=4;dx++){
+     int dist=Math.max(Math.abs(dx),Math.abs(dy));
+     qrSet(mod,func,size,f[0]+dx,f[1]+dy,dist!=2&&dist!=4);}
+   if(ver>1){int[] pos={6,size-7};
+    for(int a:pos)for(int b:pos){
+     if((a==pos[0]&&b==pos[0])||(a==pos[0]&&b==pos[1])||(a==pos[1]&&b==pos[0]))continue;
+     for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++)
+      qrSet(mod,func,size,a+dx,b+dy,Math.max(Math.abs(dx),Math.abs(dy))!=1);}}
+   Runnable drawFormat=()->{
+    int rem=0; // M format bits 0, mask 0
+    for(int i=0;i<10;i++)rem=(rem<<1)^((rem>>>9)*0x537);
+    int fbits=((0<<10)|rem)^0x5412;
+    for(int i=0;i<6;i++)qrSet(mod,func,size,8,i,((fbits>>>i)&1)!=0);
+    qrSet(mod,func,size,8,7,((fbits>>>6)&1)!=0);
+    qrSet(mod,func,size,8,8,((fbits>>>7)&1)!=0);
+    qrSet(mod,func,size,7,8,((fbits>>>8)&1)!=0);
+    for(int i=9;i<15;i++)qrSet(mod,func,size,14-i,8,((fbits>>>i)&1)!=0);
+    for(int i=0;i<8;i++)qrSet(mod,func,size,size-1-i,8,((fbits>>>i)&1)!=0);
+    for(int i=8;i<15;i++)qrSet(mod,func,size,8,size-15+i,((fbits>>>i)&1)!=0);
+    qrSet(mod,func,size,8,size-8,true);};
+   drawFormat.run();
+   int idx=0;
+   for(int right=size-1;right>=1;right-=2){
+    if(right==6)right=5;
+    for(int vert=0;vert<size;vert++)
+     for(int j=0;j<2;j++){
+      int x=right-j;boolean upward=((right+1)&2)==0;
+      int y=upward?size-1-vert:vert;
+      if(!func[y][x]){
+       int bit=idx<fin.size()?fin.get(idx):0;idx++;
+       if((x+y)%2==0)bit^=1;
+       mod[y][x]=bit!=0;}}}
+   drawFormat.run();
+   int quiet=4,total=size+quiet*2;
+   Bitmap bmp=Bitmap.createBitmap(px,px,Bitmap.Config.ARGB_8888);
+   Canvas cv=new Canvas(bmp);cv.drawColor(Color.WHITE);
+   Paint pt=new Paint();pt.setColor(Color.BLACK);pt.setAntiAlias(false);
+   float cell=(float)px/total;
+   for(int y=0;y<size;y++)for(int x=0;x<size;x++)
+    if(mod[y][x])cv.drawRect((x+quiet)*cell,(y+quiet)*cell,
+     (x+quiet+1)*cell+0.5f,(y+quiet+1)*cell+0.5f,pt);
+   return bmp;
+  }catch(Exception e){return null;}
+ }
  void simklPinFlow(){
   final String cid=sp.getString("simkl_client","");
-  Toast.makeText(this,"Simkl: ζητάω κωδικό PIN…",Toast.LENGTH_SHORT).show();
+  Toast.makeText(this,"Simkl: ζητάω κωδικό σύνδεσης…",Toast.LENGTH_SHORT).show();
   new Thread(()->{
    // AUTH V2 device flow first; V1 PIN as fallback for older apps.
    String r=httpForm("https://api.simkl.com/oauth2/device",
     "client_id="+enc(cid)+"&scope=media%3Aread%20media%3Awrite",null);
-   String userCode="",deviceCode="";boolean v2=false;
+   String userCode="",deviceCode="",verifyComplete="",verifyUri="";
+   boolean v2=false;long expiresIn=900;int intervalSec=5;
    try{JSONObject o=new JSONObject(r);
     userCode=o.optString("user_code");deviceCode=o.optString("device_code");
+    verifyComplete=o.optString("verification_uri_complete");
+    verifyUri=o.optString("verification_uri");
+    expiresIn=o.optLong("expires_in",900);
+    intervalSec=Math.max(3,o.optInt("interval",5));
     v2=!userCode.isEmpty()&&!deviceCode.isEmpty();}catch(Exception e){}
    if(!v2){
     r=httpForm("https://api.simkl.com/oauth/pin?client_id="+enc(cid),null,null);
-    try{JSONObject o=new JSONObject(r);userCode=o.optString("user_code");}catch(Exception e){}}
-   final String code=userCode,dev=deviceCode;final boolean isV2=v2;
+    try{JSONObject o=new JSONObject(r);userCode=o.optString("user_code");
+     verifyComplete=o.optString("verification_uri_complete");
+     verifyUri=o.optString("verification_uri");
+     if(verifyUri.isEmpty())verifyUri=o.optString("verification_url");
+     expiresIn=o.optLong("expires_in",900);
+     intervalSec=Math.max(3,o.optInt("interval",5));}catch(Exception e){}}
+   if(verifyUri.isEmpty())verifyUri="https://simkl.com/pin";
+   if(verifyComplete.isEmpty()&&!userCode.isEmpty())
+    verifyComplete=verifyUri+(verifyUri.contains("?")?"&":"?")
+     +"user_code="+enc(userCode);
+   final String code=userCode,dev=deviceCode,qrUrl=verifyComplete;
+   final boolean isV2=v2;final long expSec=expiresIn;
+   final int pollSec=intervalSec;
    runOnUiThread(()->{
     if(code.isEmpty()){
-     showText("Simkl","Δεν δόθηκε κωδικός PIN.\nΕλέγξτε το client_id (simkl.com/settings/developer) και το ίντερνετ, και ξαναδοκιμάστε από ⚙ Ρυθμίσεις → Simkl.");
+     showText("Simkl","Δεν δόθηκε κωδικός σύνδεσης.\nΕλέγξτε το client_id (simkl.com/settings/developer) και το ίντερνετ, και ξαναδοκιμάστε από ⚙ Ρυθμίσεις → Simkl.");
      return;}
-    Dialog d=glassDialog();LinearLayout root=panelRoot("🎬 Σύνδεση Simkl","ΚΩΔΙΚΟΣ PIN · ΙΣΧΥΕΙ 15 ΛΕΠΤΑ");
-    TextView big=tv(code,64,true,panelFg());big.setGravity(Gravity.CENTER);
-    big.setLetterSpacing(0.12f);big.setPadding(10,30,10,10);root.addView(big);
-    TextView info=tv("Από το κινητό ανοίξτε:\nsimkl.com/pin\nκαι βάλτε τον κωδικό παραπάνω, μετά «Allow».\nΗ TV περιμένει και θα συνδεθεί μόνη της.",21,false,panelFg());
-    info.setGravity(Gravity.CENTER);info.setLineSpacing(5f,1.25f);root.addView(info);
+    Dialog d=glassDialog();
+    LinearLayout root=panelRoot("🎬 Σύνδεση Simkl",
+     "ΣΚΑΝΑΡΕΤΕ ΤΟ QR ΜΕ ΤΟ ΚΙΝΗΤΟ · Ή ΒΑΛΤΕ ΤΟΝ PIN");
+    LinearLayout cols=row();cols.setGravity(Gravity.CENTER_VERTICAL);
+    // QR card (white, quiet zone included in bitmap)
+    LinearLayout qrCard=new LinearLayout(this);
+    qrCard.setOrientation(LinearLayout.VERTICAL);
+    qrCard.setGravity(Gravity.CENTER);
+    qrCard.setPadding(dp(14),dp(14),dp(14),dp(10));
+    GradientDrawable qg=new GradientDrawable();
+    qg.setColor(Color.WHITE);qg.setCornerRadius(dp(18));
+    qrCard.setBackground(qg);qrCard.setElevation(12f);
+    ImageView qr=new ImageView(this);
+    Bitmap bmp=qrBitmap(qrUrl,720);
+    if(bmp!=null)qr.setImageBitmap(bmp);
+    qr.setContentDescription("QR code σύνδεσης Simkl");
+    qrCard.addView(qr,new LinearLayout.LayoutParams(dp(300),dp(300)));
+    TextView qrCap=tv("📷 Κάμερα κινητού → σκανάρετε",16,true,Color.rgb(20,30,50));
+    qrCap.setGravity(Gravity.CENTER);qrCap.setPadding(6,10,6,2);
+    qrCard.addView(qrCap);
+    cols.addView(qrCard,new LinearLayout.LayoutParams(-2,-2));
+    // Right: PIN fallback + instructions + countdown
+    LinearLayout right=new LinearLayout(this);
+    right.setOrientation(LinearLayout.VERTICAL);
+    LinearLayout.LayoutParams rp2=new LinearLayout.LayoutParams(0,-2,1);
+    rp2.setMargins(dp(36),0,0,0);right.setLayoutParams(rp2);
+    TextView step1=tv("1) Σκανάρετε το QR με την κάμερα του κινητού.\n"
+     +"    Ανοίγει το Simkl με τον κωδικό ήδη συμπληρωμένο.\n"
+     +"2) Συνδεθείτε (αν ζητηθεί) και πατήστε «Allow».\n"
+     +"3) Η TV συνδέεται μόνη της — μην κλείσετε αυτή την οθόνη.",
+     21,false,panelFg());
+    step1.setLineSpacing(5f,1.25f);right.addView(step1);
+    TextView pinLab=tv("ΧΩΡΙΣ ΚΑΜΕΡΑ — ΚΩΔΙΚΟΣ PIN",14,false,panelMuted());
+    pinLab.setLetterSpacing(0.08f);pinLab.setPadding(2,26,2,0);right.addView(pinLab);
+    TextView big=tv(code,56,true,panelFg());
+    big.setLetterSpacing(0.10f);big.setPadding(0,4,0,2);right.addView(big);
+    TextView info=tv("simkl.com/pin → βάλτε τον κωδικό → «Allow»",19,false,panelFg());
+    right.addView(info);
     TextView wait=tv("⏳ Αναμονή έγκρισης…",17,false,panelMuted());
-    wait.setGravity(Gravity.CENTER);wait.setPadding(10,22,10,10);root.addView(wait);
+    wait.setPadding(2,24,2,2);right.addView(wait);
+    cols.addView(right);
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
+    cp.setMargins(0,dp(10),0,0);root.addView(cols,cp);
     View spc=new View(this);root.addView(spc,new LinearLayout.LayoutParams(-1,0,1));
     root.addView(panelFooter(d,null));showPanel(d,root);
     final boolean[] stop={false};
     d.setOnDismissListener(x->stop[0]=true);
+    final long deadline=System.currentTimeMillis()+expSec*1000L;
+    // countdown on UI thread
+    Handler tick=new Handler(Looper.getMainLooper());
+    Runnable[] tickRun=new Runnable[1];
+    tickRun[0]=()->{
+     if(stop[0])return;
+     long left=Math.max(0,(deadline-System.currentTimeMillis())/1000);
+     wait.setText("⏳ Αναμονή έγκρισης… ο κωδικός ισχύει ακόμη "
+      +(left/60)+":"+String.format(Locale.US,"%02d",left%60));
+     if(left>0)tick.postDelayed(tickRun[0],1000);};
+    tick.post(tickRun[0]);
     new Thread(()->{
-     long deadline=System.currentTimeMillis()+15*60000L;int interval=5000;
+     int interval=pollSec*1000;
      while(!stop[0]&&System.currentTimeMillis()<deadline){
       try{Thread.sleep(interval);}catch(Exception e){}
+      if(stop[0])break;
       String pr;
       if(isV2)pr=httpForm("https://api.simkl.com/oauth2/token",
        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code"
@@ -3212,9 +3389,12 @@ public class MainActivity extends Activity{
         return;}
        if("slow_down".equals(o.optString("error")))interval+=5000;
        if("expired_token".equals(o.optString("error")))break;
+       if("access_denied".equals(o.optString("error"))){
+        if(!stop[0])runOnUiThread(()->wait.setText("Η σύνδεση απορρίφθηκε στο κινητό — κλείστε και ξαναδοκιμάστε."));
+        return;}
       }catch(Exception e){}
      }
-     if(!stop[0])runOnUiThread(()->{wait.setText("Ο κωδικός έληξε — κλείστε και ξαναδοκιμάστε.");});
+     if(!stop[0])runOnUiThread(()->{wait.setText("Ο κωδικός έληξε — κλείστε και ξαναδοκιμάστε για νέο QR/PIN.");});
     }).start();
    });}).start();
  }
