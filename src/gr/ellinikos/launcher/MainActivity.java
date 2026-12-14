@@ -16,8 +16,9 @@ public class MainActivity extends Activity{
  // dark/light together; background and accent can then be changed
  // separately. Everything is saved in SharedPreferences and
  // survives reinstall-over (same signature).
- String[] wallNames={"Μπλε γυάλινο","Σκοτεινό μαύρο OLED","Θάλασσα Αιγαίου","Πράσινο","Μοβ ηλιοβασίλεμα","Κόκκινο κινηματογραφικό","Ανθρακί γραφίτης","Βαθύ μπλε νύχτας","Πετρόλ τιρκουάζ","Χρυσό μαύρο","Φωτεινό"};
+ String[] wallNames={"Μαλακό σκούρο για μάτια","Μπλε γυάλινο","Σκοτεινό μαύρο OLED","Θάλασσα Αιγαίου","Πράσινο","Μοβ ηλιοβασίλεμα","Κόκκινο κινηματογραφικό","Ανθρακί γραφίτης","Βαθύ μπλε νύχτας","Πετρόλ τιρκουάζ","Χρυσό μαύρο","Φωτεινό"};
  int[][] wallCols={
+  {0xFF0D1117,0xFF151B23,0xFF1D242E,0xFF10151C},
   {0xFF04125C,0xFF083AA8,0xFF087AA8,0xFF1C3C8C},
   {0xFF050505,0xFF101018,0xFF1B1B28,0xFF000000},
   {0xFF003B5C,0xFF0077A8,0xFF00A8B5,0xFF7ED6C8},
@@ -29,9 +30,10 @@ public class MainActivity extends Activity{
   {0xFF02252B,0xFF064E5A,0xFF0B7A7A,0xFF04333D},
   {0xFF120D02,0xFF2B1E05,0xFF4A3208,0xFF171106},
   {0xFF96CDFF,0xFFBEE6FF,0xFFE1F5FF,0xFFFFFFFF}};
- String[] accentNames={"Μπλε ουρανού","Τιρκουάζ","Πράσινο","Χρυσό","Μοβ","Ροζ","Κόκκινο","Πορτοκαλί","Ασημί λευκό"};
- int[] accentCols={0xFF409CFF,0xFF2DD4BF,0xFF34D399,0xFFF5B041,0xFFA78BFA,0xFFF472B6,0xFFF87171,0xFFFB923C,0xFFE5E7EB};
- int[] themeAccent={0,8,1,2,4,6,8,0,1,3,0};
+ String[] accentNames={"Μπλε ουρανού","Τιρκουάζ","Πράσινο","Χρυσό","Μοβ","Ροζ","Κόκκινο","Πορτοκαλί","Ασημί λευκό","Μαλακό γκρι-μπλε"};
+ int[] accentCols={0xFF409CFF,0xFF2DD4BF,0xFF34D399,0xFFF5B041,0xFFA78BFA,0xFFF472B6,0xFFF87171,0xFFFB923C,0xFFE5E7EB,0xFF8FA6BC};
+ int[] themeAccent={9,0,8,1,2,4,6,8,0,1,3,0};
+ boolean softTheme(){return dark&&themeIdx()==0;}
  int wallIdx(){int i=sp.getInt("wallpaper",0);return i<0||i>=wallNames.length?0:i;}
  int themeIdx(){int i=sp.getInt("theme",wallIdx());return i<0||i>=wallNames.length?wallIdx():i;}
  int accentIdx(){int i=sp.getInt("accent",themeAccent[themeIdx()]);return i<0||i>=accentNames.length?0:i;}
@@ -46,7 +48,8 @@ public class MainActivity extends Activity{
   build();tickOnce();loadAll();Toast.makeText(this,"Φόντο: "+wallNames[i],Toast.LENGTH_SHORT).show();}
  void applyAccent(int i){sp.edit().putInt("accent",i).apply();
   build();tickOnce();loadAll();Toast.makeText(this,"Χρώμα έμφασης: "+accentNames[i],Toast.LENGTH_SHORT).show();}
- protected void onCreate(Bundle s){super.onCreate(s);sp=getSharedPreferences("gr",MODE_PRIVATE);dark=sp.getBoolean("dark",true);if(!sp.getBoolean("theme51",false)){if(sp.getInt("wallpaper",0)==6)sp.edit().putInt("wallpaper",10).putInt("theme",10).apply();sp.edit().putBoolean("theme51",true).apply();}fullBroadcasts=sp.getString("broadcastcache","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();}
+ protected void onCreate(Bundle s){super.onCreate(s);sp=getSharedPreferences("gr",MODE_PRIVATE);dark=sp.getBoolean("dark",true);if(!sp.getBoolean("theme51",false)){if(sp.getInt("wallpaper",0)==6)sp.edit().putInt("wallpaper",10).putInt("theme",10).apply();sp.edit().putBoolean("theme51",true).apply();}
+  if(!sp.getBoolean("theme52",false)){SharedPreferences.Editor e=sp.edit();if(sp.contains("wallpaper"))e.putInt("wallpaper",Math.min(11,sp.getInt("wallpaper",0)+1));if(sp.contains("theme"))e.putInt("theme",Math.min(11,sp.getInt("theme",0)+1));e.putBoolean("theme52",true).apply();}fullBroadcasts=sp.getString("broadcastcache","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();}
  boolean lastNotifAccess=false;boolean notifAccessInit=false;
  protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);if(clock!=null)tickOnce();
   boolean na=notifAccessEnabled();
@@ -56,13 +59,13 @@ public class MainActivity extends Activity{
  GradientDrawable grad(int[] cols,float r){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,cols);g.setCornerRadius(r);return g;}
  GradientDrawable glass(boolean focus){int w1=wallCols[wallIdx()][1],w0=wallCols[wallIdx()][0];
   GradientDrawable g=dark?grad(new int[]{focus?alpha(darken(accent(),38),205):alpha(darken(w1,42),152),focus?alpha(darken(accent(),82),195):alpha(darken(w0,18),136)},32):grad(new int[]{focus?Color.argb(235,255,255,255):Color.argb(205,248,252,255),focus?alpha(lighten(accent(),120),225):Color.argb(190,235,244,255)},32);
-  g.setStroke(focus?3:1,focus?alpha(lighten(accent(),70),240):Color.argb(dark?72:90,255,255,255));return g;}
+  g.setStroke(focus?3:1,focus?alpha(lighten(accent(),softTheme()?25:70),softTheme()?170:240):Color.argb(dark?72:90,255,255,255));return g;}
  GradientDrawable panelGlass(){int w1=wallCols[wallIdx()][1],w0=wallCols[wallIdx()][0];
   GradientDrawable g=dark?grad(new int[]{alpha(darken(w1,58),244),alpha(darken(w0,8),240),alpha(darken(w1,72),244)},38):grad(new int[]{Color.argb(246,255,255,255),Color.argb(240,238,246,255)},38);
   g.setStroke(1,dark?alpha(lighten(accent(),40),120):Color.argb(120,120,160,210));return g;}
- int panelFg(){return dark?Color.WHITE:Color.rgb(10,34,72);}
+ int panelFg(){return softTheme()?Color.rgb(219,228,238):dark?Color.WHITE:Color.rgb(10,34,72);}
  int panelMuted(){return dark?Color.argb(190,214,230,248):Color.rgb(74,98,128);}
- int fg(){return dark?Color.WHITE:Color.rgb(8,32,72);}
+ int fg(){return softTheme()?Color.rgb(219,228,238):dark?Color.WHITE:Color.rgb(8,32,72);}
  void focusFx(final View v,final Runnable bgReset){focusFx(v,bgReset,1.065f);}
  void focusFx(final View v,final Runnable bgReset,final float sc){
   v.setFocusable(true);v.setFocusableInTouchMode(false);
@@ -79,14 +82,14 @@ public class MainActivity extends Activity{
  void build(){
   FrameLayout root=new FrameLayout(this);
   root.setBackground(grad(wallCols[wallIdx()],0));
-  View orb=new View(this);orb.setBackground(grad(new int[]{alpha(accent(),72),alpha(accent(),0)},600));
+  View orb=new View(this);orb.setBackground(grad(new int[]{alpha(accent(),softTheme()?18:72),alpha(accent(),0)},600));
   FrameLayout.LayoutParams op=new FrameLayout.LayoutParams(dp(420),dp(420));op.gravity=Gravity.TOP|Gravity.RIGHT;op.setMargins(0,-dp(180),-dp(120),0);root.addView(orb,op);
 
   // Top bar: date/version left, gear icon only at top-right
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v5.1",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v5.2",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -99,10 +102,10 @@ public class MainActivity extends Activity{
 
   // v3.5: clock + weather anchored top-LEFT (gear stays alone top-right)
   int hDp=getResources().getDisplayMetrics().heightPixels/Math.max(1,dp(1));
-  clock=tv("--:--",hDp<420?42:64,false,dark?lighten(accent(),105):Color.rgb(8,70,160));
+  clock=tv("--:--",hDp<420?42:64,false,softTheme()?Color.rgb(196,208,222):dark?lighten(accent(),105):Color.rgb(8,70,160));
   clock.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));clock.setSingleLine(true);
   clockSec=tv("--",20,false,dark?alpha(lighten(accent(),48),225):Color.rgb(30,110,205));clockSec.setSingleLine(true);
-  clockWeather=tv(sp.getString("clockweather","☁ --°"),30,false,dark?lighten(accent(),105):Color.rgb(8,70,160));
+  clockWeather=tv(sp.getString("clockweather","☁ --°"),30,false,softTheme()?Color.rgb(196,208,222):dark?lighten(accent(),105):Color.rgb(8,70,160));
   clockWeather.setSingleLine(true);
   LinearLayout clockRow=row();clockRow.setGravity(Gravity.LEFT|Gravity.BOTTOM);
   LinearLayout.LayoutParams cwp=new LinearLayout.LayoutParams(-2,-2);cwp.setMargins(0,0,dp(18),dp(14));clockRow.addView(clockWeather,cwp);
@@ -156,12 +159,14 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v5.1 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v5.2 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
 
-  root.bringChildToFront(topRow);topRow.setElevation(40f);
+  if(softTheme()){View dim=new View(this);dim.setBackgroundColor(Color.argb(46,0,0,0));dim.setClickable(false);dim.setFocusable(false);dim.setElevation(60f);
+   root.addView(dim,new FrameLayout.LayoutParams(-1,-1));}
+  topRow.setElevation(40f);
   setContentView(root);
   tickOnce();
   dockScroll.postDelayed(()->{if(dockView.getChildCount()>0)dockView.getChildAt(0).requestFocus();},300);
