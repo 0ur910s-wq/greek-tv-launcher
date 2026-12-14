@@ -15,14 +15,15 @@ img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectang
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="31" android:versionName="4.9">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="32" android:versionName="5.0">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
-<queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
+<queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
 <uses-feature android:name="android.software.leanback" android:required="false"/><uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
 <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:banner="@drawable/banner" android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
-<activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:clearTaskOnLaunch="true" android:stateNotNeeded="true" android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden">
-<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
+<activity android:name=".MainActivity" android:label="@string/app_name" android:exported="true" android:launchMode="singleTask" android:clearTaskOnLaunch="true" android:stateNotNeeded="true" android:excludeFromRecents="true" android:taskAffinity="" android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden">
+<intent-filter android:priority="1000"><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.MONKEY"/></intent-filter>
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
 </activity>
 <service android:name=".MainActivity$MailListener" android:exported="true" android:label="Email ειδοποιήσεις" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
 <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
@@ -33,7 +34,7 @@ manifest=f'''<?xml version="1.0" encoding="utf-8"?>
 open(os.path.join(work,'AndroidManifest.xml'),'w').write(manifest)
 srcdir=os.path.join(work,'src',*pkg.split('.'));os.makedirs(srcdir)
 java=r'''package gr.ellinikos.launcher;
-import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.view.*;import android.view.animation.*;import android.widget.*;import android.accounts.*;import android.database.Cursor;import android.provider.CalendarContract;import android.location.*;import android.webkit.*;import android.service.notification.*;
+import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.view.*;import android.view.animation.*;import android.widget.*;import android.accounts.*;import android.database.Cursor;import android.provider.CalendarContract;import android.location.*;import android.webkit.*;import android.service.notification.*;import android.text.*;import android.text.style.*;
 import java.io.*;import java.net.*;import java.text.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity{
  SharedPreferences sp; boolean dark=true;
@@ -92,7 +93,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v4.9",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v5.0",12,true,dark?Color.argb(220,170,220,255):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -135,8 +136,8 @@ public class MainActivity extends Activity{
   bcPanel.addView(bcHead);
   View bcRule=new View(this);bcRule.setBackgroundColor(dark?Color.argb(52,255,255,255):Color.argb(55,20,60,110));
   LinearLayout.LayoutParams brp=new LinearLayout.LayoutParams(-1,1);brp.setMargins(0,dp(8),0,dp(7));bcPanel.addView(bcRule,brp);
-  wBroadcasts=tv(firstLines(fullBroadcasts,6),11,false,dark?Color.argb(242,248,251,255):fg());
-  wBroadcasts.setLineSpacing(2f,1.12f);wBroadcasts.setMaxLines(6);
+  wBroadcasts=tv(bcPlain(firstLines(fullBroadcasts,6)),11,false,dark?Color.argb(242,248,251,255):fg());
+  wBroadcasts.setText(bcColored(firstLines(fullBroadcasts,6)));wBroadcasts.setLineSpacing(2f,1.12f);wBroadcasts.setMaxLines(6);
   wBroadcasts.setEllipsize(android.text.TextUtils.TruncateAt.END);
   bcPanel.addView(wBroadcasts);
   bcPanel.setTag("broadcasts");
@@ -162,7 +163,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v4.9 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v5.0 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -185,7 +186,7 @@ public class MainActivity extends Activity{
   card.addView(head);
   View rule=new View(this);rule.setBackgroundColor(dark?Color.argb(52,255,255,255):Color.argb(55,20,60,110));
   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,1);rp.setMargins(0,dp(9),0,dp(8));card.addView(rule,rp);
-  TextView b=tv(body,13,false,dark?Color.argb(242,248,251,255):fg());
+  TextView b=tv("",13,false,dark?Color.argb(242,248,251,255):fg());b.setText(bcColored(body));
   b.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));b.setLineSpacing(2f,1.15f);
   b.setMaxLines(3);b.setEllipsize(android.text.TextUtils.TruncateAt.END);card.addView(b);
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(200),dp(104));p.setMargins(dp(6),dp(4),dp(6),dp(4));parent.addView(card,p);
@@ -579,7 +580,7 @@ public class MainActivity extends Activity{
  // link, the match page in the embedded browser.
  void showScores(){
   String title="Live σκορ — "+team()+" / "+sport();
-  if(scoreList==null||scoreList.isEmpty()){showText(title,fullScores);return;}
+  if(scoreList==null||scoreList.isEmpty()){showText(title,bcPlain(fullScores));return;}
   Dialog d=glassDialog();
   LinearLayout root=panelRoot(title,"ΑΓΩΝΕΣ ΣΗΜΕΡΑ · ▲▼ ΕΠΙΛΟΓΗ · OK ΛΕΠΤΟΜΕΡΕΙΕΣ");
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
@@ -591,7 +592,7 @@ public class MainActivity extends Activity{
    View dot=new View(this);GradientDrawable dd=new GradientDrawable();dd.setShape(GradientDrawable.OVAL);
    dd.setColor(Color.rgb(52,211,153));
    LinearLayout.LayoutParams dp2=new LinearLayout.LayoutParams(9,9);dp2.setMargins(2,0,20,0);rowItem.addView(dot,dp2);dot.setBackground(dd);
-   TextView x=tv(item.title,21,false,panelFg());x.setLineSpacing(5f,1.22f);x.setMaxLines(2);
+   TextView x=tv("",21,false,panelFg());x.setText(bcColored(item.title));x.setLineSpacing(5f,1.22f);x.setMaxLines(2);
    x.setEllipsize(android.text.TextUtils.TruncateAt.END);
    rowItem.addView(x,new LinearLayout.LayoutParams(0,-2,1));
    TextView chev=tv("›",24,false,panelMuted());chev.setPadding(14,0,2,0);rowItem.addView(chev);
@@ -617,8 +618,8 @@ public class MainActivity extends Activity{
   String detail=item.link==null?"":item.link;String url="";
   int tab=detail.indexOf('\t');
   if(tab>=0){url=detail.substring(tab+1).trim();detail=detail.substring(0,tab);}
-  if(detail.trim().isEmpty())detail=item.title;
-  if(url.startsWith("http")){showWeb(url,item.title);return;}
+  if(detail.trim().isEmpty())detail=bcPlain(item.title);
+  if(url.startsWith("http")){showWeb(url,bcPlain(item.title));return;}
   showText("Λεπτομέρειες αγώνα",detail);
  }
 
@@ -1768,8 +1769,8 @@ public class MainActivity extends Activity{
    fullScores=sc;fullBroadcasts=bc;
    if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache",bc).apply();
    runOnUiThread(()->{
-    if(wScore!=null)wScore.setText(firstLines(sc,3));
-    if(wBroadcasts!=null)wBroadcasts.setText(firstLines(bc,6));});
+    if(wScore!=null)wScore.setText(bcColored(firstLines(sc,3)));
+    if(wBroadcasts!=null)wBroadcasts.setText(bcColored(firstLines(bc,6)));});
   }catch(Exception e){}finally{liveRefreshing=false;}}).start();
  }
  void loadAll(){new Thread(()->{String w=weatherText(),n=newsText(),sc=scoresText(),g=googleText(),sn=sportNewsText(),bc=broadcastsText();
@@ -1778,10 +1779,10 @@ public class MainActivity extends Activity{
   runOnUiThread(()->{
    if(wWeather!=null)wWeather.setText(firstLines(w,2));
    if(wNews!=null)wNews.setText(firstLines(n,2));
-   if(wScore!=null)wScore.setText(firstLines(sc,3));
+   if(wScore!=null)wScore.setText(bcColored(firstLines(sc,3)));
    if(wSportNews!=null)wSportNews.setText(firstLines(sn,2));
    if(wCal!=null)wCal.setText(firstLines(g,3));
-   if(wBroadcasts!=null)wBroadcasts.setText(firstLines(bc,6));
+   if(wBroadcasts!=null)wBroadcasts.setText(bcColored(firstLines(bc,6)));
    tickOnce();});}).start();}
  String firstLines(String s,int max){String[] a=s.split("\n");StringBuilder o=new StringBuilder();for(int i=0;i<Math.min(max,a.length);i++){if(i>0)o.append("\n");o.append(a[i]);}return o.toString();}
  String fetch(String u){try{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent",GN_UA);c.setRequestProperty("Accept","application/rss+xml,application/xml,text/xml,text/html,*/*");c.setRequestProperty("Accept-Language","el-GR,el;q=0.9");BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String l;while((l=br.readLine())!=null&&sb.length()<3000000)sb.append(l).append('\n');return sb.toString();}catch(Exception e){return "";}}
@@ -2476,9 +2477,10 @@ public class MainActivity extends Activity{
      Date dt=in.parse(startT.substring(0,19));
      SimpleDateFormat o=new SimpleDateFormat("HH:mm");o.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
      hhmm=o.format(dt);}catch(Exception e){}
-    String row=(live?"🔴 LIVE ":"")+home+(hasScore?" "+hs+"–"+as:"")+"  "+away
-      +(!clk.isEmpty()?"  •  "+clk:(!hhmm.isEmpty()?"  •  "+hhmm:""));
-    StringBuilder det=new StringBuilder(row+"\n");
+    String liveInfo2=live?((!clk.isEmpty()?clk+" ":"")+(hasScore?hs+"–"+as:"")).trim():"";
+    String row=(live?"🔴 LIVE "+(liveInfo2.isEmpty()?"":"\u0001"+liveInfo2+"\u0002 "):"")
+      +home+" – "+away+(!live&&!hhmm.isEmpty()?"  •  "+hhmm:"");
+    StringBuilder det=new StringBuilder(bcPlain(row)+"\n");
     if(!league.isEmpty())det.append("Διοργάνωση: ").append(league).append("\n");
     if(!sport.isEmpty())det.append("Άθλημα: ").append(sport).append("\n");
     if(!hhmm.isEmpty())det.append("Έναρξη: ").append(hhmm).append("\n");
@@ -2743,6 +2745,25 @@ public class MainActivity extends Activity{
  // v3.9: upcoming broadcasts are selectable; OK on a match sets a
  // notification reminder before start (15/30/60 min or at start).
  // Alarms survive reboot (BOOT_COMPLETED reschedules from prefs).
+ // v5.0: live minute+score in amber bold BEFORE the teams, e.g.
+ // 🔴 LIVE 21′ 2–0 ⚽ MAGENTA SPORT 1 · Κηφισιά – ΟΦΗ
+ // \u0001..\u0002 markers in the plain text become a coloured span.
+ CharSequence bcColored(String s){
+  if(s==null)return "";
+  SpannableStringBuilder o=new SpannableStringBuilder();
+  boolean col=false;
+  for(String part:s.split("(?=[\u0001\u0002])|(?<=[\u0001\u0002])")){
+   if(part.equals("\u0001")){col=true;continue;}
+   if(part.equals("\u0002")){col=false;continue;}
+   int st=o.length();o.append(part);
+   if(col&&part.length()>0){
+    o.setSpan(new ForegroundColorSpan(Color.rgb(255,193,7)),st,o.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+    o.setSpan(new StyleSpan(android.graphics.Typeface.BOLD),st,o.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+   }
+  }
+  return o;
+ }
+ String bcPlain(String s){return s==null?"":s.replace("\u0001","").replace("\u0002","");}
  String bcLine(BcItem it){
   SimpleDateFormat tf=new SimpleDateFormat("HH:mm",new Locale("el","GR"));
   tf.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
@@ -2756,14 +2777,14 @@ public class MainActivity extends Activity{
   boolean live=it.start<=System.currentTimeMillis();
   String all=(it.comp+" "+it.title).toLowerCase(new Locale("el"));
   String teams=bcTeams(it.title);
-  // v4.7: live rows show current score + minute, e.g.
-  // 🔴 LIVE 67′ ⚽ MAGENTA SPORT 1 · Κηφισιά 1–0 ΟΦΗ
-  if(live&&it.score!=null&&!it.score.isEmpty()){
-   String[] tp=teams.split("\\s+[-–—]\\s+",2);
-   if(tp.length==2)teams=tp[0].trim()+" "+it.score+" "+tp[1].trim();
-   else teams=teams+" "+it.score;
+  // v5.0: minute + score coloured, BEFORE channel/teams, e.g.
+  // 🔴 LIVE 21′ 2–0 ⚽ MAGENTA SPORT 1 · Κηφισιά – ΟΦΗ
+  String liveInfo="";
+  if(live){
+   if(it.minute!=null&&!it.minute.isEmpty())liveInfo+=it.minute;
+   if(it.score!=null&&!it.score.isEmpty())liveInfo+=(liveInfo.isEmpty()?"":" ")+it.score;
   }
-  String liveTag="🔴 LIVE"+(live&&it.minute!=null&&!it.minute.isEmpty()?" "+it.minute:"");
+  String liveTag="🔴 LIVE"+(liveInfo.isEmpty()?"":" \u0001"+liveInfo+"\u0002");
   String line=(live?liveTag:((isToday?"":df.format(new Date(it.start))+" ")+tf.format(new Date(it.start))))
     +" "+bcSportIcon(all)+" "+bcChannel(it.channel)+" · "+teams;
   if(it.fav)line+=" ★";
@@ -2780,7 +2801,7 @@ public class MainActivity extends Activity{
   return -1;
  }
  void showBroadcasts(){
-  if(bcList==null||bcList.isEmpty()){showText("Επόμενες αθλητικές μεταδόσεις",fullBroadcasts);return;}
+  if(bcList==null||bcList.isEmpty()){showText("Επόμενες αθλητικές μεταδόσεις",bcPlain(fullBroadcasts));return;}
   Dialog d=glassDialog();
   LinearLayout root=panelRoot("Επόμενες αθλητικές μεταδόσεις","▲▼ ΕΠΙΛΟΓΗ ΑΓΩΝΑ · OK ΥΠΕΝΘΥΜΙΣΗ ΠΡΙΝ ΤΗΝ ΕΝΑΡΞΗ 🔔");
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
@@ -2793,7 +2814,7 @@ public class MainActivity extends Activity{
    dd.setColor(Color.rgb(52,211,153));
    LinearLayout.LayoutParams dp2=new LinearLayout.LayoutParams(9,9);dp2.setMargins(2,0,20,0);rowItem.addView(dot,dp2);dot.setBackground(dd);
    int rm=reminderMins(it);
-   TextView x=tv(bcLine(it)+(rm>=0?"  🔔"+(rm==0?"":" -"+rm+"′"):""),21,false,panelFg());
+   TextView x=tv("",21,false,panelFg());x.setText(bcColored(bcLine(it)+(rm>=0?"  🔔"+(rm==0?"":" -"+rm+"′"):"")));
    x.setLineSpacing(5f,1.22f);x.setMaxLines(2);x.setEllipsize(android.text.TextUtils.TruncateAt.END);
    rowItem.addView(x,new LinearLayout.LayoutParams(0,-2,1));
    TextView chev=tv("🔔",20,false,panelMuted());chev.setPadding(14,0,2,0);rowItem.addView(chev);
@@ -2822,7 +2843,7 @@ public class MainActivity extends Activity{
    ?new String[]{"🔔 15 λεπτά πριν","🔔 30 λεπτά πριν","🔔 60 λεπτά πριν","🔔 Στην έναρξη","✕ Αφαίρεση υπενθύμισης"}
    :new String[]{"🔔 15 λεπτά πριν","🔔 30 λεπτά πριν","🔔 60 λεπτά πριν","🔔 Στην έναρξη"};
   int[] mins={15,30,60,0};
-  showList("Υπενθύμιση · "+bcLine(it),opts,w->{
+  showList("Υπενθύμιση · "+bcPlain(bcLine(it)),opts,w->{
    if(cur>=0&&w==4){saveReminder(it,-1);
     Toast.makeText(this,"Η υπενθύμιση αφαιρέθηκε",Toast.LENGTH_SHORT).show();}
    else{saveReminder(it,mins[w]);
@@ -2925,7 +2946,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','31','--version-name','4.9'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','32','--version-name','5.0'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
