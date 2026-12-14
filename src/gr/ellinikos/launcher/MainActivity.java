@@ -94,7 +94,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v6.1",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v6.2",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -164,7 +164,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v6.1 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v6.2 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -1774,7 +1774,7 @@ public class MainActivity extends Activity{
    else showSimkl();
   });
  }
- void choose(String title,String[] vals,String key){showList(title,vals,w->{sp.edit().putString(key,vals[w]).apply();loadAll();});}
+ void choose(String title,String[] vals,String key){showList(title,vals,w->{sp.edit().putString(key,vals[w]).apply();if(key.equals("team")||key.equals("sport")){scoreList=new ArrayList<>();fullScores="Φόρτωση…";if(wScore!=null)wScore.setText("Φόρτωση…");}loadAll();});}
 
  void tickOnce(){if(clock==null)return;Date now=new Date();
   clock.setText(new SimpleDateFormat("HH:mm",new Locale("el","GR")).format(now));
@@ -2469,54 +2469,103 @@ public class MainActivity extends Activity{
   }
   return "⏱"+mm.group(1)+":"+mm.group(2);
  }
- String scoresText(){
-  StringBuilder out=new StringBuilder();
-  List<NewsItem> found=new ArrayList<>();
-  try{JSONArray a=athletikoMatches();
-   List<JSONObject> rows=new ArrayList<>();
-   for(int i=0;i<a.length();i++)rows.add(a.getJSONObject(i));
-   Collections.sort(rows,(x,y)->{
-    boolean xl=isLiveStatus(x.optString("match_status",x.optString("status","")));
-    boolean yl=isLiveStatus(y.optString("match_status",y.optString("status","")));
-    if(xl!=yl)return xl?-1:1;
-    return x.optString("start_time","").compareTo(y.optString("start_time",""));});
-   int shown=0;
-   for(JSONObject m:rows){if(shown>=12)break;
-    String home=nestedName(m,"home_team"),away=nestedName(m,"away_team");
-    if(home.isEmpty()||away.isEmpty())continue;
-    String league=nestedName(m,"competition"),sport=nestedName(m,"sport");
-    String all=(home+" "+away+" "+league+" "+sport).toLowerCase(new Locale("el"));
-    if(!team().equals("Όλες")&&!all.contains(team().toLowerCase(new Locale("el")).substring(0,Math.min(5,team().length()))))continue;
-    if(sport().equals("Ποδόσφαιρο")&&!sport.contains("Ποδόσφαιρο"))continue;
-    if(sport().equals("Μπάσκετ")&&!sport.contains("Μπάσκετ"))continue;
-    if(sport().equals("Βόλεϊ")&&!sport.contains("Βόλεϊ"))continue;
-    boolean hasScore=!m.isNull("home_score")&&!m.isNull("away_score");
-    String hs=hasScore?String.valueOf(m.optInt("home_score")):"";
-    String as=hasScore?String.valueOf(m.optInt("away_score")):"";
-    String st=m.optString("match_status",m.optString("status",""));
-    boolean live=isLiveStatus(st);
-    String clk=live?matchClock(m):periodLabel(st);
-    String startT=m.optString("start_time","");
-    String hhmm="";
-    try{SimpleDateFormat in=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
-     in.setTimeZone(TimeZone.getTimeZone("UTC"));
-     Date dt=in.parse(startT.substring(0,19));
-     SimpleDateFormat o=new SimpleDateFormat("HH:mm");o.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
-     hhmm=o.format(dt);}catch(Exception e){}
-    String liveInfo2=live?((!clk.isEmpty()?clk+" ":"")+(hasScore?hs+"–"+as:"")).trim():"";
-    String row=(live?"🔴 LIVE "+(liveInfo2.isEmpty()?"":"\u0001"+liveInfo2+"\u0002 "):"")
-      +home+" – "+away+(!live&&!hhmm.isEmpty()?"  •  "+hhmm:"");
-    StringBuilder det=new StringBuilder(bcPlain(row)+"\n");
-    if(!league.isEmpty())det.append("Διοργάνωση: ").append(league).append("\n");
-    if(!sport.isEmpty())det.append("Άθλημα: ").append(sport).append("\n");
-    if(!hhmm.isEmpty())det.append("Έναρξη: ").append(hhmm).append("\n");
-    if(!st.isEmpty())det.append("Κατάσταση: ").append(st).append("\n");
-    found.add(new NewsItem(0,row,det.toString().trim()));
-    out.append(row).append("\n");shown++;}
-  }catch(Exception e){}
-  scoreList=found;
-  if(out.length()==0)return "Δεν βρέθηκαν σημερινοί αγώνες για "+team()+" / "+sport();
-  return out.toString().trim();}
+
+ long startMillis(JSONObject m){
+  try{SimpleDateFormat in=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
+   in.setTimeZone(TimeZone.getTimeZone("UTC"));
+   return in.parse(m.optString("start_time","").substring(0,19)).getTime();
+  }catch(Exception e){return Long.MAX_VALUE;}
+ }
+ // v6.2: Live score "Oles / Ola" must really show ALL teams.
+ // Before, a stale list filtered to one team (e.g. only
+ // Panathinaikos, from yesterday) could stay on screen under an
+ // all-teams title: yesterday's matches filled the 12-row cap
+ // (sorted earliest-first) and a filter change did not clear
+ // the old list while the new fetch was running. Now: only
+ // today's matches (Athens day, plus live and tonight's
+ // after-midnight starts), live first, then upcoming, then
+ // finished most-recent-first with final score, up to 30 rows,
+ // and the fetch retries if the team/sport choice changed
+ // while it was running, so title and list always match.
+ synchronized String scoresText(){
+  String outText="";
+  for(int attempt=0;attempt<3;attempt++){
+   final String teamF=team(),sportF=sport();
+   final boolean allTeams=teamF==null||teamF.trim().isEmpty()||teamF.equals("Όλες");
+   StringBuilder out=new StringBuilder();
+   List<NewsItem> found=new ArrayList<>();
+   try{JSONArray a=athletikoMatches();
+    List<JSONObject> rows=new ArrayList<>();
+    Calendar ath=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));
+    ath.set(Calendar.HOUR_OF_DAY,0);ath.set(Calendar.MINUTE,0);
+    ath.set(Calendar.SECOND,0);ath.set(Calendar.MILLISECOND,0);
+    final long dayStart=ath.getTimeInMillis();
+    final long now=System.currentTimeMillis();
+    for(int i=0;i<a.length();i++){
+     JSONObject m=a.getJSONObject(i);
+     boolean live=isLiveStatus(m.optString("match_status",m.optString("status","")));
+     long st=startMillis(m);
+     if(!live&&(st<dayStart||st>=dayStart+30L*3600*1000))continue;
+     rows.add(m);
+    }
+    Collections.sort(rows,(x,y)->{
+     boolean xl=isLiveStatus(x.optString("match_status",x.optString("status","")));
+     boolean yl=isLiveStatus(y.optString("match_status",y.optString("status","")));
+     if(xl!=yl)return xl?-1:1;
+     long xs=startMillis(x),ys=startMillis(y);
+     String xst=x.optString("match_status",x.optString("status","")).toLowerCase(new Locale("el"));
+     String yst=y.optString("match_status",y.optString("status","")).toLowerCase(new Locale("el"));
+     boolean xu=!xl&&(xs>now||xst.contains("not_started")||xst.contains("scheduled"));
+     boolean yu=!yl&&(ys>now||yst.contains("not_started")||yst.contains("scheduled"));
+     if(xu!=yu)return xu?-1:1;
+     return xu?Long.compare(xs,ys):Long.compare(ys,xs);});
+    int shown=0;
+    for(JSONObject m:rows){if(shown>=30)break;
+     String home=nestedName(m,"home_team"),away=nestedName(m,"away_team");
+     if(home.isEmpty()||away.isEmpty())continue;
+     String league=nestedName(m,"competition"),sport=nestedName(m,"sport");
+     String all=(home+" "+away+" "+league+" "+sport).toLowerCase(new Locale("el"));
+     if(!allTeams&&!all.contains(teamF.toLowerCase(new Locale("el")).substring(0,Math.min(5,teamF.length()))))continue;
+     if(sportF.equals("Ποδόσφαιρο")&&!sport.contains("Ποδόσφαιρο"))continue;
+     if(sportF.equals("Μπάσκετ")&&!sport.contains("Μπάσκετ"))continue;
+     if(sportF.equals("Βόλεϊ")&&!sport.contains("Βόλεϊ"))continue;
+     boolean hasScore=!m.isNull("home_score")&&!m.isNull("away_score");
+     String hs=hasScore?String.valueOf(m.optInt("home_score")):"";
+     String as=hasScore?String.valueOf(m.optInt("away_score")):"";
+     String st=m.optString("match_status",m.optString("status",""));
+     boolean live=isLiveStatus(st);
+     String stLow=st.toLowerCase(new Locale("el"));
+     boolean ended=stLow.contains("ended")||st.equalsIgnoreCase("aet")
+       ||stLow.contains("closed")||stLow.contains("finished");
+     String clk=live?matchClock(m):periodLabel(st);
+     String hhmm="";
+     long startMs=startMillis(m);
+     if(startMs!=Long.MAX_VALUE){
+      SimpleDateFormat o=new SimpleDateFormat("HH:mm");
+      o.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
+      hhmm=o.format(new Date(startMs));}
+     String liveInfo2=live?((!clk.isEmpty()?clk+" ":"")+(hasScore?hs+"–"+as:"")).trim():"";
+     String row;
+     if(live)row="🔴 LIVE "+(liveInfo2.isEmpty()?"":"\u0001"+liveInfo2+"\u0002 ")+home+" – "+away;
+     else if(ended&&hasScore)row="Τελικό \u0001"+hs+"–"+as+"\u0002 "+home+" – "+away
+       +(!hhmm.isEmpty()?"  •  "+hhmm:"");
+     else row=home+" – "+away+(!hhmm.isEmpty()?"  •  "+hhmm:"");
+     StringBuilder det=new StringBuilder(bcPlain(row)+"\n");
+     if(!league.isEmpty())det.append("Διοργάνωση: ").append(league).append("\n");
+     if(!sport.isEmpty())det.append("Άθλημα: ").append(sport).append("\n");
+     if(!hhmm.isEmpty())det.append("Έναρξη: ").append(hhmm).append("\n");
+     if(!st.isEmpty())det.append("Κατάσταση: ").append(st).append("\n");
+     found.add(new NewsItem(0,row,det.toString().trim()));
+     out.append(row).append("\n");shown++;}
+   }catch(Exception e){}
+   if(!teamF.equals(team())||!sportF.equals(sport()))continue;
+   scoreList=found;
+   outText=out.length()==0
+     ?"Δεν βρέθηκαν σημερινοί αγώνες για "+teamF+" / "+sportF
+     :out.toString().trim();
+   break;
+  }
+  return outText;}
 
  // v3.5: upcoming sports broadcasts (Greek teams first, favourite
  // team on top) with start time + TV channel, from the Athletiko TV
