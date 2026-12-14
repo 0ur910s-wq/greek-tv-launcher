@@ -15,9 +15,9 @@ img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectang
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="25" android:versionName="4.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="26" android:versionName="4.4">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
-<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
 <uses-feature android:name="android.software.leanback" android:required="false"/><uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
 <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:banner="@drawable/banner" android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
@@ -85,7 +85,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v4.3",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v4.4",12,true,dark?Color.argb(220,170,220,255):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -155,7 +155,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v4.3 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v4.4 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -248,7 +248,7 @@ public class MainActivity extends Activity{
    if(id.equals("news"))wNews=widget(widgetRow,id,"≡","ΕΙΔΗΣΕΙΣ",Color.rgb(64,156,255),firstLines(fullNews,2),v->showNews("Ειδήσεις",newsList,fullNews));
    else if(id.equals("note"))wNote=widget(widgetRow,id,"✎","ΣΗΜΕΙΩΣΕΙΣ",Color.rgb(245,176,65),noteText(),v->editNote());
    else if(id.equals("cal"))wCal=widget(widgetRow,id,"▦","ΗΜΕΡΟΛΟΓΙΟ",Color.rgb(255,105,97),firstLines(fullGoogle,3),v->showGoogle());
-   else if(id.equals("mem"))wMem=widget(widgetRow,id,"◔","ΜΝΗΜΗ",Color.rgb(45,212,191),memText(),v->showText("Μνήμη συσκευής",memText()+"\n\nΚλείστε εφαρμογές που δεν χρησιμοποιείτε για ελεύθερη μνήμη."));
+   else if(id.equals("mem"))wMem=widget(widgetRow,id,"◔","ΜΝΗΜΗ",Color.rgb(45,212,191),memText(),v->showMemory());
    else if(id.equals("score"))wScore=widget(widgetRow,id,"●","LIVE ΣΚΟΡ",Color.rgb(52,211,153),firstLines(fullScores,3),v->showScores());
    else if(id.equals("sportnews"))wSportNews=widget(widgetRow,id,"⚽","ΑΘΛΗΤΙΚΕΣ ΕΙΔΗΣΕΙΣ",Color.rgb(34,197,94),firstLines(fullSportNews,2),v->showNews("Αθλητικές ειδήσεις",sportList,fullSportNews));
    else if(id.equals("weather"))wWeather=widget(widgetRow,id,"☁","ΚΑΙΡΟΣ",Color.rgb(96,200,255),firstLines(fullWeather,2),v->showText("Καιρός",fullWeather));
@@ -818,10 +818,18 @@ public class MainActivity extends Activity{
   return new String[]{title,out.toString().trim()};
  }
  void showReader(String title,String body,String url){
+  // v4.4: article reader is always dark (dark view), white text
+  // on dark glass, regardless of the light/dark theme choice.
   Dialog d=glassDialog();
-  LinearLayout root=panelRoot(title,"ΛΕΙΤΟΥΡΓΙΑ ΑΝΑΓΝΩΣΗΣ · ▲▼ ΚΥΛΙΣΗ");
+  LinearLayout root=panelRoot(title,"ΛΕΙΤΟΥΡΓΙΑ ΑΝΑΓΝΩΣΗΣ · ΣΚΟΥΡΑ ΕΜΦΑΝΙΣΗ · ▲▼ ΚΥΛΙΣΗ");
+  root.setBackground(grad(new int[]{Color.argb(248,10,16,34),Color.argb(248,6,10,24),Color.argb(248,12,20,44)},38));
+  for(int i=0;i<root.getChildCount();i++){View c=root.getChildAt(i);
+   if(c instanceof TextView)((TextView)c).setTextColor(Color.WHITE);
+   if(c instanceof LinearLayout)for(int j=0;j<((LinearLayout)c).getChildCount();j++){
+    View cc=((LinearLayout)c).getChildAt(j);
+    if(cc instanceof TextView)((TextView)cc).setTextColor(Color.WHITE);}}
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
-  TextView x=tv(body,23,false,panelFg());x.setLineSpacing(8f,1.35f);x.setPadding(26,22,26,30);
+  TextView x=tv(body,23,false,Color.argb(242,238,244,252));x.setLineSpacing(8f,1.35f);x.setPadding(26,22,26,30);
   sv.addView(x);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
   Button orig=panelButton("Άνοιγμα αρχικής σελίδας",v->{d.dismiss();showWeb(url,title);});
   root.addView(panelFooter(d,orig));showPanel(d,root);
@@ -844,7 +852,7 @@ public class MainActivity extends Activity{
   for(String raw:body.split("\n")){String l=raw.trim();if(!l.isEmpty())lines.add(l);}
   if(lines.isEmpty()){showText("Google / Ημερολόγιο",body);return;}
   Dialog d=glassDialog();
-  LinearLayout root=panelRoot("Google / Ημερολόγιο","ΕΠΟΜΕΝΕΣ 7 ΗΜΕΡΕΣ · ▲▼ ΕΠΙΛΟΓΗ · OK ΑΝΟΙΓΜΑ");
+  LinearLayout root=panelRoot("Google / Ημερολόγιο","ΕΠΟΜΕΝΕΣ 7 ΗΜΕΡΕΣ · ▲▼ ΕΠΙΛΟΓΗ · OK ΛΕΠΤΟΜΕΡΕΙΕΣ");
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
   LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(2,8,2,8);
   List<View> selRows=new ArrayList<>();
@@ -883,7 +891,9 @@ public class MainActivity extends Activity{
     if(i==null)i=getPackageManager().getLaunchIntentForPackage(pkg);
     if(i!=null){try{startActivity(i);return;}catch(Exception e){}}
    }
-   showWeb("https://mail.google.com/mail/u/0/#inbox","Gmail");
+   // v4.4: no web landing page. Native dark panel with the
+   // account/unread/recent data already fetched by the launcher.
+   showText("Gmail — "+acc,fullGoogle+"\n\n✉ Τα στοιχεία διαβάζονται απευθείας από τον λογαριασμό σας στη συσκευή, σε σκούρο panel του launcher. Δεν ανοίγει σελίδα Google στον browser.");
    return;
   }
   if(line.contains("Σύνδεση Google")||line.contains("πατήστε")){connectGoogle();return;}
@@ -892,7 +902,8 @@ public class MainActivity extends Activity{
    if(i==null)i=getPackageManager().getLaunchIntentForPackage(pkg);
    if(i!=null){try{startActivity(i);return;}catch(Exception e){}}
   }
-  showWeb("https://calendar.google.com/calendar/u/0/r","Ημερολόγιο Google");
+  // v4.4: native dark calendar data, no Google web landing page.
+  showText("Ημερολόγιο Google",fullGoogle+"\n\n📅 Τα γεγονότα διαβάζονται απευθείας από το ημερολόγιο της συσκευής, σε σκούρο panel του launcher.");
  }
  void showWeb(String url,String title){
   Dialog d=glassDialog();
@@ -909,7 +920,7 @@ public class MainActivity extends Activity{
   head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
   TextView hint=tv("▲▼ κύλιση · Πίσω τηλεχειριστηρίου: επιστροφή",14,false,panelMuted());hint.setPadding(18,0,0,0);head.addView(hint);
   root.addView(head);
-  wv.setBackgroundColor(Color.WHITE);wv.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+  wv.setBackgroundColor(Color.rgb(8,12,26));wv.setLayerType(View.LAYER_TYPE_HARDWARE,null);
   WebSettings ws=wv.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);
   ws.setLoadWithOverviewMode(true);ws.setUseWideViewPort(true);ws.setTextZoom(110);ws.setMediaPlaybackRequiresUserGesture(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);ws.setCacheMode(WebSettings.LOAD_DEFAULT);ws.setBuiltInZoomControls(true);ws.setDisplayZoomControls(false);
   ws.setUserAgentString(GN_UA);
@@ -948,10 +959,10 @@ public class MainActivity extends Activity{
     }
    }
    public void onPageFinished(WebView view,String u){
-    // Force readable light rendering; kill consent/cookie overlays
+    // v4.4: force readable DARK rendering; kill consent/cookie overlays
     // that leave a black/blank page on Android TV WebView.
     try{view.evaluateJavascript(
-     "(function(){var s=document.createElement('style');s.innerHTML='html,body{background:#fff!important;color:#111!important;opacity:1!important;visibility:visible!important}body *{opacity:1!important}';document.head&&document.head.appendChild(s);"
+     "(function(){var s=document.createElement('style');s.innerHTML='html,body{background:#0b1220!important;color:#e8eef7!important;opacity:1!important;visibility:visible!important}body *{opacity:1!important;background-color:transparent!important;color:#e8eef7!important;border-color:#334155!important}a{color:#7cc4ff!important}';document.head&&document.head.appendChild(s);"
      +"document.querySelectorAll('[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[class*=paywall i]').forEach(function(e){e.style.display='none'});"
      +"document.documentElement.style.overflow='auto';document.body&&(document.body.style.overflow='auto');})();",null);}catch(Exception e){}
    }
@@ -1003,6 +1014,66 @@ public class MainActivity extends Activity{
   LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,0,1);ep.setMargins(0,22,0,0);root.addView(e,ep);
   Button save=panelButton("Αποθήκευση",v->{sp.edit().putString("note",e.getText().toString()).apply();if(wNote!=null)wNote.setText(noteText());d.dismiss();});
   root.addView(panelFooter(d,save));showPanel(d,root);e.postDelayed(()->e.requestFocus(),100);
+ }
+
+ // v4.4: memory clean button. Kills background processes of
+ // user-installed apps only; never the launcher itself, never
+ // system apps, never the current home app. Foreground app is
+ // not touched by killBackgroundProcesses; some services may
+ // restart themselves, which the panel states honestly.
+ void showMemory(){
+  Dialog d=glassDialog();
+  LinearLayout root=panelRoot("Μνήμη συσκευής","ΚΑΘΑΡΙΣΜΟΣ ΕΦΑΡΜΟΓΩΝ ΠΑΡΑΣΚΗΝΙΟΥ · OK ΚΑΘΑΡΙΣΜΟΣ");
+  TextView big=tv(memText(),34,true,panelFg());big.setPadding(26,24,26,8);root.addView(big);
+  TextView info=tv("Πατήστε OK στο «Καθαρισμός μνήμης» για να κλείσουν οι εφαρμογές που τρέχουν στο παρασκήνιο και δεν χρησιμοποιείτε.\n\n• Ο launcher ΔΕΝ κλείνει.\n• Οι εφαρμογές συστήματος ΔΕΝ κλείνουν.\n• Η εφαρμογή που βλέπετε τώρα δεν πειράζεται.\n• Καμία εφαρμογή δεν διαγράφεται· απλώς κλείνει και ξανανοίγει κανονικά όποτε τη χρειαστείτε.\n• Κάποιες υπηρεσίες μπορεί να ξαναξεκινήσουν μόνες τους.",20,false,panelMuted());
+  info.setLineSpacing(6f,1.3f);info.setPadding(26,10,26,18);root.addView(info);
+  TextView result=tv("",20,true,Color.rgb(52,211,153));result.setPadding(26,4,26,10);root.addView(result);
+  LinearLayout cleanRow=row();cleanRow.setGravity(Gravity.CENTER);cleanRow.setPadding(22,20,22,20);
+  TextView ct=tv("🧹  Καθαρισμός μνήμης",24,true,panelFg());ct.setGravity(Gravity.CENTER);
+  cleanRow.addView(ct);cleanRow.setFocusable(false);cleanRow.setFocusableInTouchMode(false);
+  Runnable doClean=()->{
+   long[] r=cleanMemory();
+   big.setText(memText());
+   if(wMem!=null)wMem.setText(memText());
+   String msg="✅ Καθαρισμός έγινε: έκλεισαν "+r[0]+" εφαρμογές παρασκηνίου"
+     +(r[1]>0?" · ελεύθερη μνήμη +"+(r[1]/1048576)+" MB":"")
+     +"\nΤώρα: "+memText()+"  (ο launcher και το σύστημα δεν πειράχτηκαν)";
+   result.setText(msg);
+   Toast.makeText(this,"Καθαρισμός μνήμης: "+r[0]+" εφαρμογές έκλεισαν",Toast.LENGTH_LONG).show();
+  };
+  cleanRow.setOnClickListener(v->doClean.run());
+  LinearLayout.LayoutParams crp=new LinearLayout.LayoutParams(-1,-2);crp.setMargins(10,8,10,8);
+  root.addView(cleanRow,crp);
+  ScrollView dummy=new ScrollView(this);
+  LinearLayout foot=panelFooter(d,null);root.addView(foot);showPanel(d,root);
+  List<View> rows=new ArrayList<>();rows.add(cleanRow);
+  attachSelectable(d,dummy,rows,foot,idx->doClean.run());
+ }
+ long[] cleanMemory(){
+  ActivityManager am=(ActivityManager)getSystemService(ACTIVITY_SERVICE);
+  ActivityManager.MemoryInfo before=new ActivityManager.MemoryInfo();am.getMemoryInfo(before);
+  String own=getPackageName();
+  java.util.HashSet<String> keep=new java.util.HashSet<>();
+  keep.add(own);
+  try{Intent home=new Intent(Intent.ACTION_MAIN);home.addCategory(Intent.CATEGORY_HOME);
+   ResolveInfo h=getPackageManager().resolveActivity(home,0);
+   if(h!=null&&h.activityInfo!=null)keep.add(h.activityInfo.packageName);}catch(Exception e){}
+  try{String ime=android.provider.Settings.Secure.getString(getContentResolver(),android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+   if(ime!=null)keep.add(ime.split("/")[0]);}catch(Exception e){}
+  int killed=0;
+  try{
+   for(ApplicationInfo ai:getPackageManager().getInstalledApplications(0)){
+    String pkg=ai.packageName;
+    if(pkg==null||keep.contains(pkg))continue;
+    if((ai.flags&ApplicationInfo.FLAG_SYSTEM)!=0)continue;
+    if((ai.flags&ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)!=0)continue;
+    try{am.killBackgroundProcesses(pkg);killed++;}catch(Exception e){}
+   }
+  }catch(Exception e){}
+  try{Thread.sleep(350);}catch(Exception e){}
+  ActivityManager.MemoryInfo after=new ActivityManager.MemoryInfo();am.getMemoryInfo(after);
+  long freed=Math.max(0,after.availMem-before.availMem);
+  return new long[]{killed,freed};
  }
  String memText(){try{ActivityManager am=(ActivityManager)getSystemService(ACTIVITY_SERVICE);ActivityManager.MemoryInfo mi=new ActivityManager.MemoryInfo();am.getMemoryInfo(mi);
   long used=mi.totalMem-mi.availMem;int pct=(int)(used*100/Math.max(1,mi.totalMem));
@@ -1756,7 +1827,31 @@ public class MainActivity extends Activity{
     if(tok==null){out.append("✉ Gmail: επιβεβαιώστε την άδεια από Ρυθμίσεις → Σύνδεση Google");return out.toString().trim();}
     HttpURLConnection c=(HttpURLConnection)new URL("https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX").openConnection();c.setRequestProperty("Authorization","Bearer "+tok);c.setConnectTimeout(8000);c.setReadTimeout(8000);
     BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String l;while((l=br.readLine())!=null)sb.append(l);
-    JSONObject o=new JSONObject(sb.toString());out.append("✉ Gmail αδιάβαστα: ").append(o.optInt("messagesUnread",0));
+    JSONObject o=new JSONObject(sb.toString());out.append("✉ Gmail αδιάβαστα: ").append(o.optInt("messagesUnread",0)).append("\n");
+    // v4.4: recent inbox subjects, native dark data (no web page).
+    try{HttpURLConnection lc=(HttpURLConnection)new URL("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=in%3Ainbox").openConnection();
+     lc.setRequestProperty("Authorization","Bearer "+tok);lc.setConnectTimeout(8000);lc.setReadTimeout(8000);
+     BufferedReader lbr=new BufferedReader(new InputStreamReader(lc.getInputStream(),"UTF-8"));StringBuilder lsb=new StringBuilder();String ll;while((ll=lbr.readLine())!=null)lsb.append(ll);
+     JSONArray msgs=new JSONObject(lsb.toString()).optJSONArray("messages");
+     if(msgs!=null)for(int mi=0;mi<msgs.length();mi++){
+      String mid=msgs.getJSONObject(mi).optString("id","");
+      if(mid.isEmpty())continue;
+      HttpURLConnection mc=(HttpURLConnection)new URL("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+mid+"?format=metadata&metadataHeaders=Subject&metadataHeaders=From").openConnection();
+      mc.setRequestProperty("Authorization","Bearer "+tok);mc.setConnectTimeout(8000);mc.setReadTimeout(8000);
+      BufferedReader mbr=new BufferedReader(new InputStreamReader(mc.getInputStream(),"UTF-8"));StringBuilder msb=new StringBuilder();String ml;while((ml=mbr.readLine())!=null)msb.append(ml);
+      JSONObject mo=new JSONObject(msb.toString());
+      JSONArray hdrs=mo.optJSONObject("payload")==null?null:mo.optJSONObject("payload").optJSONArray("headers");
+      String subj="",from="";
+      if(hdrs!=null)for(int hi=0;hi<hdrs.length();hi++){JSONObject h=hdrs.getJSONObject(hi);
+       if(h.optString("name").equalsIgnoreCase("Subject"))subj=h.optString("value");
+       if(h.optString("name").equalsIgnoreCase("From"))from=h.optString("value");}
+      if(subj.isEmpty())subj=mo.optString("snippet","(χωρίς θέμα)");
+      int lt=from.indexOf('<');if(lt>0)from=from.substring(0,lt).trim();
+      out.append("✉ ").append(subj);
+      if(!from.isEmpty())out.append(" — ").append(from);
+      out.append("\n");
+     }
+    }catch(Exception e){}
    }
    else out.append("✉ Gmail: πατήστε Ρυθμίσεις → Σύνδεση Google για άδεια");
   }catch(Exception e){out.append("✉ Gmail: δεν διαβάστηκε (άδεια/σύνδεση)");}
@@ -2157,7 +2252,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','25','--version-name','4.3'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','26','--version-name','4.4'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
