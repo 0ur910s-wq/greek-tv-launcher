@@ -15,7 +15,7 @@ img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectang
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="28" android:versionName="4.6">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="29" android:versionName="4.7">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -41,7 +41,7 @@ public class MainActivity extends Activity{
  String[][] cities={{"Αθήνα","37.98","23.72"},{"Θεσσαλονίκη","40.64","22.94"},{"Πάτρα","38.25","21.73"},{"Ηράκλειο","35.34","25.18"},{"Λάρισα","39.64","22.42"},{"Βόλος","39.36","22.94"},{"Ιωάννινα","39.67","20.85"},{"Χίος","38.37","26.14"},{"Ρόδος","36.43","28.22"},{"Κέρκυρα","39.62","19.92"}};
  String[] teams={"Όλες","Παναθηναϊκός","Ολυμπιακός","ΑΕΚ","ΠΑΟΚ","Άρης","ΟΦΗ","Ατρόμητος","Αστέρας Τρίπολης"};
  String[] sports={"Όλα","Ποδόσφαιρο","Μπάσκετ","Βόλεϊ"};
- LinearLayout dockView; HorizontalScrollView dockScroll; String moveId=null; List<ResolveInfo> appsCache=null;
+ LinearLayout dockView; HorizontalScrollView dockScroll; String moveId=null; long suppressLaunchUntil=0; List<ResolveInfo> appsCache=null;
  LinearLayout widgetRow; HorizontalScrollView widgetScroll; String moveWidgetId=null; long okDownAt=0; boolean okLongFired=false;
  String[] wallNames={"Μπλε γυάλινο","Σκοτεινό μαύρο","Θάλασσα Αιγαίου","Πράσινο","Μοβ ηλιοβασίλεμα","Κόκκινο κινηματογραφικό","Φωτεινό"};
  int[][] wallCols={
@@ -85,7 +85,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v4.6",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v4.7",12,true,dark?Color.argb(220,170,220,255):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -155,7 +155,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v4.6 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v4.7 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -448,7 +448,7 @@ public class MainActivity extends Activity{
   for(int i=0;i<foot.getChildCount();i++)if(foot.getChildAt(i) instanceof Button)close=(Button)foot.getChildAt(i);
   final Button closeBtn=close;
   if(closeBtn!=null)closeBtn.setFocusable(false);
-  final int[] sel={0};
+  final int[] sel={0};final boolean[] picked={false};
   Runnable paint=()->{
    for(int i=0;i<rows.size();i++){
     View r=rows.get(i);boolean on=i==sel[0];
@@ -479,7 +479,8 @@ public class MainActivity extends Activity{
    }
    if(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER||code==KeyEvent.KEYCODE_NUMPAD_ENTER){
     if(ev.getAction()==KeyEvent.ACTION_UP){
-     if(sel[0]>=rows.size())d.dismiss();else pick.onPick(sel[0]);
+     if(sel[0]>=rows.size())d.dismiss();
+     else if(!picked[0]){picked[0]=true;pick.onPick(sel[0]);}
     }
     return true;
    }
@@ -760,7 +761,7 @@ public class MainActivity extends Activity{
   if(item==null)return;
   String url=item.link==null?"":item.link.trim();
   String title=item.title==null?"Είδηση":item.title;
-  String desc=item.desc==null?"":item.desc.trim();
+  String desc=sanitizeArticle(item.desc==null?"":item.desc);
   // v4.6: direct Greek RSS feeds carry description/full text.
   // If we already have real text, show it instantly: never blank,
   // never dependent on publisher page rendering (Eurohoops etc).
@@ -785,9 +786,47 @@ public class MainActivity extends Activity{
  // Android TV WebView (consent overlays, dark-mode CSS, heavy JS).
  // Fetch the article and extract clean text natively; the original
  // page stays available from the reader footer.
+
+ // v4.7: strip script/code garbage (e.g. Google "use strict";
+ // this.default_DotsSplashUi... / Closure Library) from article
+ // text. Any paragraph that looks like code is dropped entirely.
+ boolean looksLikeCode(String l){
+  if(l==null)return true;
+  String low=l.toLowerCase(Locale.US);
+  String[] bad={"use strict","dotssplashui","closure library","function(","window=",
+   "window.","document.","googletag","datalayer","gtag(","this.default","this.",
+   "var ","const ","let ","=>","default_","_desktop_","copyright the",".js\"",
+   "addEventListener","querySelector","innerHTML","console.","return ","{function",
+   "news.google.","consent.google","batchexecute","garturlreq"};
+  for(String b:bad)if(low.contains(b))return true;
+  int greek=0,sym=0,letters=0;
+  for(int i=0;i<l.length();i++){char c=l.charAt(i);
+   if(c>='\u0370'&&c<='\u03FF')greek++;
+   if(Character.isLetter(c))letters++;
+   if("{}();=<>_\\|@#$%^&*+~`".indexOf(c)>=0)sym++;}
+  if(l.length()>40&&greek==0&&sym>6)return true;
+  if(l.length()>60&&letters>0&&greek*3<letters&&sym*12>l.length())return true;
+  return false;
+ }
+ String sanitizeArticle(String body){
+  if(body==null)return "";
+  String t=body.replaceAll("(?is)<(script|style|noscript|iframe|svg|head)[^>]*>.*?(</\\1>|$)"," ")
+               .replaceAll("(?is)<[^>]+>"," ");
+  try{t=android.text.Html.fromHtml(t.replace("\n","<br>")).toString();}catch(Exception e){}
+  StringBuilder out=new StringBuilder();
+  for(String raw:t.split("\n")){
+   String l=raw.replace('\u00a0',' ').replaceAll("\\s+"," ").trim();
+   if(l.length()<12)continue;
+   if(looksLikeCode(l))continue;
+   if(out.length()>0)out.append("\n\n");
+   out.append(l);
+   if(out.length()>14000)break;
+  }
+  return out.toString().trim();
+ }
  String cleanHtmlText(String h){
   if(h==null)return "";
-  String t=h.replaceAll("(?is)<script.*?</script>"," ").replaceAll("(?is)<style.*?</style>"," ")
+  String t=h.replaceAll("(?is)<(script|style|noscript|iframe|svg|head)[^>]*>.*?(</\\1>|$)"," ")
    .replaceAll("(?is)<[^>]+>"," ");
   try{t=android.text.Html.fromHtml(t).toString();}catch(Exception e){}
   return t.replace('\u00a0',' ').replaceAll("\\s+"," ").trim();
@@ -811,6 +850,7 @@ public class MainActivity extends Activity{
        .replaceAll("^#+\\s*","").replace("**","").trim();
     if(l.length()<35)continue;
     String low=l.toLowerCase(new Locale("el"));
+    if(looksLikeCode(l))continue;
     if(low.contains("cookies")||low.contains("συνδρομ")&&l.length()<140)continue;
     if(out.length()>0)out.append("\n\n");
     out.append(l);
@@ -870,6 +910,7 @@ public class MainActivity extends Activity{
    String l=raw.trim();
    if(l.length()<25)continue;
    String low=l.toLowerCase(new Locale("el"));
+   if(looksLikeCode(l))continue;
    if(low.contains("cookies")||low.startsWith("διαβάστε")&&l.length()<90)continue;
    if(seen.contains(l))continue;seen.add(l);
    if(out.length()>0)out.append("\n\n");out.append(l);
@@ -878,7 +919,7 @@ public class MainActivity extends Activity{
   return out.toString().trim();
  }
  String cleanHtmlTextKeepLines(String h){
-  String t=h.replaceAll("(?is)<script.*?</script>"," ").replaceAll("(?is)<style.*?</style>"," ")
+  String t=h.replaceAll("(?is)<(script|style|noscript|iframe|svg|head)[^>]*>.*?(</\\1>|$)"," ")
    .replaceAll("(?is)<[^>]+>"," ");
   try{t=android.text.Html.fromHtml(t.replace("\n","<br>")).toString();}catch(Exception e){}
   return t.replace('\u00a0',' ').replaceAll("[ \\t]+"," ");
@@ -911,6 +952,7 @@ public class MainActivity extends Activity{
    String t=cleanHtmlText(m.group(2));
    if(t.length()<28)continue;
    String low=t.toLowerCase(new Locale("el"));
+   if(looksLikeCode(t))continue;
    if(low.contains("cookies")||low.contains("συνδρομ")&&t.length()<120)continue;
    if(seen.contains(t))continue;seen.add(t);
    if(out.length()>0)out.append("\n\n");
@@ -941,7 +983,7 @@ public class MainActivity extends Activity{
    String[] j=fetchReaderJina(url,title);
    if(j!=null&&j[1].length()>out.length())return j;
   }
-  return new String[]{title,out.toString().trim()};
+  return new String[]{title,sanitizeArticle(out.toString())};
  }
  void showReader(String title,String body,String url){
   // v4.4: article reader is always dark (dark view), white text
@@ -955,7 +997,9 @@ public class MainActivity extends Activity{
     View cc=((LinearLayout)c).getChildAt(j);
     if(cc instanceof TextView)((TextView)cc).setTextColor(Color.WHITE);}}
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
-  TextView x=tv(body,23,false,Color.argb(242,238,244,252));x.setLineSpacing(8f,1.35f);x.setPadding(26,22,26,30);
+  String cleanBody=sanitizeArticle(body);
+  if(cleanBody.length()<20)cleanBody="Δεν φορτώθηκε ολόκληρο το κείμενο από την πηγή αυτή τη στιγμή. Πατήστε «Άνοιγμα αρχικής σελίδας» για την αρχική σελίδα, ή Πίσω για άλλη είδηση.";
+  TextView x=tv(cleanBody,23,false,Color.argb(242,238,244,252));x.setLineSpacing(8f,1.35f);x.setPadding(26,22,26,30);
   sv.addView(x);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
   Button orig=panelButton("Άνοιγμα αρχικής σελίδας",v->{d.dismiss();showWeb(url,title);});
   root.addView(panelFooter(d,orig));showPanel(d,root);
@@ -1275,7 +1319,11 @@ public class MainActivity extends Activity{
   return d;
  }
  void saveDock(JSONArray a){sp.edit().putString("dock",a.toString()).apply();}
- void launchPkg(String p){Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(p);if(i==null)i=getPackageManager().getLaunchIntentForPackage(p);
+ void launchPkg(String p){
+  // v4.7: adding an app must ADD it, never launch it. A stray OK
+  // right after the add dialog closes is ignored for 2 seconds.
+  if(System.currentTimeMillis()<suppressLaunchUntil)return;
+  Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(p);if(i==null)i=getPackageManager().getLaunchIntentForPackage(p);
   if(i!=null)startActivity(i);else Toast.makeText(this,"Η εφαρμογή δεν ανοίγει",Toast.LENGTH_SHORT).show();}
  void renderDock(final int focusIdx){
   if(dockView==null)return;
@@ -1525,13 +1573,17 @@ public class MainActivity extends Activity{
   for(ResolveInfo ri:installedApps())if(!have.contains("pkg:"+ri.activityInfo.packageName))cand.add(ri);
   if(cand.isEmpty()){Toast.makeText(this,"Όλες οι εφαρμογές είναι ήδη στη μπάρα",Toast.LENGTH_SHORT).show();return;}
   String[] names=new String[cand.size()];for(int i=0;i<cand.size();i++)names[i]=cand.get(i).loadLabel(getPackageManager()).toString();
-  showList("Προσθήκη στη μπάρα",names,w->{
+  showList("Προσθήκη στη μπάρα — OK προσθέτει, δεν ανοίγει",names,w->{
    ResolveInfo ri=cand.get(w);String pkg=ri.activityInfo.packageName;
    int[] palette={0xFF265CB4,0xFF0E8A4A,0xFFB3122E,0xFF6C1BD1,0xFF0877C9,0xFFF2A007,0xFF00A6A6};
    int c=palette[Math.abs(pkg.hashCode())%palette.length];
    try{JSONObject o=new JSONObject();o.put("id","pkg:"+pkg);o.put("label",names[w]);o.put("pkg",pkg);o.put("color",String.format("#%06X",c&0xFFFFFF));
-    JSONArray a=loadDock();a.put(o);saveDock(a);renderDock(a.length()-1);
-    Toast.makeText(this,"Προστέθηκε στη μπάρα — παρατεταμένο OK για Move/Remove",Toast.LENGTH_LONG).show();
+    JSONArray a=loadDock();a.put(o);saveDock(a);
+    suppressLaunchUntil=System.currentTimeMillis()+2000;
+    // Focus the ＋ tile, not the newly added app, so the same OK
+    // press cannot fall through and launch the app just added.
+    renderDock(a.length());
+    Toast.makeText(this,"Προστέθηκε στη μπάρα: "+names[w]+" — δεν άνοιξε. Παρατεταμένο OK για Move/Remove",Toast.LENGTH_LONG).show();
    }catch(Exception e){}
   });
  }
@@ -1627,7 +1679,22 @@ public class MainActivity extends Activity{
   topLine.setText(date);
   if(clockWeather!=null)clockWeather.setText(sp.getString("clockweather","☁ --°"));
   if(wMem!=null)wMem.setText(memText());}
- void tick(){Handler h=new Handler(Looper.getMainLooper());Runnable r=new Runnable(){public void run(){tickOnce();h.postDelayed(this,1000);}};r.run();}
+ int tickCount=0;boolean liveRefreshing=false;
+ void tick(){Handler h=new Handler(Looper.getMainLooper());Runnable r=new Runnable(){public void run(){tickOnce();
+   // v4.7: refresh live score/minute on the right panel each minute
+   if(++tickCount%60==0)refreshLive();
+   h.postDelayed(this,1000);}};r.run();}
+ void refreshLive(){
+  if(liveRefreshing)return;liveRefreshing=true;
+  new Thread(()->{try{
+   String sc=scoresText(),bc=broadcastsText();
+   fullScores=sc;fullBroadcasts=bc;
+   if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache",bc).apply();
+   runOnUiThread(()->{
+    if(wScore!=null)wScore.setText(firstLines(sc,3));
+    if(wBroadcasts!=null)wBroadcasts.setText(firstLines(bc,6));});
+  }catch(Exception e){}finally{liveRefreshing=false;}}).start();
+ }
  void loadAll(){new Thread(()->{String w=weatherText(),n=newsText(),sc=scoresText(),g=googleText(),sn=sportNewsText(),bc=broadcastsText();
   fullWeather=w;fullNews=n;fullScores=sc;fullGoogle=g;fullSportNews=sn;fullBroadcasts=bc;
   if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache",bc).apply();
@@ -1825,8 +1892,8 @@ public class MainActivity extends Activity{
   String d=htmlToParagraphs(full);
   if(d.length()<240){String dd=htmlToParagraphs(rssTag(part,"description"));
    if(dd.length()>d.length())d=dd;}
-  // Google News descriptions are link lists, not article text.
-  if(d.contains("news.google.")||d.length()<40)return d.length()>=40&&!d.contains("news.google.")?d:"";
+  d=sanitizeArticle(d);
+  if(d.contains("news.google.")||d.length()<40)return "";
   return d;}
  long parsePubDate(String x){
   if(x==null)return 0;x=x.trim();
@@ -1847,7 +1914,7 @@ public class MainActivity extends Activity{
  }
  // v4.6: direct Greek RSS (publisher feeds with description /
  // content:encoded), so opening a headline always has text.
- // Google News only as supplement/fallback.
+ // v4.7: NO Google News supplement (it brought script garbage).
  void addRss(List<NewsItem> items,java.util.HashSet<String> seen,String url,String source,boolean todayOnly){
   try{
    String x=fetch(url);if(x==null||!x.contains("<item"))return;
@@ -1863,6 +1930,7 @@ public class MainActivity extends Activity{
     if(todayOnly&&!isTodayAthens(when))continue;
     String link=rssLink(part);
     if(link.isEmpty())link=strip(rssTag(part,"guid"));
+    if(link.contains("news.google."))continue; // v4.7 direct RSS only
     seen.add(key);
     String title=source.isEmpty()||t.contains(" - "+source)?t:t+" - "+source;
     items.add(new NewsItem(when,title,link,rssDesc(part),source));
@@ -1878,7 +1946,8 @@ public class MainActivity extends Activity{
   addRss(items,seen,"https://www.protothema.gr/rss","protothema",false);
   addRss(items,seen,"https://www.ertnews.gr/feed/","ertnews",false);
   addRss(items,seen,"https://www.newsit.gr/feed/","newsit",false);
-  if(items.size()<6)addRss(items,seen,"https://news.google.com/rss?hl=el&gl=GR&ceid=GR:el","",false);
+  addRss(items,seen,"https://www.kathimerini.gr/feed/","Καθημερινή",false);
+  addRss(items,seen,"https://www.tovima.gr/feed/","Το Βήμα",false);
   Collections.sort(items,(a,b)->Long.compare(b.when,a.when));
   newsList=new ArrayList<>(items.subList(0,Math.min(15,items.size())));
   if(newsList.isEmpty())return "Ειδήσεις μη διαθέσιμες τώρα";
@@ -1893,16 +1962,9 @@ public class MainActivity extends Activity{
   addRss(items,seen,"https://www.sdna.gr/rss.xml","SDNA",true);
   addRss(items,seen,"https://www.sport-fm.gr/rss.xml","ΣΠΟΡ FM",true);
   addRss(items,seen,"https://www.athletiko.gr/rss.xml","Athletiko",true);
-  try{
-   if(!team().equals("Όλες")){
-    String q=java.net.URLEncoder.encode(team()+" when:1d","UTF-8");
-    addRssToday(items,seen,"https://news.google.com/rss/search?q="+q+"&hl=el&gl=GR&ceid=GR:el");
-   }
-   if(items.size()<8){
-    String q2=java.net.URLEncoder.encode("αθλητικά Ελλάδα when:1d","UTF-8");
-    addRssToday(items,seen,"https://news.google.com/rss/search?q="+q2+"&hl=el&gl=GR&ceid=GR:el");
-   }
-  }catch(Exception e){}
+  addRss(items,seen,"https://www.novasports.gr/feed/","Novasports",true);
+  addRss(items,seen,"https://www.to10.gr/feed/","ΤΟ10",true);
+  // v4.7: direct publisher RSS only, no Google News supplement
   Collections.sort(items,(a,b)->Long.compare(b.when,a.when));
   sportList=new ArrayList<>(items.subList(0,Math.min(14,items.size())));
   if(sportList.isEmpty())return "Δεν βρέθηκαν σημερινές αθλητικές ειδήσεις ακόμα.\nΠατήστε Ανανέωση αργότερα.";
@@ -2164,7 +2226,7 @@ public class MainActivity extends Activity{
  // v3.5: upcoming sports broadcasts (Greek teams first, favourite
  // team on top) with start time + TV channel, from the Athletiko TV
  // programme — same source/format the Sports Live page parses.
- static class BcItem{long start;String comp,title,channel;boolean greek,fav;
+ static class BcItem{long start;String comp,title,channel;boolean greek,fav;String score="",minute="";
   BcItem(long s,String c,String t,String h){start=s;comp=c;title=t;channel=h;}}
  String cleanMd(String x){
   if(x==null)return "";
@@ -2260,6 +2322,71 @@ public class MainActivity extends Activity{
    }
   }catch(Exception e){}
  }
+
+ // v4.7: live score + minute for broadcasts on the right panel,
+ // matched from the Athletiko matches API (same source as the
+ // Live σκορ widget) by team names.
+ String normTeam(String x){
+  String t=x.toLowerCase(new Locale("el"));
+  t=t.replace("ά","α").replace("έ","ε").replace("ή","η").replace("ί","ι")
+     .replace("ό","ο").replace("ύ","υ").replace("ώ","ω").replace("ϊ","ι").replace("ϋ","υ");
+  t=t.replaceAll("[^\\p{L}\\p{N} ]"," ").replaceAll("\\s+"," ").trim();
+  return t;
+ }
+ boolean teamMatch(String bcTitle,String team){
+  String a=normTeam(bcTitle),b=normTeam(team);
+  if(b.length()<3)return false;
+  if(a.contains(b))return true;
+  String first=b.split(" ")[0];
+  return first.length()>=4&&a.contains(first);
+ }
+ String liveMinute(String st){
+  if(st==null)return "";
+  String x=st.trim();
+  if(x.isEmpty()||x.equals("null"))return "";
+  String low=x.toLowerCase(new Locale("el"));
+  if(low.equals("ht")||low.contains("half")||low.contains("ημιχρ")||low.contains("ημίχρ"))return "Ημίχρονο";
+  if(low.equals("ft")||low.contains("finished")||low.contains("τέλος")||low.contains("τελος"))return "Τελικό";
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(\\d{1,3})").matcher(x);
+  if(m.find()){int mn=Integer.parseInt(m.group(1));
+   if(mn>0&&mn<=130)return mn+"′";}
+  if(x.length()<=14&&!looksLikeCode(x))return x;
+  return "";
+ }
+ void attachLiveScores(List<BcItem> items){
+  try{
+   long now=System.currentTimeMillis();
+   boolean anyLive=false;
+   for(BcItem it:items)if(it.start<=now&&it.start+180L*60*1000>now)anyLive=true;
+   if(!anyLive)return;
+   String today=new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+   String j=fetch("https://www.athletiko.gr/api/matches?date="+today);
+   JSONArray a=new JSONArray(j);
+   for(int i=0;i<a.length();i++){JSONObject m=a.getJSONObject(i);
+    String home=m.optString("homeTeam",m.optString("home",""));
+    String away=m.optString("awayTeam",m.optString("away",""));
+    if(home.isEmpty()||away.isEmpty())continue;
+    String hs=m.optString("homeScore",""),as=m.optString("awayScore","");
+    if(hs.isEmpty()||hs.equals("null")||as.isEmpty()||as.equals("null"))continue;
+    String st=m.optString("status",m.optString("minute",""));
+    String minute=liveMinute(st);
+    // only attach when match has actually started (minute/status
+    // present or score present with a live-ish status)
+    String low=st.toLowerCase(new Locale("el"));
+    boolean liveish=!minute.isEmpty()||low.contains("live")||low.contains("playing")
+      ||low.contains("in progress")||low.contains("1st")||low.contains("2nd")
+      ||low.contains("q1")||low.contains("q2")||low.contains("q3")||low.contains("q4");
+    if(!liveish)continue;
+    for(BcItem it:items){
+     if(it.start>now+15L*60*1000)continue;
+     if(teamMatch(it.title,home)&&teamMatch(it.title,away)){
+      it.score=hs.trim()+"–"+as.trim();
+      it.minute=minute;
+     }
+    }
+   }
+  }catch(Exception e){}
+ }
  String broadcastsText(){
   String md=fetch("https://r.jina.ai/https://www.athletiko.gr/tvprogram");
   List<BcItem> items=new ArrayList<>();
@@ -2323,7 +2450,11 @@ public class MainActivity extends Activity{
   // v3.7: ALL upcoming broadcasts (incl. Magenta Sport and
   // ΣΠΟΡ FM TV), favourite team first, then Greek teams, then time.
   // Compact rows only: time · sport icon · channel · teams.
+  attachLiveScores(items); // v4.7 live score+minute right panel
   Collections.sort(items,(a,b)->{
+   boolean al=a.start<=System.currentTimeMillis()&&!a.score.isEmpty();
+   boolean bl=b.start<=System.currentTimeMillis()&&!b.score.isEmpty();
+   if(al!=bl)return al?-1:1;
    if(a.fav!=b.fav)return a.fav?-1:1;
    if(a.greek!=b.greek)return a.greek?-1:1;
    return Long.compare(a.start,b.start);});
@@ -2352,8 +2483,17 @@ public class MainActivity extends Activity{
     &&c.get(Calendar.YEAR)==today.get(Calendar.YEAR);
   boolean live=it.start<=System.currentTimeMillis();
   String all=(it.comp+" "+it.title).toLowerCase(new Locale("el"));
-  String line=(live?"🔴 LIVE":((isToday?"":df.format(new Date(it.start))+" ")+tf.format(new Date(it.start))))
-    +" "+bcSportIcon(all)+" "+bcChannel(it.channel)+" · "+bcTeams(it.title);
+  String teams=bcTeams(it.title);
+  // v4.7: live rows show current score + minute, e.g.
+  // 🔴 LIVE 67′ ⚽ MAGENTA SPORT 1 · Κηφισιά 1–0 ΟΦΗ
+  if(live&&it.score!=null&&!it.score.isEmpty()){
+   String[] tp=teams.split("\\s+[-–—]\\s+",2);
+   if(tp.length==2)teams=tp[0].trim()+" "+it.score+" "+tp[1].trim();
+   else teams=teams+" "+it.score;
+  }
+  String liveTag="🔴 LIVE"+(live&&it.minute!=null&&!it.minute.isEmpty()?" "+it.minute:"");
+  String line=(live?liveTag:((isToday?"":df.format(new Date(it.start))+" ")+tf.format(new Date(it.start))))
+    +" "+bcSportIcon(all)+" "+bcChannel(it.channel)+" · "+teams;
   if(it.fav)line+=" ★";
   return line;
  }
@@ -2513,7 +2653,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','28','--version-name','4.6'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','29','--version-name','4.7'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
