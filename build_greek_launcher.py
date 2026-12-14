@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,7 +72,7 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="38" android:versionName="5.6">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="39" android:versionName="5.7">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -186,7 +186,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v5.6",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v5.7",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -256,7 +256,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v5.4 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v5.7 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -3136,7 +3136,22 @@ public class MainActivity extends Activity{
   final View[] custom={null};final WebChromeClient.CustomViewCallback[] cbk={null};
   final FrameLayout holder=new FrameLayout(this);
   holder.addView(wv,new FrameLayout.LayoutParams(-1,-1));
+  // v5.7: never leave a blank dark screen. The WebView starts
+  // transparent (no white flash) but MUST become visible: on
+  // progress, on finish/error, and by hard timeouts below even if
+  // onPageFinished never fires (slow/blocked page on the box).
+  final TextView tvLoading=tv("Φόρτωση TV Hub…",20,false,panelMuted());
+  tvLoading.setGravity(Gravity.CENTER);
+  FrameLayout.LayoutParams llp=new FrameLayout.LayoutParams(-2,-2);
+  llp.gravity=Gravity.CENTER;holder.addView(tvLoading,llp);
+  final boolean[] tvRevealed={false};
+  final Runnable tvReveal=()->{wv.animate().cancel();wv.setAlpha(1f);
+   wv.setVisibility(View.VISIBLE);tvRevealed[0]=true;};
+  final Runnable tvLoaded=()->{tvReveal.run();tvLoading.setVisibility(View.GONE);};
   wv.setWebChromeClient(new WebChromeClient(){
+   public void onProgressChanged(WebView view,int progress){
+    if(progress>=70)tvReveal.run();
+    if(progress>=95)tvLoaded.run();}
    public void onShowCustomView(View view,CustomViewCallback callback){
     custom[0]=view;cbk[0]=callback;
     holder.addView(view,new FrameLayout.LayoutParams(-1,-1));view.requestFocus();}
@@ -3168,11 +3183,10 @@ public class MainActivity extends Activity{
   // re-renders light) and keep the WebView hidden until the dark
   // page is ready, so there is no white flash on the TV.
   final String tvHubDarkJs="(function(){function dk(){try{"
-   +"localStorage.setItem('tvhub-gr-theme','dark');"
-   +"var m=document.querySelector('meta[name=color-scheme]')||document.createElement('meta');m.name='color-scheme';m.content='dark';document.head&&document.head.appendChild(m);"
-   +"var s=document.getElementById('gr-tvhub-dark')||document.createElement('style');s.id='gr-tvhub-dark';"
-   +"s.innerHTML='html,body,#root{background:#0b1220!important;color-scheme:dark!important}';"
-   +"document.head&&document.head.appendChild(s);"
+   +"if(localStorage.getItem('tvhub-gr-theme')!=='dark')localStorage.setItem('tvhub-gr-theme','dark');"
+   +"var m=document.querySelector('meta[name=color-scheme]');if(!m){m=document.createElement('meta');m.name='color-scheme';document.head&&document.head.appendChild(m);}if(m.content!=='dark')m.content='dark';"
+   +"var s=document.getElementById('gr-tvhub-dark');if(!s){s=document.createElement('style');s.id='gr-tvhub-dark';document.head&&document.head.appendChild(s);}"
+   +"var css='html,body,#root{background:#0b1220!important;color-scheme:dark!important}';if(s.innerHTML!==css)s.innerHTML=css;"
    +"document.querySelectorAll('.tvhub-app').forEach(function(e){if(!e.classList.contains('dark-view'))e.classList.add('dark-view')});"
    +"}catch(e){}}dk();"
    +"try{new MutationObserver(function(){dk()}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}catch(e){}"
@@ -3249,20 +3263,21 @@ public class MainActivity extends Activity{
    +"else if(k==='PageDown'){ev.preventDefault();scrollBy(0,innerHeight*0.8);setTimeout(function(){first(true)},350);}"
    +"else if(k==='PageUp'){ev.preventDefault();scrollBy(0,-innerHeight*0.8);setTimeout(function(){first(true)},350);}"
    +"},true);"
-   +"try{new MutationObserver(function(){setTimeout(function(){first(false)},250);})"
+   +"try{new MutationObserver(function(){if(window.__grTvObsT)return;window.__grTvObsT=setTimeout(function(){window.__grTvObsT=null;first(false)},300);})"
    +".observe(document.documentElement,{childList:true,subtree:true});}catch(e){}"
    +"setInterval(function(){first(false);},1800);"
    +"setTimeout(function(){first(true);},250);setTimeout(function(){first(false);},1000);"
    +"})();";
   wv.setWebViewClient(new WebViewClient(){
    public void onPageStarted(WebView view,String u,android.graphics.Bitmap fav){
-    try{view.evaluateJavascript(tvHubDarkJs,null);}catch(Exception e){}}
+    try{view.evaluateJavascript(tvHubDarkJs,null);}catch(Exception e){}
+    view.postDelayed(tvReveal,2500);view.postDelayed(tvReveal,5000);}
    public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError err){
-    view.post(()->view.animate().alpha(1f).setDuration(250).start());}
+    view.post(tvLoaded);}
    public void onPageFinished(WebView view,String u){
     try{view.evaluateJavascript(tvHubDarkJs,null);view.evaluateJavascript(tvHubNavJs,null);}catch(Exception e){}
     view.postDelayed(()->{try{view.evaluateJavascript(tvHubNavJs,null);}catch(Exception e){}view.requestFocus();},700);
-    view.postDelayed(()->view.animate().alpha(1f).setDuration(300).start(),450);
+    view.postDelayed(tvLoaded,350);
     if(resumePos>10&&!resumed[0]){resumed[0]=true;
      String seek="(function(){var n=0;var iv=setInterval(function(){var v=document.querySelector('video');"
       +"if(v&&v.duration>0){clearInterval(iv);try{v.currentTime=Math.max(0,"+resumePos+"-5);v.play();}catch(e){}}"
@@ -3297,6 +3312,11 @@ public class MainActivity extends Activity{
   d.show();
   if(d.getWindow()!=null)d.getWindow().setLayout((int)(sw*0.97),(int)(sh*0.95));
   wv.loadUrl(url);
+  wv.postDelayed(tvReveal,1800);
+  wv.postDelayed(tvReveal,3500);
+  wv.postDelayed(()->{tvReveal.run();
+   if(tvLoading.getVisibility()==View.VISIBLE)
+    tvLoading.setText("Το TV Hub αργεί να φορτώσει…\nΕλέγξτε τη σύνδεση ή πατήστε Πίσω.");},9000);
   poll.postDelayed(pollRun[0],6000);
   wv.postDelayed(()->wv.requestFocus(),200);
  }
@@ -3915,7 +3935,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','38','--version-name','5.6'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','39','--version-name','5.7'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
