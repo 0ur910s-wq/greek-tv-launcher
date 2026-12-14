@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,7 +72,7 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="36" android:versionName="5.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="37" android:versionName="5.5">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -186,7 +186,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v5.4",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v5.5",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -3113,7 +3113,7 @@ public class MainActivity extends Activity{
   TextView hint=tv(resumePos>10?"Συνέχιση από "+fmtDur(resumePos)+" · ":""+"OK αναπαραγωγή · Πίσω: επιστροφή",14,false,panelMuted());
   hint.setPadding(18,0,0,0);head.addView(hint);
   root.addView(head);
-  wv.setBackgroundColor(Color.rgb(10,14,28));wv.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+  wv.setBackgroundColor(Color.rgb(10,14,28));wv.setLayerType(View.LAYER_TYPE_HARDWARE,null);wv.setAlpha(0f);
   WebSettings ws=wv.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);
   ws.setLoadWithOverviewMode(true);ws.setUseWideViewPort(true);
   ws.setMediaPlaybackRequiresUserGesture(false);
@@ -3151,8 +3151,29 @@ public class MainActivity extends Activity{
       saveTvProgress(o.optString("u"),o.optString("t"),o.optLong("p"),o.optLong("d"));
      }catch(Exception e){}});}catch(Exception e){}
    poll.postDelayed(pollRun[0],5000);};
+  // v5.5: TV Hub always DARK. The site keeps its theme in
+  // localStorage "tvhub-gr-theme" and a .dark-view class on
+  // .tvhub-app; force both (observer re-adds the class if React
+  // re-renders light) and keep the WebView hidden until the dark
+  // page is ready, so there is no white flash on the TV.
+  final String tvHubDarkJs="(function(){function dk(){try{"
+   +"localStorage.setItem('tvhub-gr-theme','dark');"
+   +"var m=document.querySelector('meta[name=color-scheme]')||document.createElement('meta');m.name='color-scheme';m.content='dark';document.head&&document.head.appendChild(m);"
+   +"var s=document.getElementById('gr-tvhub-dark')||document.createElement('style');s.id='gr-tvhub-dark';"
+   +"s.innerHTML='html,body,#root{background:#0b1220!important;color-scheme:dark!important}';"
+   +"document.head&&document.head.appendChild(s);"
+   +"document.querySelectorAll('.tvhub-app').forEach(function(e){if(!e.classList.contains('dark-view'))e.classList.add('dark-view')});"
+   +"}catch(e){}}dk();"
+   +"try{new MutationObserver(function(){dk()}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}catch(e){}"
+   +"setTimeout(dk,400);setTimeout(dk,1500);setTimeout(dk,3500);})();";
   wv.setWebViewClient(new WebViewClient(){
+   public void onPageStarted(WebView view,String u,android.graphics.Bitmap fav){
+    try{view.evaluateJavascript(tvHubDarkJs,null);}catch(Exception e){}}
+   public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError err){
+    view.post(()->view.animate().alpha(1f).setDuration(250).start());}
    public void onPageFinished(WebView view,String u){
+    try{view.evaluateJavascript(tvHubDarkJs,null);}catch(Exception e){}
+    view.postDelayed(()->view.animate().alpha(1f).setDuration(300).start(),450);
     if(resumePos>10&&!resumed[0]){resumed[0]=true;
      String seek="(function(){var n=0;var iv=setInterval(function(){var v=document.querySelector('video');"
       +"if(v&&v.duration>0){clearInterval(iv);try{v.currentTime=Math.max(0,"+resumePos+"-5);v.play();}catch(e){}}"
@@ -3195,35 +3216,178 @@ public class MainActivity extends Activity{
     else showText("Simkl","Συνδεδεμένο ✓\nΌταν ένα επεισόδιο στο TV Hub φτάσει πάνω από 90%, γίνεται προσπάθεια σήμανσης ως παρακολουθημένο στο Simkl (αν η σειρά υπάρχει εκεί).\nΤελευταίος συγχρονισμός: "+last);});
    return;}
   String cid=sp.getString("simkl_client","");
-  if(cid.isEmpty()){
-   Dialog d=glassDialog();LinearLayout root=panelRoot("🎬 Σύνδεση Simkl (προαιρετικό)",
-    "Χρειάζεται δωρεάν client_id εφαρμογής Simkl");
-   TextView info=tv("Το Simkl δίνει σύνδεση μόνο σε εγγεγραμμένη εφαρμογή.\n"
-    +"1) Από κινητό/υπολογιστή: simkl.com/settings/developer → δημιουργήστε εφαρμογή (TV / devices) και αντιγράψτε το client_id.\n"
-    +"2) Επικολλήστε/γράψτε το εδώ μία φορά.\n"
-    +"3) Θα εμφανιστεί QR code και κωδικός PIN· σκανάρετε το QR με την κάμερα του κινητού (ο κωδικός μπαίνει μόνος του) ή βάλτε τον PIN στο simkl.com/pin, πατήστε «Allow» και η TV συνδέεται μόνη της.\n"
-    +"Χωρίς Simkl, το TV Hub και η συνέχιση επεισοδίου δουλεύουν κανονικά.",18,false,panelFg());
-   info.setLineSpacing(4f,1.2f);info.setPadding(10,18,10,10);root.addView(info);
-   EditText e=new EditText(this);e.setHint("client_id Simkl…");e.setTextSize(20);
-   e.setTextColor(panelFg());e.setHintTextColor(panelMuted());e.setPadding(28,20,28,20);
-   GradientDrawable eg=grad(new int[]{Color.argb(150,16,30,58),Color.argb(140,10,22,46)},24);
-   eg.setStroke(1,Color.argb(90,190,220,255));e.setBackground(eg);
-   LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.setMargins(0,16,0,0);
-   root.addView(e,ep);
-   Button save=panelButton("Σύνδεση με QR / PIN",v->{
-    String v2=e.getText().toString().trim();
-    if(v2.length()<8){Toast.makeText(this,"Βάλτε πρώτα το client_id",Toast.LENGTH_LONG).show();return;}
-    sp.edit().putString("simkl_client",v2).apply();d.dismiss();simklPinFlow();});
-   View spc=new View(this);root.addView(spc,new LinearLayout.LayoutParams(-1,0,1));
-   root.addView(panelFooter(d,save));showPanel(d,root);
-   e.postDelayed(()->e.requestFocus(),120);return;}
-  simklPinFlow();
+  if(cid.isEmpty()){showSimklClientPhone();return;}
+  showList("🎬 Simkl",new String[]{
+   "Σύνδεση με QR / PIN",
+   "Αλλαγή client_id από κινητό (QR)",
+   "Διαγραφή client_id"},w->{
+   if(w==0)simklPinFlow();
+   else if(w==1)showSimklClientPhone();
+   else{sp.edit().remove("simkl_client").apply();
+    Toast.makeText(this,"Το client_id διαγράφηκε",Toast.LENGTH_SHORT).show();}});
  }
+ // v5.5: enter the Simkl client_id FROM THE PHONE, no typing on
+ // the TV. A one-time local web form runs on the TV (same Wi-Fi),
+ // the TV shows its QR; scan it, paste the client_id copied from
+ // simkl.com/settings/developer, tap Αποστολή. Random token in the
+ // link, single use, 5-minute expiry, server stops on close.
+ ServerSocket simklSrv=null;
+ String lanIp(){
+  try{Enumeration<NetworkInterface> ifs=NetworkInterface.getNetworkInterfaces();
+   String best=null;
+   while(ifs.hasMoreElements()){NetworkInterface ni=ifs.nextElement();
+    if(!ni.isUp()||ni.isLoopback())continue;
+    Enumeration<InetAddress> ads=ni.getInetAddresses();
+    while(ads.hasMoreElements()){InetAddress a=ads.nextElement();
+     if(a instanceof Inet4Address&&a.isSiteLocalAddress()){
+      String ip=a.getHostAddress();
+      if(ip.startsWith("192.168."))return ip;
+      if(best==null)best=ip;}}}
+   return best;}catch(Exception e){return null;}}
+ void showSimklClientPhone(){
+  Dialog d=glassDialog();LinearLayout root=panelRoot("🎬 Simkl — client_id από κινητό",
+   "ΧΩΡΙΣ ΠΛΗΚΤΡΟΛΟΓΗΣΗ ΣΤΗΝ TV · ΙΔΙΟ WI-FI");
+  final TextView status=tv("Ετοιμάζω σύνδεσμο για το κινητό…",19,true,panelFg());
+  status.setLineSpacing(4f,1.2f);status.setPadding(10,14,10,6);
+  final LinearLayout body=row();body.setGravity(Gravity.CENTER_VERTICAL);
+  root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+  root.addView(status);
+  Button manual=panelButton("Πληκτρολόγηση στην TV",v->{d.dismiss();showSimklClientManual();});
+  root.addView(panelFooter(d,manual));
+  final boolean[] done={false};
+  d.setOnDismissListener(dg->{done[0]=true;
+   try{if(simklSrv!=null)simklSrv.close();}catch(Exception e){}simklSrv=null;});
+  showPanel(d,root);
+  final String ip=lanIp();
+  if(ip==null){status.setText("Δεν βρέθηκε τοπικό δίκτυο (Wi-Fi). Συνδέστε την TV στο ίδιο Wi-Fi με το κινητό και ξαναδοκιμάστε, ή πατήστε «Πληκτρολόγηση στην TV».");return;}
+  final String token=UUID.randomUUID().toString().replace("-","").substring(0,16);
+  new Thread(()->{
+   try{
+    final ServerSocket srv=new ServerSocket(0);
+    simklSrv=srv;srv.setSoTimeout(1000);
+    final int port=srv.getLocalPort();
+    final String url="http://"+ip+":"+port+"/?t="+token;
+    runOnUiThread(()->{
+     if(done[0])return;
+     ImageView qr=new ImageView(this);
+     Bitmap bmp=qrBitmap(url,720);
+     if(bmp!=null)qr.setImageBitmap(bmp);
+     qr.setContentDescription("QR εισαγωγής client_id Simkl από κινητό");
+     GradientDrawable card=new GradientDrawable();card.setColor(Color.WHITE);
+     card.setCornerRadius(28);qr.setBackground(card);qr.setPadding(18,18,18,18);
+     body.addView(qr,new LinearLayout.LayoutParams(dp(290),dp(290)));
+     TextView info=tv("1) Στο κινητό αντιγράψτε το client_id από simkl.com/settings/developer (Copy).\n"
+      +"2) Σκανάρετε αυτό το QR με την κάμερα του κινητού.\n"
+      +"3) Επικολλήστε το client_id στη φόρμα και πατήστε «Αποστολή στην TV».\n\n"
+      +"Μετά θα εμφανιστεί εδώ το QR σύνδεσης Simkl (PIN) για το «Allow».\n"
+      +"Ο σύνδεσμος ισχύει μία φορά, για 5 λεπτά, μόνο στο τοπικό σας Wi-Fi.\n\n"+url,
+      18,false,panelFg());
+     info.setLineSpacing(4f,1.18f);info.setPadding(28,10,10,10);
+     body.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+     status.setText("⏳ Περιμένω το client_id από το κινητό…");});
+    long deadline=System.currentTimeMillis()+5*60*1000L;
+    while(!done[0]&&System.currentTimeMillis()<deadline){
+     Socket sock=null;
+     try{sock=srv.accept();}catch(Exception e){continue;}
+     try{
+      sock.setSoTimeout(5000);
+      InputStream in=sock.getInputStream();
+      ByteArrayOutputStream hb=new ByteArrayOutputStream();
+      int b;String head="";
+      while((b=in.read())!=-1){hb.write(b);
+       if(hb.size()>16384)break;
+       head=hb.toString("UTF-8");
+       if(head.endsWith("\r\n\r\n"))break;}
+      String first=head.split("\r\n")[0];
+      int clen=0;
+      for(String ln:head.split("\r\n"))
+       if(ln.toLowerCase(Locale.US).startsWith("content-length:"))
+        try{clen=Integer.parseInt(ln.substring(15).trim());}catch(Exception e){}
+      String reqBody="";
+      if(clen>0&&clen<8192){byte[] buf=new byte[clen];int got=0;
+       while(got<clen){int r=in.read(buf,got,clen-got);if(r<0)break;got+=r;}
+       reqBody=new String(buf,0,got,"UTF-8");}
+      boolean tokOk=first.contains("t="+token);
+      String html;int code=200;
+      if(!tokOk){code=403;html=simklFormPage("Ο σύνδεσμος έληξε ή δεν είναι έγκυρος. Ξανανοίξτε το Simkl στην TV για νέο QR.",token,false);}
+      else if(first.startsWith("POST")){
+       String cidVal="";
+       for(String pair:reqBody.split("&")){
+        String[] kv=pair.split("=",2);
+        if(kv.length==2&&kv[0].equals("cid"))
+         cidVal=URLDecoder.decode(kv[1],"UTF-8").trim();}
+       if(cidVal.length()>=16&&cidVal.matches("[A-Za-z0-9_\\-]+")){
+        sp.edit().putString("simkl_client",cidVal).apply();
+        html=simklFormPage("✅ Το client_id στάλθηκε στην TV. Κοιτάξτε την τηλεόραση για το QR σύνδεσης Simkl.",token,true);
+        writeHttp(sock,200,html);
+        done[0]=true;
+        runOnUiThread(()->{try{d.dismiss();}catch(Exception e){}
+         Toast.makeText(this,"🎬 client_id ελήφθη από το κινητό ✓",Toast.LENGTH_LONG).show();
+         simklPinFlow();});
+        break;
+       }else html=simklFormPage("Το client_id δεν φαίνεται σωστό. Αντιγράψτε το ξανά από simkl.com/settings/developer και επικολλήστε το.",token,false);
+      }else html=simklFormPage("",token,false);
+      writeHttp(sock,code,html);
+     }catch(Exception e){}finally{try{sock.close();}catch(Exception e){}}
+    }
+    try{srv.close();}catch(Exception e){}
+    if(!done[0])runOnUiThread(()->{
+     if(!done[0])status.setText("⌛ Ο σύνδεσμος έληξε (5 λεπτά). Κλείστε και ξανανοίξτε το Simkl για νέο QR.");});
+   }catch(Exception e){
+    runOnUiThread(()->status.setText("Δεν ξεκίνησε η τοπική φόρμα. Δοκιμάστε «Πληκτρολόγηση στην TV»."));}
+  }).start();
+ }
+ void writeHttp(Socket sock,int code,String html)throws Exception{
+  byte[] bytes=html.getBytes("UTF-8");
+  OutputStream os=sock.getOutputStream();
+  String h="HTTP/1.1 "+code+" OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+   +"Content-Length: "+bytes.length+"\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n";
+  os.write(h.getBytes("UTF-8"));os.write(bytes);os.flush();}
+ String simklFormPage(String msg,String token,boolean donePage){
+  return "<!doctype html><html lang=\"el\"><head><meta charset=\"utf-8\">"
+   +"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+   +"<title>Simkl client_id → TV</title><style>"
+   +"body{font-family:system-ui,sans-serif;background:#0b1220;color:#e8eef7;margin:0;padding:24px}"
+   +"h1{font-size:24px} p{line-height:1.5;color:#b9c7dd}"
+   +"input{width:100%;box-sizing:border-box;font-size:18px;padding:16px;border-radius:14px;"
+   +"border:1px solid #33415e;background:#16233f;color:#fff;margin:14px 0}"
+   +"button{width:100%;font-size:20px;font-weight:700;padding:16px;border:0;border-radius:14px;"
+   +"background:#2563eb;color:#fff} .msg{background:#16233f;border-radius:14px;padding:16px}"
+   +"</style></head><body><h1>🎬 Simkl client_id</h1>"
+   +(msg.isEmpty()?"":"<p class=\"msg\">"+msg+"</p>")
+   +(donePage?"":"<p>Επικολλήστε το client_id που αντιγράψατε από "
+     +"simkl.com/settings/developer και πατήστε αποστολή. Θα πάει μόνο στην TV σας, στο τοπικό Wi-Fi.</p>"
+     +"<form method=\"POST\" action=\"/save?t="+token+"\">"
+     +"<input name=\"cid\" autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" "
+     +"placeholder=\"Επικόλληση client_id εδώ\" required>"
+     +"<button type=\"submit\">Αποστολή στην TV</button></form>")
+   +"</body></html>";}
+ void showSimklClientManual(){
+  Dialog d=glassDialog();LinearLayout root=panelRoot("🎬 Σύνδεση Simkl (προαιρετικό)",
+   "Χρειάζεται δωρεάν client_id εφαρμογής Simkl");
+  TextView info=tv("Το Simkl δίνει σύνδεση μόνο σε εγγεγραμμένη εφαρμογή.\n"
+   +"Από κινητό/υπολογιστή: simkl.com/settings/developer → εφαρμογή (TV / devices) → αντιγράψτε το client_id.\n"
+   +"Προτιμήστε την εισαγωγή από κινητό με QR (χωρίς πληκτρολόγηση εδώ)· εδώ είναι η χειροκίνητη εναλλακτική.\n"
+   +"Χωρίς Simkl, το TV Hub και η συνέχιση επεισοδίου δουλεύουν κανονικά.",18,false,panelFg());
+  info.setLineSpacing(4f,1.2f);info.setPadding(10,18,10,10);root.addView(info);
+  EditText e=new EditText(this);e.setHint("client_id Simkl…");e.setTextSize(20);
+  e.setTextColor(panelFg());e.setHintTextColor(panelMuted());e.setPadding(28,20,28,20);
+  GradientDrawable eg=grad(new int[]{Color.argb(150,16,30,58),Color.argb(140,10,22,46)},24);
+  eg.setStroke(1,Color.argb(90,190,220,255));e.setBackground(eg);
+  LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.setMargins(0,16,0,0);
+  root.addView(e,ep);
+  Button save=panelButton("Σύνδεση με QR / PIN",v->{
+   String v2=e.getText().toString().trim();
+   if(v2.length()<8){Toast.makeText(this,"Βάλτε πρώτα το client_id",Toast.LENGTH_LONG).show();return;}
+   sp.edit().putString("simkl_client",v2).apply();d.dismiss();simklPinFlow();});
+  View spc=new View(this);root.addView(spc,new LinearLayout.LayoutParams(-1,0,1));
+  root.addView(panelFooter(d,save));showPanel(d,root);
+  e.postDelayed(()->e.requestFocus(),120);}
  String enc(String x){try{return URLEncoder.encode(x,"UTF-8");}catch(Exception e){return x;}}
  String httpForm(String url,String form,String bearer){
   try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setRequestMethod(form==null?"GET":"POST");c.setConnectTimeout(9000);c.setReadTimeout(9000);
-   c.setRequestProperty("User-Agent","GreekTVLauncher/5.4");
+   c.setRequestProperty("User-Agent","GreekTVLauncher/5.5");
    c.setRequestProperty("simkl-api-key",sp.getString("simkl_client",""));
    if(bearer!=null&&!bearer.isEmpty())c.setRequestProperty("Authorization","Bearer "+bearer);
    if(form!=null){c.setDoOutput(true);
@@ -3238,7 +3402,7 @@ public class MainActivity extends Activity{
  String httpJson(String url,String json,String bearer){
   try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setRequestMethod("POST");c.setConnectTimeout(9000);c.setReadTimeout(9000);
-   c.setRequestProperty("User-Agent","GreekTVLauncher/5.4");
+   c.setRequestProperty("User-Agent","GreekTVLauncher/5.5");
    c.setRequestProperty("simkl-api-key",sp.getString("simkl_client",""));
    c.setRequestProperty("Content-Type","application/json");
    if(bearer!=null&&!bearer.isEmpty())c.setRequestProperty("Authorization","Bearer "+bearer);
@@ -3651,7 +3815,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','36','--version-name','5.4'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','37','--version-name','5.5'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
