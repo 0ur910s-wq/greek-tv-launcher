@@ -94,7 +94,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v5.5",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v5.6",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -1105,7 +1105,7 @@ public class MainActivity extends Activity{
   LinearLayout head=row();
   final WebView wv=new WebView(this);
   Button backBtn=panelButton("← Πίσω",v->{if(wv.canGoBack())wv.goBack();else d.dismiss();});
-  backBtn.setTextSize(17);
+  backBtn.setTextSize(17);backBtn.setFocusable(false);backBtn.setFocusableInTouchMode(false);
   LinearLayout.LayoutParams bbp=new LinearLayout.LayoutParams(-2,58);bbp.setMargins(0,0,18,0);
   head.addView(backBtn,bbp);
   TextView t=tv(title==null||title.isEmpty()?"Είδηση":title,19,true,panelFg());
@@ -1180,6 +1180,17 @@ public class MainActivity extends Activity{
   int sw=getResources().getDisplayMetrics().widthPixels;int sh=getResources().getDisplayMetrics().heightPixels;
   d.setContentView(root,new ViewGroup.LayoutParams((int)(sw*0.96),(int)(sh*0.94)));
   d.setOnKeyListener((dialog,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN&&
+      (code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT||
+       code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_DPAD_DOWN||
+       code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER||
+       code==KeyEvent.KEYCODE_NUMPAD_ENTER||code==KeyEvent.KEYCODE_SPACE)){
+    String act=code==KeyEvent.KEYCODE_DPAD_LEFT?"left":
+     code==KeyEvent.KEYCODE_DPAD_RIGHT?"right":
+     code==KeyEvent.KEYCODE_DPAD_UP?"up":
+     code==KeyEvent.KEYCODE_DPAD_DOWN?"down":"ok";
+    try{wv.evaluateJavascript("window.__grTvNav&&window.__grTvNav('"+act+"')",null);}catch(Exception e){}
+    wv.requestFocus();return true;}
    if(code==KeyEvent.KEYCODE_BACK&&ev.getAction()==KeyEvent.ACTION_DOWN){
     if(wv.canGoBack()){wv.goBack();return true;}
     d.dismiss();return true;
@@ -3012,13 +3023,13 @@ public class MainActivity extends Activity{
   LinearLayout head=row();
   final WebView wv=new WebView(this);
   Button backBtn=panelButton("← Πίσω",v->{if(wv.canGoBack())wv.goBack();else d.dismiss();});
-  backBtn.setTextSize(17);
+  backBtn.setTextSize(17);backBtn.setFocusable(false);backBtn.setFocusableInTouchMode(false);
   LinearLayout.LayoutParams bbp=new LinearLayout.LayoutParams(-2,58);bbp.setMargins(0,0,18,0);
   head.addView(backBtn,bbp);
   TextView t=tv("▶ "+(title==null||title.isEmpty()?"TV Hub Ελλάδα":title),19,true,panelFg());
   t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
   head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
-  TextView hint=tv(resumePos>10?"Συνέχιση από "+fmtDur(resumePos)+" · ":""+"OK αναπαραγωγή · Πίσω: επιστροφή",14,false,panelMuted());
+  TextView hint=tv((resumePos>10?"Συνέχιση από "+fmtDur(resumePos)+" · ":"")+"Βέλη: επιλογή · OK: άνοιγμα · Πίσω: επιστροφή",14,false,panelMuted());
   hint.setPadding(18,0,0,0);head.addView(hint);
   root.addView(head);
   wv.setBackgroundColor(Color.rgb(10,14,28));wv.setLayerType(View.LAYER_TYPE_HARDWARE,null);wv.setAlpha(0f);
@@ -3074,13 +3085,91 @@ public class MainActivity extends Activity{
    +"}catch(e){}}dk();"
    +"try{new MutationObserver(function(){dk()}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}catch(e){}"
    +"setTimeout(dk,400);setTimeout(dk,1500);setTimeout(dk,3500);})();";
+
+  // v5.6: TV Hub D-pad spatial navigation. The site is built for
+  // mouse/touch: most cards/nav items are not reliably focusable
+  // from a remote, so arrows appeared to do nothing. Inject a
+  // spatial navigator: visible green focus frame, arrows move to
+  // the nearest clickable element in that direction (scrolling the
+  // page/containers as needed), OK clicks/opens, video toggles.
+  final String tvHubNavJs="(function(){"
+   +"if(window.__grTvNavInstalled){if(window.__grTvFocusFirst)window.__grTvFocusFirst(false);return;}"
+   +"window.__grTvNavInstalled=true;var lastMove=0,lastText='';"
+   +"var st=document.createElement('style');st.id='gr-tv-nav-style';"
+   +"st.innerHTML='.gr-tv-focus{outline:4px solid #22c55e!important;outline-offset:3px!important;box-shadow:0 0 0 7px rgba(34,197,94,.35),0 10px 34px rgba(0,0,0,.55)!important;border-radius:10px!important;scroll-margin:90px 60px!important;position:relative!important;z-index:9999!important}';"
+   +"(document.head||document.documentElement).appendChild(st);"
+   +"function vis(e){if(!e||e.disabled)return false;var r=e.getBoundingClientRect();"
+   +"if(r.width<10||r.height<10)return false;var c=getComputedStyle(e);"
+   +"if(c.display==='none'||c.visibility==='hidden'||parseFloat(c.opacity||'1')===0)return false;"
+   +"if(r.right<-20||r.left>innerWidth+20)return false;return true;}"
+   +"function cands(){var sel='a[href],button,input,select,textarea,[role=button],[tabindex]:not([tabindex=\"-1\"]),.show-card,.latest-card,.episode-row,.channel-card,.nav-item,.sidebar a,.sidebar button';"
+   +"var out=[],seen=[];document.querySelectorAll(sel).forEach(function(e){"
+   +"if(seen.indexOf(e)>=0||!vis(e))return;seen.push(e);"
+   +"var r=e.getBoundingClientRect();out.push({e:e,r:r,cx:r.left+r.width/2,cy:r.top+r.height/2});});return out;}"
+   +"function setFocus(e,scroll){if(!e)return false;"
+   +"document.querySelectorAll('.gr-tv-focus').forEach(function(x){x.classList.remove('gr-tv-focus')});"
+   +"e.classList.add('gr-tv-focus');lastText=(e.innerText||e.value||e.getAttribute('aria-label')||'').trim().slice(0,80);"
+   +"try{e.focus({preventScroll:true})}catch(x){try{e.focus()}catch(y){}}"
+   +"if(scroll!==false){try{e.scrollIntoView({block:'center',inline:'center',behavior:'smooth'})}catch(x){e.scrollIntoView();}}"
+   +"return true;}"
+   +"function current(list){var e=document.querySelector('.gr-tv-focus');"
+   +"if(e&&vis(e))return e;if(document.activeElement&&document.activeElement!==document.body&&vis(document.activeElement))return document.activeElement;"
+   +"return null;}"
+   +"function first(force){var list=cands();if(!list.length)return false;"
+   +"if(!force&&current(list))return true;"
+   +"var pref=null;list.forEach(function(o){var t=(o.e.innerText||'').trim();"
+   +"if(!pref&&(t==='Αρχική'||t.indexOf('Αρχική')===0))pref=o.e;});"
+   +"if(pref)return setFocus(pref,false);"
+   +"list.sort(function(a,b){var av=(a.r.bottom>0&&a.r.top<innerHeight)?0:1,bv=(b.r.bottom>0&&b.r.top<innerHeight)?0:1;"
+   +"if(av!==bv)return av-bv;return (a.r.top-b.r.top)||(a.r.left-b.r.left);});"
+   +"return setFocus(list[0].e,false);}"
+   +"window.__grTvFocusFirst=first;"
+   +"function move(dir){var now=Date.now();if(now-lastMove<110)return true;lastMove=now;"
+   +"var list=cands();if(!list.length){scrollBy(0,dir==='down'?innerHeight*0.7:dir==='up'?-innerHeight*0.7:0);return true;}"
+   +"var cur=current(list);if(!cur)return first(true);"
+   +"var cr=cur.getBoundingClientRect(),cx=cr.left+cr.width/2,cy=cr.top+cr.height/2,best=null,bestScore=1e18;"
+   +"list.forEach(function(o){if(o.e===cur)return;var dx=o.cx-cx,dy=o.cy-cy,primary,perp;"
+   +"if(dir==='right'){if(dx<12)return;primary=dx;perp=Math.abs(dy);}"
+   +"else if(dir==='left'){if(dx>-12)return;primary=-dx;perp=Math.abs(dy);}"
+   +"else if(dir==='down'){if(dy<12)return;primary=dy;perp=Math.abs(dx);}"
+   +"else{if(dy>-12)return;primary=-dy;perp=Math.abs(dx);}"
+   +"var score=primary+perp*3.2+(perp>Math.max(cr.width,cr.height)?perp*1.5:0);"
+   +"if(score<bestScore){bestScore=score;best=o;}});"
+   +"if(best)return setFocus(best.e,true);"
+   +"if(dir==='down'||dir==='up'){scrollBy({top:dir==='down'?innerHeight*0.72:-innerHeight*0.72,behavior:'smooth'});"
+   +"setTimeout(function(){var l=cands(),c=current(l);if(c&&vis(c)){var r=c.getBoundingClientRect();"
+   +"if(r.bottom>0&&r.top<innerHeight)return;}first(true);},380);}"
+   +"else{scrollBy({left:dir==='right'?innerWidth*0.6:-innerWidth*0.6,behavior:'smooth'});"
+   +"setTimeout(function(){first(false);},380);}"
+   +"return true;}"
+   +"function ok(){var list=cands(),cur=current(list);if(!cur)return first(true);"
+   +"var tag=(cur.tagName||'').toLowerCase();"
+   +"if(tag==='input'||tag==='textarea'||tag==='select'){try{cur.focus();cur.click();}catch(e){}return true;}"
+   +"var v=cur.querySelector?cur.querySelector('video'):null;"
+   +"if(tag==='video'||v){var vid=tag==='video'?cur:v;try{vid.paused?vid.play():vid.pause();}catch(e){}return true;}"
+   +"try{cur.click();}catch(e){}"
+   +"setTimeout(function(){first(false);},650);setTimeout(function(){first(false);},1400);return true;}"
+   +"window.__grTvNav=function(a){if(a==='ok')return ok();return move(a);};"
+   +"document.addEventListener('keydown',function(ev){var k=ev.key;"
+   +"if(k==='ArrowLeft'||k==='ArrowRight'||k==='ArrowUp'||k==='ArrowDown'||k==='Enter'||k===' '){"
+   +"ev.preventDefault();ev.stopPropagation();"
+   +"if(k==='Enter'||k===' ')ok();else move(k.replace('Arrow','').toLowerCase());}"
+   +"else if(k==='PageDown'){ev.preventDefault();scrollBy(0,innerHeight*0.8);setTimeout(function(){first(true)},350);}"
+   +"else if(k==='PageUp'){ev.preventDefault();scrollBy(0,-innerHeight*0.8);setTimeout(function(){first(true)},350);}"
+   +"},true);"
+   +"try{new MutationObserver(function(){setTimeout(function(){first(false)},250);})"
+   +".observe(document.documentElement,{childList:true,subtree:true});}catch(e){}"
+   +"setInterval(function(){first(false);},1800);"
+   +"setTimeout(function(){first(true);},250);setTimeout(function(){first(false);},1000);"
+   +"})();";
   wv.setWebViewClient(new WebViewClient(){
    public void onPageStarted(WebView view,String u,android.graphics.Bitmap fav){
     try{view.evaluateJavascript(tvHubDarkJs,null);}catch(Exception e){}}
    public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError err){
     view.post(()->view.animate().alpha(1f).setDuration(250).start());}
    public void onPageFinished(WebView view,String u){
-    try{view.evaluateJavascript(tvHubDarkJs,null);}catch(Exception e){}
+    try{view.evaluateJavascript(tvHubDarkJs,null);view.evaluateJavascript(tvHubNavJs,null);}catch(Exception e){}
+    view.postDelayed(()->{try{view.evaluateJavascript(tvHubNavJs,null);}catch(Exception e){}view.requestFocus();},700);
     view.postDelayed(()->view.animate().alpha(1f).setDuration(300).start(),450);
     if(resumePos>10&&!resumed[0]){resumed[0]=true;
      String seek="(function(){var n=0;var iv=setInterval(function(){var v=document.querySelector('video');"
@@ -3094,6 +3183,17 @@ public class MainActivity extends Activity{
   int sw=getResources().getDisplayMetrics().widthPixels,sh=getResources().getDisplayMetrics().heightPixels;
   d.setContentView(root,new ViewGroup.LayoutParams((int)(sw*0.97),(int)(sh*0.95)));
   d.setOnKeyListener((dialog,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN&&
+      (code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT||
+       code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_DPAD_DOWN||
+       code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER||
+       code==KeyEvent.KEYCODE_NUMPAD_ENTER||code==KeyEvent.KEYCODE_SPACE)){
+    String act=code==KeyEvent.KEYCODE_DPAD_LEFT?"left":
+     code==KeyEvent.KEYCODE_DPAD_RIGHT?"right":
+     code==KeyEvent.KEYCODE_DPAD_UP?"up":
+     code==KeyEvent.KEYCODE_DPAD_DOWN?"down":"ok";
+    try{wv.evaluateJavascript("window.__grTvNav&&window.__grTvNav('"+act+"')",null);}catch(Exception e){}
+    wv.requestFocus();return true;}
    if(code==KeyEvent.KEYCODE_BACK&&ev.getAction()==KeyEvent.ACTION_DOWN){
     if(custom[0]!=null){holder.removeView(custom[0]);custom[0]=null;wv.requestFocus();return true;}
     if(wv.canGoBack()){wv.goBack();return true;}
@@ -3295,7 +3395,7 @@ public class MainActivity extends Activity{
  String httpForm(String url,String form,String bearer){
   try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setRequestMethod(form==null?"GET":"POST");c.setConnectTimeout(9000);c.setReadTimeout(9000);
-   c.setRequestProperty("User-Agent","GreekTVLauncher/5.5");
+   c.setRequestProperty("User-Agent","GreekTVLauncher/5.6");
    c.setRequestProperty("simkl-api-key",sp.getString("simkl_client",""));
    if(bearer!=null&&!bearer.isEmpty())c.setRequestProperty("Authorization","Bearer "+bearer);
    if(form!=null){c.setDoOutput(true);
@@ -3310,7 +3410,7 @@ public class MainActivity extends Activity{
  String httpJson(String url,String json,String bearer){
   try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setRequestMethod("POST");c.setConnectTimeout(9000);c.setReadTimeout(9000);
-   c.setRequestProperty("User-Agent","GreekTVLauncher/5.5");
+   c.setRequestProperty("User-Agent","GreekTVLauncher/5.6");
    c.setRequestProperty("simkl-api-key",sp.getString("simkl_client",""));
    c.setRequestProperty("Content-Type","application/json");
    if(bearer!=null&&!bearer.isEmpty())c.setRequestProperty("Authorization","Bearer "+bearer);
