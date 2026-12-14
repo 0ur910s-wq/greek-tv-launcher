@@ -12,7 +12,11 @@ public class MainActivity extends Activity{
  String[] sports={"Όλα","Ποδόσφαιρο","Μπάσκετ","Βόλεϊ"};
  LinearLayout dockView; HorizontalScrollView dockScroll; String moveId=null; long suppressLaunchUntil=0; List<ResolveInfo> appsCache=null;
  LinearLayout widgetRow; HorizontalScrollView widgetScroll; String moveWidgetId=null; long okDownAt=0; boolean okLongFired=false;
- String[] wallNames={"Μπλε γυάλινο","Σκοτεινό μαύρο","Θάλασσα Αιγαίου","Πράσινο","Μοβ ηλιοβασίλεμα","Κόκκινο κινηματογραφικό","Φωτεινό"};
+ // v5.1: theme presets. A preset sets background + accent +
+ // dark/light together; background and accent can then be changed
+ // separately. Everything is saved in SharedPreferences and
+ // survives reinstall-over (same signature).
+ String[] wallNames={"Μπλε γυάλινο","Σκοτεινό μαύρο OLED","Θάλασσα Αιγαίου","Πράσινο","Μοβ ηλιοβασίλεμα","Κόκκινο κινηματογραφικό","Ανθρακί γραφίτης","Βαθύ μπλε νύχτας","Πετρόλ τιρκουάζ","Χρυσό μαύρο","Φωτεινό"};
  int[][] wallCols={
   {0xFF04125C,0xFF083AA8,0xFF087AA8,0xFF1C3C8C},
   {0xFF050505,0xFF101018,0xFF1B1B28,0xFF000000},
@@ -20,9 +24,29 @@ public class MainActivity extends Activity{
   {0xFF032B16,0xFF075C2E,0xFF0E8A4A,0xFF123B2A},
   {0xFF2B1055,0xFF6C1BD1,0xFFC94B8A,0xFFFF9A5A},
   {0xFF2B0505,0xFF6E0B0B,0xFFB3122E,0xFF2B2B35},
+  {0xFF0B0D10,0xFF171B21,0xFF232A33,0xFF0E1116},
+  {0xFF020617,0xFF0A1E4A,0xFF123A7A,0xFF06122E},
+  {0xFF02252B,0xFF064E5A,0xFF0B7A7A,0xFF04333D},
+  {0xFF120D02,0xFF2B1E05,0xFF4A3208,0xFF171106},
   {0xFF96CDFF,0xFFBEE6FF,0xFFE1F5FF,0xFFFFFFFF}};
+ String[] accentNames={"Μπλε ουρανού","Τιρκουάζ","Πράσινο","Χρυσό","Μοβ","Ροζ","Κόκκινο","Πορτοκαλί","Ασημί λευκό"};
+ int[] accentCols={0xFF409CFF,0xFF2DD4BF,0xFF34D399,0xFFF5B041,0xFFA78BFA,0xFFF472B6,0xFFF87171,0xFFFB923C,0xFFE5E7EB};
+ int[] themeAccent={0,8,1,2,4,6,8,0,1,3,0};
  int wallIdx(){int i=sp.getInt("wallpaper",0);return i<0||i>=wallNames.length?0:i;}
- protected void onCreate(Bundle s){super.onCreate(s);sp=getSharedPreferences("gr",MODE_PRIVATE);dark=sp.getBoolean("dark",true);fullBroadcasts=sp.getString("broadcastcache","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();}
+ int themeIdx(){int i=sp.getInt("theme",wallIdx());return i<0||i>=wallNames.length?wallIdx():i;}
+ int accentIdx(){int i=sp.getInt("accent",themeAccent[themeIdx()]);return i<0||i>=accentNames.length?0:i;}
+ int accent(){return accentCols[accentIdx()];}
+ int alpha(int c,int a){return Color.argb(a,Color.red(c),Color.green(c),Color.blue(c));}
+ String[] marked(String[] names,int cur){String[] o=new String[names.length];for(int i=0;i<names.length;i++)o[i]=(i==cur?"✓ ":"")+names[i];return o;}
+ void applyTheme(int i){dark=i!=wallNames.length-1;
+  sp.edit().putInt("theme",i).putInt("wallpaper",i).putInt("accent",themeAccent[i]).putBoolean("dark",dark).apply();
+  build();tickOnce();loadAll();Toast.makeText(this,"Θέμα: "+wallNames[i],Toast.LENGTH_SHORT).show();}
+ void applyWallpaper(int i){dark=i!=wallNames.length-1;
+  sp.edit().putInt("wallpaper",i).putBoolean("dark",dark).apply();
+  build();tickOnce();loadAll();Toast.makeText(this,"Φόντο: "+wallNames[i],Toast.LENGTH_SHORT).show();}
+ void applyAccent(int i){sp.edit().putInt("accent",i).apply();
+  build();tickOnce();loadAll();Toast.makeText(this,"Χρώμα έμφασης: "+accentNames[i],Toast.LENGTH_SHORT).show();}
+ protected void onCreate(Bundle s){super.onCreate(s);sp=getSharedPreferences("gr",MODE_PRIVATE);dark=sp.getBoolean("dark",true);if(!sp.getBoolean("theme51",false)){if(sp.getInt("wallpaper",0)==6)sp.edit().putInt("wallpaper",10).putInt("theme",10).apply();sp.edit().putBoolean("theme51",true).apply();}fullBroadcasts=sp.getString("broadcastcache","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();}
  boolean lastNotifAccess=false;boolean notifAccessInit=false;
  protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);if(clock!=null)tickOnce();
   boolean na=notifAccessEnabled();
@@ -30,8 +54,12 @@ public class MainActivity extends Activity{
   lastNotifAccess=na;notifAccessInit=true;}
 
  GradientDrawable grad(int[] cols,float r){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,cols);g.setCornerRadius(r);return g;}
- GradientDrawable glass(boolean focus){GradientDrawable g=dark?grad(new int[]{focus?Color.argb(190,48,78,132):Color.argb(150,10,20,44),focus?Color.argb(170,24,48,96):Color.argb(132,6,14,34)},32):grad(new int[]{focus?Color.argb(235,255,255,255):Color.argb(205,248,252,255),focus?Color.argb(220,226,240,255):Color.argb(190,235,244,255)},32);g.setStroke(focus?3:1,focus?Color.argb(235,255,255,255):Color.argb(dark?72:90,255,255,255));return g;}
- GradientDrawable panelGlass(){GradientDrawable g=dark?grad(new int[]{Color.argb(242,18,30,58),Color.argb(238,8,16,38),Color.argb(242,10,24,52)},38):grad(new int[]{Color.argb(246,255,255,255),Color.argb(240,238,246,255)},38);g.setStroke(1,dark?Color.argb(105,190,220,255):Color.argb(120,120,160,210));return g;}
+ GradientDrawable glass(boolean focus){int w1=wallCols[wallIdx()][1],w0=wallCols[wallIdx()][0];
+  GradientDrawable g=dark?grad(new int[]{focus?alpha(darken(accent(),38),205):alpha(darken(w1,42),152),focus?alpha(darken(accent(),82),195):alpha(darken(w0,18),136)},32):grad(new int[]{focus?Color.argb(235,255,255,255):Color.argb(205,248,252,255),focus?alpha(lighten(accent(),120),225):Color.argb(190,235,244,255)},32);
+  g.setStroke(focus?3:1,focus?alpha(lighten(accent(),70),240):Color.argb(dark?72:90,255,255,255));return g;}
+ GradientDrawable panelGlass(){int w1=wallCols[wallIdx()][1],w0=wallCols[wallIdx()][0];
+  GradientDrawable g=dark?grad(new int[]{alpha(darken(w1,58),244),alpha(darken(w0,8),240),alpha(darken(w1,72),244)},38):grad(new int[]{Color.argb(246,255,255,255),Color.argb(240,238,246,255)},38);
+  g.setStroke(1,dark?alpha(lighten(accent(),40),120):Color.argb(120,120,160,210));return g;}
  int panelFg(){return dark?Color.WHITE:Color.rgb(10,34,72);}
  int panelMuted(){return dark?Color.argb(190,214,230,248):Color.rgb(74,98,128);}
  int fg(){return dark?Color.WHITE:Color.rgb(8,32,72);}
@@ -51,14 +79,14 @@ public class MainActivity extends Activity{
  void build(){
   FrameLayout root=new FrameLayout(this);
   root.setBackground(grad(wallCols[wallIdx()],0));
-  View orb=new View(this);orb.setBackground(grad(new int[]{Color.argb(70,120,210,255),Color.argb(0,120,210,255)},600));
+  View orb=new View(this);orb.setBackground(grad(new int[]{alpha(accent(),72),alpha(accent(),0)},600));
   FrameLayout.LayoutParams op=new FrameLayout.LayoutParams(dp(420),dp(420));op.gravity=Gravity.TOP|Gravity.RIGHT;op.setMargins(0,-dp(180),-dp(120),0);root.addView(orb,op);
 
   // Top bar: date/version left, gear icon only at top-right
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v5.0",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v5.1",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -71,10 +99,10 @@ public class MainActivity extends Activity{
 
   // v3.5: clock + weather anchored top-LEFT (gear stays alone top-right)
   int hDp=getResources().getDisplayMetrics().heightPixels/Math.max(1,dp(1));
-  clock=tv("--:--",hDp<420?42:64,false,dark?Color.rgb(225,242,255):Color.rgb(8,70,160));
+  clock=tv("--:--",hDp<420?42:64,false,dark?lighten(accent(),105):Color.rgb(8,70,160));
   clock.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));clock.setSingleLine(true);
-  clockSec=tv("--",20,false,dark?Color.argb(220,170,214,252):Color.rgb(30,110,205));clockSec.setSingleLine(true);
-  clockWeather=tv(sp.getString("clockweather","☁ --°"),30,false,dark?Color.rgb(225,242,255):Color.rgb(8,70,160));
+  clockSec=tv("--",20,false,dark?alpha(lighten(accent(),48),225):Color.rgb(30,110,205));clockSec.setSingleLine(true);
+  clockWeather=tv(sp.getString("clockweather","☁ --°"),30,false,dark?lighten(accent(),105):Color.rgb(8,70,160));
   clockWeather.setSingleLine(true);
   LinearLayout clockRow=row();clockRow.setGravity(Gravity.LEFT|Gravity.BOTTOM);
   LinearLayout.LayoutParams cwp=new LinearLayout.LayoutParams(-2,-2);cwp.setMargins(0,0,dp(18),dp(14));clockRow.addView(clockWeather,cwp);
@@ -91,7 +119,7 @@ public class MainActivity extends Activity{
   bcPanel.setPadding(dp(16),dp(12),dp(16),dp(12));bcPanel.setBackground(glass(false));
   LinearLayout bcHead=row();
   TextView bcBadge=tv("📺",14,true,Color.WHITE);bcBadge.setGravity(Gravity.CENTER);
-  GradientDrawable bcBg=grad(new int[]{Color.rgb(52,211,153),Color.rgb(14,138,74),Color.rgb(6,90,48)},18);
+  GradientDrawable bcBg=grad(new int[]{lighten(accent(),24),accent(),darken(accent(),48)},18);
   bcBg.setStroke(1,Color.argb(110,255,255,255));bcBadge.setBackground(bcBg);
   bcHead.addView(bcBadge,new LinearLayout.LayoutParams(dp(30),dp(30)));
   TextView bcTitle=tv("ΕΠΟΜΕΝΕΣ ΜΕΤΑΔΟΣΕΙΣ",11,true,dark?Color.argb(225,235,244,255):fg());
@@ -128,7 +156,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v5.0 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v5.1 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -377,7 +405,7 @@ public class MainActivity extends Activity{
  }
  LinearLayout panelRoot(String title,String subtitle){
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(48,40,48,36);root.setBackground(panelGlass());root.setElevation(30f);
-  LinearLayout head=row();View accent=new View(this);accent.setBackground(grad(new int[]{Color.rgb(110,205,255),Color.rgb(52,120,235)},8));
+  LinearLayout head=row();View accent=new View(this);accent.setBackground(grad(new int[]{lighten(accent(),38),darken(accent(),28)},8));
   LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(6,54);ap.setMargins(0,2,22,0);head.addView(accent,ap);
   TextView t=tv(title,32,true,panelFg());t.setPadding(0,4,0,4);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));head.addView(t);root.addView(head);
   if(subtitle!=null&&!subtitle.isEmpty()){TextView st=tv(subtitle,15,false,panelMuted());st.setLetterSpacing(0.08f);st.setPadding(0,2,0,2);
@@ -397,7 +425,7 @@ public class MainActivity extends Activity{
  Button panelButton(String label,View.OnClickListener cb){
   Button b=new Button(this);b.setText(label);b.setTextSize(18);b.setAllCaps(false);
   b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setTextColor(panelFg());b.setPadding(30,14,30,14);b.setIncludeFontPadding(true);b.setLineSpacing(2f,1.12f);
-  Runnable bg=()->{GradientDrawable g=dark?grad(new int[]{b.isFocused()?Color.argb(215,74,128,205):Color.argb(120,52,84,140),b.isFocused()?Color.argb(205,38,88,170):Color.argb(105,24,48,92)},24):grad(new int[]{Color.argb(235,255,255,255),Color.argb(220,224,238,255)},24);
+  Runnable bg=()->{GradientDrawable g=dark?grad(new int[]{b.isFocused()?alpha(darken(accent(),22),215):Color.argb(120,52,84,140),b.isFocused()?alpha(darken(accent(),66),205):Color.argb(105,24,48,92)},24):grad(new int[]{Color.argb(235,255,255,255),Color.argb(220,224,238,255)},24);
    g.setStroke(b.isFocused()?3:1,b.isFocused()?Color.WHITE:Color.argb(95,255,255,255));b.setBackground(g);};
   bg.run();b.setOnClickListener(cb);focusFx(b,bg,1.03f);return b;
  }
@@ -425,13 +453,13 @@ public class MainActivity extends Activity{
   Runnable paint=()->{
    for(int i=0;i<rows.size();i++){
     View r=rows.get(i);boolean on=i==sel[0];
-    GradientDrawable g=on?(dark?grad(new int[]{Color.argb(230,74,132,214),Color.argb(220,34,82,162)},24):grad(new int[]{Color.argb(250,255,255,255),Color.argb(240,214,234,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
+    GradientDrawable g=on?(dark?grad(new int[]{alpha(darken(accent(),16),230),alpha(darken(accent(),74),220)},24):grad(new int[]{Color.argb(250,255,255,255),Color.argb(240,214,234,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
     g.setStroke(on?3:0,Color.WHITE);r.setBackground(g);
     r.setScaleX(on?1.015f:1f);r.setScaleY(on?1.015f:1f);
    }
    if(closeBtn!=null){
     boolean on=sel[0]>=rows.size();
-    GradientDrawable g=dark?grad(new int[]{on?Color.argb(230,74,132,214):Color.argb(120,52,84,140),on?Color.argb(220,38,88,170):Color.argb(105,24,48,92)},24):grad(new int[]{Color.argb(235,255,255,255),Color.argb(220,224,238,255)},24);
+    GradientDrawable g=dark?grad(new int[]{on?alpha(darken(accent(),16),230):Color.argb(120,52,84,140),on?Color.argb(220,38,88,170):Color.argb(105,24,48,92)},24):grad(new int[]{Color.argb(235,255,255,255),Color.argb(220,224,238,255)},24);
     g.setStroke(on?3:1,on?Color.WHITE:Color.argb(95,255,255,255));closeBtn.setBackground(g);
    }
    if(sel[0]<rows.size()){
@@ -476,7 +504,7 @@ public class MainActivity extends Activity{
    if(line.startsWith("•"))line=line.substring(1).trim();
    LinearLayout item=row();item.setGravity(Gravity.TOP);item.setPadding(4,18,4,18);
    View dot=new View(this);GradientDrawable dd=new GradientDrawable();dd.setShape(GradientDrawable.OVAL);
-   dd.setColor(dark?Color.rgb(96,190,255):Color.rgb(20,100,190));
+   dd.setColor(dark?lighten(accent(),28):darken(accent(),30));
    LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(9,9);dp.setMargins(2,13,20,0);item.addView(dot,dp);dot.setBackground(dd);
    boolean hero=title.equals("Καιρός")&&first;
    TextView x=tv(line,hero?34:21,hero,panelFg());x.setLineSpacing(6f,1.24f);
@@ -512,7 +540,7 @@ public class MainActivity extends Activity{
    final NewsItem item=n;
    LinearLayout rowItem=row();rowItem.setGravity(Gravity.CENTER_VERTICAL);rowItem.setPadding(22,16,22,16);
    View dot=new View(this);GradientDrawable dd=new GradientDrawable();dd.setShape(GradientDrawable.OVAL);
-   dd.setColor(sport?Color.rgb(52,211,153):Color.rgb(96,190,255));
+   dd.setColor(sport?Color.rgb(52,211,153):lighten(accent(),28));
    LinearLayout.LayoutParams dp2=new LinearLayout.LayoutParams(9,9);dp2.setMargins(2,0,20,0);rowItem.addView(dot,dp2);dot.setBackground(dd);
    String line=(sport&&item.when>0?tf.format(new Date(item.when))+"  ":"")+item.title;
    TextView x=tv(line,21,false,panelFg());x.setLineSpacing(5f,1.22f);x.setMaxLines(2);
@@ -523,7 +551,7 @@ public class MainActivity extends Activity{
     ss.setSpan(new android.text.style.RelativeSizeSpan(0.78f),dash,line.length(),33);x.setText(ss);}
    rowItem.addView(x,new LinearLayout.LayoutParams(0,-2,1));
    TextView chev=tv("›",24,false,panelMuted());chev.setPadding(14,0,2,0);rowItem.addView(chev);
-   Runnable bg=()->{GradientDrawable g=rowItem.isFocused()?(dark?grad(new int[]{Color.argb(215,70,124,200),Color.argb(200,34,82,162)},24):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
+   Runnable bg=()->{GradientDrawable g=rowItem.isFocused()?(dark?grad(new int[]{alpha(darken(accent(),26),215),alpha(darken(accent(),74),200)},24):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
     g.setStroke(rowItem.isFocused()?2:0,Color.argb(225,255,255,255));rowItem.setBackground(g);};
    bg.run();
    rowItem.setFocusable(false);rowItem.setFocusableInTouchMode(false);
@@ -561,7 +589,7 @@ public class MainActivity extends Activity{
    x.setEllipsize(android.text.TextUtils.TruncateAt.END);
    rowItem.addView(x,new LinearLayout.LayoutParams(0,-2,1));
    TextView chev=tv("›",24,false,panelMuted());chev.setPadding(14,0,2,0);rowItem.addView(chev);
-   Runnable bg=()->{GradientDrawable g=rowItem.isFocused()?(dark?grad(new int[]{Color.argb(215,70,124,200),Color.argb(200,34,82,162)},24):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
+   Runnable bg=()->{GradientDrawable g=rowItem.isFocused()?(dark?grad(new int[]{alpha(darken(accent(),26),215),alpha(darken(accent(),74),200)},24):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
     g.setStroke(rowItem.isFocused()?2:0,Color.argb(225,255,255,255));rowItem.setBackground(g);};
    bg.run();
    rowItem.setFocusable(false);rowItem.setFocusableInTouchMode(false);
@@ -1155,7 +1183,7 @@ public class MainActivity extends Activity{
   for(int i=0;i<items.length;i++){
    final int idx=i;Button b=new Button(this);b.setText(items[i]);b.setTextSize(20);b.setAllCaps(false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
    b.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));b.setTextColor(panelFg());b.setPadding(28,16,28,16);b.setIncludeFontPadding(true);b.setLineSpacing(3f,1.18f);b.setMaxLines(2);
-   Runnable bg=()->{GradientDrawable g=b.isFocused()?(dark?grad(new int[]{Color.argb(205,70,124,200),Color.argb(195,34,82,162)},22):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},22)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},22);
+   Runnable bg=()->{GradientDrawable g=b.isFocused()?(dark?grad(new int[]{alpha(darken(accent(),26),205),alpha(darken(accent(),74),195)},22):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},22)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},22);
     g.setStroke(b.isFocused()?2:0,Color.argb(220,255,255,255));b.setBackground(g);};
    bg.run();b.setFocusable(false);b.setFocusableInTouchMode(false);
    b.setOnClickListener(v->{d.dismiss();pick.onPick(idx);});
@@ -1685,7 +1713,7 @@ public class MainActivity extends Activity{
  }
  void settingsDialog(){
   String[] items={(isDefaultHome()?"🏠 Αρχική οθόνη: Εγώ ✓":"🏠 Κάνε με αρχική οθόνη"),"⚙ Ρυθμίσεις συσκευής (Android TV)","Περιοχή καιρού: "+weatherPlaceLabel(),"Αγαπημένη ομάδα: "+team(),"Άθλημα: "+sport(),
-   "Θέμα: "+(dark?"Σκοτεινό":"Φωτεινό"),"Φόντο: "+wallNames[wallIdx()],
+   "🎨 Θέμα: "+wallNames[themeIdx()],"🖼 Φόντο: "+wallNames[wallIdx()],"✨ Χρώμα έμφασης: "+accentNames[accentIdx()],
    "Προσθήκη εφαρμογής στη μπάρα","Αφαίρεση από τη μπάρα","Επαναφορά μπάρας",
    "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ"};
   showList("Ρυθμίσεις",items,w->{
@@ -1699,17 +1727,17 @@ public class MainActivity extends Activity{
      build();tickOnce();loadAll();});}
    else if(w==3)choose("Αγαπημένη ομάδα",teams,"team");
    else if(w==4)choose("Άθλημα",sports,"sport");
-   else if(w==5){dark=!dark;sp.edit().putBoolean("dark",dark).apply();build();tickOnce();loadAll();}
-   else if(w==6){showList("Φόντο / θέμα εικόνας",wallNames,ww->{
-      dark=ww!=wallNames.length-1;sp.edit().putInt("wallpaper",ww).putBoolean("dark",dark).apply();build();tickOnce();loadAll();});}
-   else if(w==7)addToDockDialog();
-   else if(w==8)removeFromDockDialog();
-   else if(w==9){appsCache=null;sp.edit().remove("dock").remove("dockver").apply();moveId=null;renderDock(0);Toast.makeText(this,"Η μπάρα επανήλθε",Toast.LENGTH_SHORT).show();}
-   else if(w==10)addWidgetDialog();
-   else if(w==11){sp.edit().remove("widgetorder").apply();moveWidgetId=null;renderWidgets(null,false);Toast.makeText(this,"Τα widgets επανήλθαν",Toast.LENGTH_SHORT).show();}
-   else if(w==12)openNotifAccess();
-   else if(w==13)connectGoogle();
-   else if(w==14){sp.edit().remove("gaccount").apply();loadAll();}
+   else if(w==5)showList("Θέμα (φόντο + έμφαση μαζί)",marked(wallNames,themeIdx()),ww->applyTheme(ww));
+   else if(w==6)showList("Φόντο",marked(wallNames,wallIdx()),ww->applyWallpaper(ww));
+   else if(w==7)showList("Χρώμα έμφασης",marked(accentNames,accentIdx()),ww->applyAccent(ww));
+   else if(w==8)addToDockDialog();
+   else if(w==9)removeFromDockDialog();
+   else if(w==10){appsCache=null;sp.edit().remove("dock").remove("dockver").apply();moveId=null;renderDock(0);Toast.makeText(this,"Η μπάρα επανήλθε",Toast.LENGTH_SHORT).show();}
+   else if(w==11)addWidgetDialog();
+   else if(w==12){sp.edit().remove("widgetorder").apply();moveWidgetId=null;renderWidgets(null,false);Toast.makeText(this,"Τα widgets επανήλθαν",Toast.LENGTH_SHORT).show();}
+   else if(w==13)openNotifAccess();
+   else if(w==14)connectGoogle();
+   else if(w==15){sp.edit().remove("gaccount").apply();loadAll();}
    else loadAll();
   });
  }
@@ -2783,7 +2811,7 @@ public class MainActivity extends Activity{
    x.setLineSpacing(5f,1.22f);x.setMaxLines(2);x.setEllipsize(android.text.TextUtils.TruncateAt.END);
    rowItem.addView(x,new LinearLayout.LayoutParams(0,-2,1));
    TextView chev=tv("🔔",20,false,panelMuted());chev.setPadding(14,0,2,0);rowItem.addView(chev);
-   Runnable bg=()->{GradientDrawable g=rowItem.isFocused()?(dark?grad(new int[]{Color.argb(215,70,124,200),Color.argb(200,34,82,162)},24):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
+   Runnable bg=()->{GradientDrawable g=rowItem.isFocused()?(dark?grad(new int[]{alpha(darken(accent(),26),215),alpha(darken(accent(),74),200)},24):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
     g.setStroke(rowItem.isFocused()?2:0,Color.argb(225,255,255,255));rowItem.setBackground(g);};
    bg.run();
    rowItem.setFocusable(false);rowItem.setFocusableInTouchMode(false);
