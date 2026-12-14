@@ -54,7 +54,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v4.1",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v4.2",12,true,dark?Color.argb(220,170,220,255):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -124,7 +124,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(84));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v4.1 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v4.2 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -216,7 +216,7 @@ public class MainActivity extends Activity{
   for(String id:loadWidgetOrder()){
    if(id.equals("news"))wNews=widget(widgetRow,id,"≡","ΕΙΔΗΣΕΙΣ",Color.rgb(64,156,255),firstLines(fullNews,2),v->showNews("Ειδήσεις",newsList,fullNews));
    else if(id.equals("note"))wNote=widget(widgetRow,id,"✎","ΣΗΜΕΙΩΣΕΙΣ",Color.rgb(245,176,65),noteText(),v->editNote());
-   else if(id.equals("cal"))wCal=widget(widgetRow,id,"▦","ΗΜΕΡΟΛΟΓΙΟ",Color.rgb(255,105,97),firstLines(fullGoogle,3),v->showText("Google / Ημερολόγιο",fullGoogle));
+   else if(id.equals("cal"))wCal=widget(widgetRow,id,"▦","ΗΜΕΡΟΛΟΓΙΟ",Color.rgb(255,105,97),firstLines(fullGoogle,3),v->showGoogle());
    else if(id.equals("mem"))wMem=widget(widgetRow,id,"◔","ΜΝΗΜΗ",Color.rgb(45,212,191),memText(),v->showText("Μνήμη συσκευής",memText()+"\n\nΚλείστε εφαρμογές που δεν χρησιμοποιείτε για ελεύθερη μνήμη."));
    else if(id.equals("score"))wScore=widget(widgetRow,id,"●","LIVE ΣΚΟΡ",Color.rgb(52,211,153),firstLines(fullScores,3),v->showScores());
    else if(id.equals("sportnews"))wSportNews=widget(widgetRow,id,"⚽","ΑΘΛΗΤΙΚΕΣ ΕΙΔΗΣΕΙΣ",Color.rgb(34,197,94),firstLines(fullSportNews,2),v->showNews("Αθλητικές ειδήσεις",sportList,fullSportNews));
@@ -674,14 +674,142 @@ public class MainActivity extends Activity{
  void openArticle(String url,String title){
   if(url==null||url.trim().isEmpty()){Toast.makeText(this,"Δεν υπάρχει σύνδεσμος για αυτή την είδηση",Toast.LENGTH_LONG).show();return;}
   final String u=url.trim();
-  if(!isGoogleNews(u)){showWeb(u,title);return;}
   Toast.makeText(this,"Φόρτωση άρθρου…",Toast.LENGTH_SHORT).show();
   new Thread(()->{
-   String resolved=null;
-   try{resolved=resolveGoogleNews(u);}catch(Exception e){}
-   final String target=resolved!=null?resolved:u;
-   runOnUiThread(()->showWeb(target,title));
+   String target=u;
+   try{if(isGoogleNews(u)){String r=resolveGoogleNews(u);if(r!=null)target=r;}}catch(Exception e){}
+   String[] reader=null;
+   try{reader=fetchReader(target,title);}catch(Exception e){}
+   final String ft=target;final String[] fr=reader;
+   runOnUiThread(()->{
+    if(fr!=null&&fr[1]!=null&&fr[1].length()>350)showReader(fr[0],fr[1],ft);
+    else showWeb(ft,title);
+   });
   }).start();
+ }
+ // v4.2 reader mode: many publisher pages render black/blank in
+ // Android TV WebView (consent overlays, dark-mode CSS, heavy JS).
+ // Fetch the article and extract clean text natively; the original
+ // page stays available from the reader footer.
+ String cleanHtmlText(String h){
+  if(h==null)return "";
+  String t=h.replaceAll("(?is)<script.*?</script>"," ").replaceAll("(?is)<style.*?</style>"," ")
+   .replaceAll("(?is)<[^>]+>"," ");
+  try{t=android.text.Html.fromHtml(t).toString();}catch(Exception e){}
+  return t.replace('\u00a0',' ').replaceAll("\\s+"," ").trim();
+ }
+ String[] fetchReader(String url,String fallbackTitle){
+  String[] r=httpFollow(url);
+  String html=r[1]==null?"":r[1];
+  if(html.length()<500)return null;
+  String title=fallbackTitle==null?"Είδηση":fallbackTitle;
+  java.util.regex.Matcher og=java.util.regex.Pattern.compile("(?is)property=\"og:title\"[^>]*content=\"([^\"]+)\"").matcher(html);
+  if(og.find()){String t=cleanHtmlText(og.group(1));if(t.length()>8)title=t;}
+  String body=html.replaceAll("(?is)<script.*?</script>"," ")
+   .replaceAll("(?is)<style.*?</style>"," ")
+   .replaceAll("(?is)<(nav|header|footer|aside|form|noscript|svg|iframe)[^>]*>.*?</\\1>"," ");
+  // Prefer article/main region when present.
+  java.util.regex.Matcher reg=java.util.regex.Pattern.compile("(?is)<(article|main)[^>]*>(.*?)</\\1>").matcher(body);
+  String region=body;int best=0;
+  while(reg.find()){if(reg.group(2).length()>best){best=reg.group(2).length();region=reg.group(2);}}
+  StringBuilder out=new StringBuilder();
+  java.util.HashSet<String> seen=new java.util.HashSet<>();
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?is)<(p|h2|h3|li)[^>]*>(.*?)</\\1>").matcher(region);
+  while(m.find()&&out.length()<14000){
+   String t=cleanHtmlText(m.group(2));
+   if(t.length()<45)continue;
+   String low=t.toLowerCase(new Locale("el"));
+   if(low.contains("cookies")||low.contains("συνδρομ")&&t.length()<120)continue;
+   if(seen.contains(t))continue;seen.add(t);
+   if(out.length()>0)out.append("\n\n");
+   out.append(t);
+  }
+  if(out.length()<350){
+   // JSON-LD articleBody fallback.
+   java.util.regex.Matcher jb=java.util.regex.Pattern.compile("\"articleBody\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(html);
+   if(jb.find()){
+    try{String t=new JSONObject("{\"x\":\""+jb.group(1)+"\"}").optString("x","");
+     t=cleanHtmlText(t);if(t.length()>out.length()){out.setLength(0);out.append(t);}}catch(Exception e){}
+   }
+  }
+  return new String[]{title,out.toString().trim()};
+ }
+ void showReader(String title,String body,String url){
+  Dialog d=glassDialog();
+  LinearLayout root=panelRoot(title,"ΛΕΙΤΟΥΡΓΙΑ ΑΝΑΓΝΩΣΗΣ · ▲▼ ΚΥΛΙΣΗ");
+  ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
+  TextView x=tv(body,23,false,panelFg());x.setLineSpacing(8f,1.35f);x.setPadding(26,22,26,30);
+  sv.addView(x);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+  Button orig=panelButton("Άνοιγμα αρχικής σελίδας",v->{d.dismiss();showWeb(url,title);});
+  root.addView(panelFooter(d,orig));showPanel(d,root);
+  d.setOnKeyListener((dialog,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN){
+    if(code==KeyEvent.KEYCODE_DPAD_DOWN){sv.smoothScrollBy(0,dp(180));return true;}
+    if(code==KeyEvent.KEYCODE_DPAD_UP){sv.smoothScrollBy(0,-dp(180));return true;}
+    if(code==KeyEvent.KEYCODE_BACK){d.dismiss();return true;}
+   }
+   return false;
+  });
+ }
+ // v4.2: calendar/Gmail rows are selectable (▲▼ + OK), like news.
+ // Gmail/account row opens Gmail (app if installed, else consent /
+ // embedded Gmail); calendar rows open the calendar app if present.
+ void showGoogle(){
+  String body=fullGoogle==null?"":fullGoogle.trim();
+  if(body.isEmpty()||body.equals("Φόρτωση…")){showText("Google / Ημερολόγιο",body);return;}
+  final List<String> lines=new ArrayList<>();
+  for(String raw:body.split("\n")){String l=raw.trim();if(!l.isEmpty())lines.add(l);}
+  if(lines.isEmpty()){showText("Google / Ημερολόγιο",body);return;}
+  Dialog d=glassDialog();
+  LinearLayout root=panelRoot("Google / Ημερολόγιο","ΕΠΟΜΕΝΕΣ 7 ΗΜΕΡΕΣ · ▲▼ ΕΠΙΛΟΓΗ · OK ΑΝΟΙΓΜΑ");
+  ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
+  LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(2,8,2,8);
+  List<View> selRows=new ArrayList<>();
+  for(String line:lines){
+   LinearLayout rowItem=row();rowItem.setGravity(Gravity.CENTER_VERTICAL);rowItem.setPadding(22,18,22,18);
+   View dot=new View(this);GradientDrawable dd=new GradientDrawable();dd.setShape(GradientDrawable.OVAL);
+   dd.setColor(line.contains("Gmail")||line.contains("@")?Color.rgb(255,105,97):Color.rgb(96,190,255));
+   LinearLayout.LayoutParams dp2=new LinearLayout.LayoutParams(9,9);dp2.setMargins(2,0,20,0);rowItem.addView(dot,dp2);dot.setBackground(dd);
+   TextView x=tv(line,21,false,panelFg());x.setLineSpacing(5f,1.22f);
+   rowItem.addView(x,new LinearLayout.LayoutParams(0,-2,1));
+   TextView chev=tv("›",24,false,panelMuted());chev.setPadding(14,0,2,0);rowItem.addView(chev);
+   rowItem.setFocusable(false);rowItem.setFocusableInTouchMode(false);
+   final String fl=line;
+   rowItem.setOnClickListener(v->googleRowAction(fl));
+   LinearLayout.LayoutParams rp2=new LinearLayout.LayoutParams(-1,-2);rp2.setMargins(0,3,0,3);list.addView(rowItem,rp2);
+   View sep=new View(this);sep.setBackgroundColor(dark?Color.argb(34,255,255,255):Color.argb(38,20,60,110));
+   list.addView(sep,new LinearLayout.LayoutParams(-1,1));
+   selRows.add(rowItem);
+  }
+  sv.addView(list);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout foot=panelFooter(d,null);root.addView(foot);showPanel(d,root);
+  attachSelectable(d,sv,selRows,foot,idx->googleRowAction(lines.get(idx)));
+ }
+ void googleRowAction(String line){
+  String acc=sp.getString("gaccount",null);
+  if(line.contains("Gmail")||line.contains("@")){
+   if(acc==null){connectGoogle();return;}
+   // If permission is the problem, ask consent first.
+   if(line.contains("άδεια")||line.contains("δεν διαβάστηκε")){
+    Toast.makeText(this,"Επιβεβαίωση άδειας Gmail…",Toast.LENGTH_SHORT).show();
+    requestGmailConsent(acc);
+    return;
+   }
+   for(String pkg:new String[]{"com.google.android.gm","com.google.android.gm.lite"}){
+    Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+    if(i==null)i=getPackageManager().getLaunchIntentForPackage(pkg);
+    if(i!=null){try{startActivity(i);return;}catch(Exception e){}}
+   }
+   showWeb("https://mail.google.com/mail/u/0/#inbox","Gmail");
+   return;
+  }
+  if(line.contains("Σύνδεση Google")||line.contains("πατήστε")){connectGoogle();return;}
+  for(String pkg:new String[]{"com.google.android.calendar","com.android.calendar"}){
+   Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+   if(i==null)i=getPackageManager().getLaunchIntentForPackage(pkg);
+   if(i!=null){try{startActivity(i);return;}catch(Exception e){}}
+  }
+  showWeb("https://calendar.google.com/calendar/u/0/r","Ημερολόγιο Google");
  }
  void showWeb(String url,String title){
   Dialog d=glassDialog();
@@ -698,9 +826,9 @@ public class MainActivity extends Activity{
   head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
   TextView hint=tv("▲▼ κύλιση · Πίσω τηλεχειριστηρίου: επιστροφή",14,false,panelMuted());hint.setPadding(18,0,0,0);head.addView(hint);
   root.addView(head);
-  wv.setBackgroundColor(dark?Color.rgb(10,18,36):Color.WHITE);
+  wv.setBackgroundColor(Color.WHITE);wv.setLayerType(View.LAYER_TYPE_HARDWARE,null);
   WebSettings ws=wv.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);
-  ws.setLoadWithOverviewMode(true);ws.setUseWideViewPort(true);ws.setBuiltInZoomControls(true);ws.setDisplayZoomControls(false);
+  ws.setLoadWithOverviewMode(true);ws.setUseWideViewPort(true);ws.setTextZoom(110);ws.setMediaPlaybackRequiresUserGesture(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);ws.setCacheMode(WebSettings.LOAD_DEFAULT);ws.setBuiltInZoomControls(true);ws.setDisplayZoomControls(false);
   ws.setUserAgentString(GN_UA);
   // Preset Google consent cookies so no consent page interrupts.
   try{android.webkit.CookieManager cm=android.webkit.CookieManager.getInstance();cm.setAcceptCookie(true);
@@ -735,6 +863,14 @@ public class MainActivity extends Activity{
      String cont=Uri.parse(u).getQueryParameter("continue");
      if(cont!=null&&!cont.trim().isEmpty())view.loadUrl(cont.trim());
     }
+   }
+   public void onPageFinished(WebView view,String u){
+    // Force readable light rendering; kill consent/cookie overlays
+    // that leave a black/blank page on Android TV WebView.
+    try{view.evaluateJavascript(
+     "(function(){var s=document.createElement('style');s.innerHTML='html,body{background:#fff!important;color:#111!important;opacity:1!important;visibility:visible!important}body *{opacity:1!important}';document.head&&document.head.appendChild(s);"
+     +"document.querySelectorAll('[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[class*=paywall i]').forEach(function(e){e.style.display='none'});"
+     +"document.documentElement.style.overflow='auto';document.body&&(document.body.style.overflow='auto');})();",null);}catch(Exception e){}
    }
   });
   wv.setWebChromeClient(new WebChromeClient(){
