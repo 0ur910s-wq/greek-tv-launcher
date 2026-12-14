@@ -54,7 +54,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v4.4",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v4.5",12,true,dark?Color.argb(220,170,220,255):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -124,7 +124,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v4.4 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v4.5 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -626,7 +626,9 @@ public class MainActivity extends Activity{
   }catch(Exception e){}
   return null;
  }
- String[] httpFollow(String start){
+ String[] httpFollow(String start){return httpFollow(start,true);}
+ String[] httpFollowBody(String start){return httpFollow(start,false);}
+ String[] httpFollow(String start,boolean stopAtPublisher){
   // GET following redirects manually, with consent cookies, so a
   // consent.google.com hop is unwrapped via its continue= target.
   // Returns {finalUrl, body}.
@@ -649,8 +651,8 @@ public class MainActivity extends Activity{
       String cont=Uri.parse(next).getQueryParameter("continue");
       if(cont!=null&&!cont.trim().isEmpty())next=cont.trim();
      }
-     String pub=publisherUrl(next);
-     if(pub!=null)return new String[]{pub,""};
+     if(stopAtPublisher){String pub=publisherUrl(next);
+      if(pub!=null)return new String[]{pub,""};}
      url=next;continue;
     }
     StringBuilder sb=new StringBuilder();
@@ -734,8 +736,8 @@ public class MainActivity extends Activity{
    try{reader=fetchReader(target,title);}catch(Exception e){}
    final String ft=target;final String[] fr=reader;
    runOnUiThread(()->{
-    if(fr!=null&&fr[1]!=null&&fr[1].length()>350)showReader(fr[0],fr[1],ft);
-    else showWeb(ft,title);
+    if(fr!=null&&fr[1]!=null&&fr[1].trim().length()>80)showReader(fr[0],fr[1],ft);
+    else showReader(title,"Δεν φορτώθηκε το κείμενο του άρθρου αυτή τη στιγμή.\n\nΠατήστε «Άνοιγμα αρχικής σελίδας» παρακάτω για να ανοίξει η σελίδα της πηγής στον ενσωματωμένο browser, ή Πίσω για να διαλέξετε άλλη είδηση.",ft);
    });
   }).start();
  }
@@ -750,10 +752,42 @@ public class MainActivity extends Activity{
   try{t=android.text.Html.fromHtml(t).toString();}catch(Exception e){}
   return t.replace('\u00a0',' ').replaceAll("\\s+"," ").trim();
  }
+ String[] fetchReaderJina(String url,String fallbackTitle){
+  // v4.5: text-extraction proxy fallback (same service already used
+  // for the broadcasts programme) when the publisher page itself
+  // yields no readable text (JS walls, consent, bot blocks).
+  try{
+   String[] r=httpFollowBody("https://r.jina.ai/"+url);
+   String t=r[1]==null?"":r[1];
+   if(t.length()<300)return null;
+   String title=fallbackTitle==null?"Είδηση":fallbackTitle;
+   StringBuilder out=new StringBuilder();
+   for(String raw:t.split("\n")){
+    String l=raw.trim();
+    if(l.startsWith("Title:")){String tt=l.substring(6).trim();if(tt.length()>8)title=tt;continue;}
+    if(l.startsWith("URL Source:")||l.startsWith("Published Time:")||l.startsWith("Markdown Content:"))continue;
+    l=l.replaceAll("!\\[[^\\]]*\\]\\([^)]*\\)"," ")
+       .replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)","$1")
+       .replaceAll("^#+\\s*","").replace("**","").trim();
+    if(l.length()<35)continue;
+    String low=l.toLowerCase(new Locale("el"));
+    if(low.contains("cookies")||low.contains("συνδρομ")&&l.length()<140)continue;
+    if(out.length()>0)out.append("\n\n");
+    out.append(l);
+    if(out.length()>14000)break;
+   }
+   if(out.length()<200)return null;
+   return new String[]{title,out.toString().trim()};
+  }catch(Exception e){return null;}
+ }
  String[] fetchReader(String url,String fallbackTitle){
-  String[] r=httpFollow(url);
+  // v4.5 BUGFIX: httpFollow() stopped at the first publisher
+  // redirect and returned an EMPTY body, so extraction failed and
+  // the article opened as a blank dark WebView. Follow every
+  // redirect and actually download the article page.
+  String[] r=httpFollowBody(url);
   String html=r[1]==null?"":r[1];
-  if(html.length()<500)return null;
+  if(html.length()<500)return fetchReaderJina(url,fallbackTitle);
   String title=fallbackTitle==null?"Είδηση":fallbackTitle;
   java.util.regex.Matcher og=java.util.regex.Pattern.compile("(?is)property=\"og:title\"[^>]*content=\"([^\"]+)\"").matcher(html);
   if(og.find()){String t=cleanHtmlText(og.group(1));if(t.length()>8)title=t;}
@@ -769,7 +803,7 @@ public class MainActivity extends Activity{
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?is)<(p|h2|h3|li)[^>]*>(.*?)</\\1>").matcher(region);
   while(m.find()&&out.length()<14000){
    String t=cleanHtmlText(m.group(2));
-   if(t.length()<45)continue;
+   if(t.length()<28)continue;
    String low=t.toLowerCase(new Locale("el"));
    if(low.contains("cookies")||low.contains("συνδρομ")&&t.length()<120)continue;
    if(seen.contains(t))continue;seen.add(t);
@@ -783,6 +817,17 @@ public class MainActivity extends Activity{
     try{String t=new JSONObject("{\"x\":\""+jb.group(1)+"\"}").optString("x","");
      t=cleanHtmlText(t);if(t.length()>out.length()){out.setLength(0);out.append(t);}}catch(Exception e){}
    }
+  }
+  // og:description as lead paragraph when extraction is thin.
+  if(out.length()<900){
+   java.util.regex.Matcher ogd=java.util.regex.Pattern.compile("(?is)property=\"og:description\"[^>]*content=\"([^\"]+)\"").matcher(html);
+   if(ogd.find()){String dd=cleanHtmlText(ogd.group(1));
+    if(dd.length()>60&&!out.toString().contains(dd.substring(0,Math.min(40,dd.length()))))
+     out.insert(0,dd+(out.length()>0?"\n\n":""));}
+  }
+  if(out.length()<600){
+   String[] j=fetchReaderJina(url,title);
+   if(j!=null&&j[1].length()>out.length())return j;
   }
   return new String[]{title,out.toString().trim()};
  }
@@ -850,7 +895,7 @@ public class MainActivity extends Activity{
   if(line.contains("Gmail")||line.contains("@")){
    if(acc==null){connectGoogle();return;}
    // If permission is the problem, ask consent first.
-   if(line.contains("άδεια")||line.contains("δεν διαβάστηκε")){
+   if(line.contains("άδεια")||line.contains("δεν διαβάστηκε")||line.contains("επιβεβαιώστε")){
     Toast.makeText(this,"Επιβεβαίωση άδειας Gmail…",Toast.LENGTH_SHORT).show();
     requestGmailConsent(acc);
     return;
@@ -1721,7 +1766,7 @@ public class MainActivity extends Activity{
   if(Build.VERSION.SDK_INT>=23&&(checkSelfPermission("android.permission.GET_ACCOUNTS")!=PackageManager.PERMISSION_GRANTED
       ||checkSelfPermission("android.permission.READ_CALENDAR")!=PackageManager.PERMISSION_GRANTED)){
    pendingGoogle=true;
-   requestPermissions(new String[]{"android.permission.GET_ACCOUNTS","android.permission.READ_CALENDAR"},42);
+   requestPermissions(new String[]{"android.permission.GET_ACCOUNTS","android.permission.READ_CALENDAR","android.permission.WRITE_CALENDAR"},42);
    Toast.makeText(this,"Δώστε άδεια λογαριασμών/ημερολογίου για να συνεχίσει η σύνδεση Google",Toast.LENGTH_LONG).show();
    return;
   }
@@ -1766,66 +1811,151 @@ public class MainActivity extends Activity{
   requestGmailConsent(name);
   loadAll();
  }
+ static final String G_SCOPE="oauth2:https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly";
+ Account googleAccount(String name){
+  // v4.5 BUGFIX: getAccountsByType() returns nothing on Android TV
+  // unless GET_ACCOUNTS is granted AND the account is visible to
+  // this app, so consent/token silently did nothing. A constructed
+  // Account for the picked name works with getAuthToken directly.
+  return new Account(name,"com.google");
+ }
  void requestGmailConsent(String name){
-  try{Account acc=null;
-   for(Account a:AccountManager.get(this).getAccountsByType("com.google"))if(a.name.equals(name))acc=a;
-   if(acc==null)return;
-   AccountManager.get(this).getAuthToken(acc,"oauth2:https://www.googleapis.com/auth/gmail.readonly",null,this,
+  Toast.makeText(this,"Επιβεβαίωση άδειας Google (Gmail + Ημερολόγιο)…",Toast.LENGTH_SHORT).show();
+  try{
+   AccountManager.get(this).getAuthToken(googleAccount(name),G_SCOPE,null,this,
     future->{try{Bundle b=future.getResult();
       Intent consent=b==null?null:(Intent)b.getParcelable(AccountManager.KEY_INTENT);
       if(consent!=null)startActivityForResult(consent,80);
-      else loadAll();
-     }catch(Exception e){}},null);
-  }catch(Exception e){}
+      else{Toast.makeText(this,"Άδεια Google ενεργή ✓",Toast.LENGTH_SHORT).show();loadAll();}
+     }catch(Exception e){
+      Toast.makeText(this,"Άδεια Google: "+e.getClass().getSimpleName()+" — δοκιμάστε Ρυθμίσεις → Σύνδεση Google",Toast.LENGTH_LONG).show();
+     }},null);
+  }catch(Exception e){Toast.makeText(this,"Άδεια Google: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}
+ }
+ String googleToken(String accName,StringBuilder err){
+  try{
+   Bundle b=AccountManager.get(this).getAuthToken(googleAccount(accName),G_SCOPE,null,this,null,null).getResult();
+   String tok=b==null?null:b.getString(AccountManager.KEY_AUTHTOKEN);
+   if(tok==null)err.append("χρειάζεται επιβεβαίωση άδειας");
+   return tok;
+  }catch(Exception e){err.append(e.getClass().getSimpleName());return null;}
+ }
+ JSONObject httpGetJson(String url,String tok)throws Exception{
+  HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+  c.setRequestProperty("Authorization","Bearer "+tok);
+  c.setConnectTimeout(8000);c.setReadTimeout(8000);
+  int code=c.getResponseCode();
+  InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();
+  StringBuilder sb=new StringBuilder();
+  if(in!=null){BufferedReader br=new BufferedReader(new InputStreamReader(in,"UTF-8"));
+   char[] buf=new char[8192];int n;while((n=br.read(buf))>0&&sb.length()<400000)sb.append(buf,0,n);br.close();}
+  c.disconnect();
+  if(code<200||code>=300)throw new Exception("HTTP "+code);
+  return new JSONObject(sb.toString());
  }
  String googleText(){
   String accName=sp.getString("gaccount",null);
   if(accName==null)return "Κανένα γεγονός · πατήστε Ρυθμίσεις → Σύνδεση Google";
   StringBuilder out=new StringBuilder(accName+"\n");
-  if(Build.VERSION.SDK_INT>=23&&checkSelfPermission("android.permission.READ_CALENDAR")!=PackageManager.PERMISSION_GRANTED){
-   out.append("📅 Ημερολόγιο: δώστε άδεια από Ρυθμίσεις → Σύνδεση Google\n");
-  }else try{long now=System.currentTimeMillis();long end=now+7L*24*3600*1000;
-   Cursor c=getContentResolver().query(CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(""+now).appendPath(""+end).build(),new String[]{CalendarContract.Instances.TITLE,CalendarContract.Instances.BEGIN},null,null,CalendarContract.Instances.BEGIN+" ASC");
-   int n=0;if(c!=null){while(c.moveToNext()&&n<5){String t=c.getString(0);long b=c.getLong(1);out.append("📅 ").append(new SimpleDateFormat("EEE d/M HH:mm",new Locale("el","GR")).format(new Date(b))).append("  ").append(t==null?"(χωρίς τίτλο)":t).append("\n");n++;}c.close();}
-   if(n==0)out.append("📅 Κανένα γεγονός τις επόμενες 7 ημέρες\n");
-  }catch(Exception e){out.append("📅 Ημερολόγιο: χρειάζεται άδεια\n");}
-  try{Account acc=null;for(Account a:AccountManager.get(this).getAccountsByType("com.google"))if(a.name.equals(accName))acc=a;
-   if(acc!=null){
-    Bundle b=AccountManager.get(this).getAuthToken(acc,"oauth2:https://www.googleapis.com/auth/gmail.readonly",null,this,null,null).getResult();
-    String tok=b.getString(AccountManager.KEY_AUTHTOKEN);
-    if(tok==null){out.append("✉ Gmail: επιβεβαιώστε την άδεια από Ρυθμίσεις → Σύνδεση Google");return out.toString().trim();}
-    HttpURLConnection c=(HttpURLConnection)new URL("https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX").openConnection();c.setRequestProperty("Authorization","Bearer "+tok);c.setConnectTimeout(8000);c.setReadTimeout(8000);
-    BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String l;while((l=br.readLine())!=null)sb.append(l);
-    JSONObject o=new JSONObject(sb.toString());out.append("✉ Gmail αδιάβαστα: ").append(o.optInt("messagesUnread",0)).append("\n");
-    // v4.4: recent inbox subjects, native dark data (no web page).
-    try{HttpURLConnection lc=(HttpURLConnection)new URL("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=in%3Ainbox").openConnection();
-     lc.setRequestProperty("Authorization","Bearer "+tok);lc.setConnectTimeout(8000);lc.setReadTimeout(8000);
-     BufferedReader lbr=new BufferedReader(new InputStreamReader(lc.getInputStream(),"UTF-8"));StringBuilder lsb=new StringBuilder();String ll;while((ll=lbr.readLine())!=null)lsb.append(ll);
-     JSONArray msgs=new JSONObject(lsb.toString()).optJSONArray("messages");
-     if(msgs!=null)for(int mi=0;mi<msgs.length();mi++){
-      String mid=msgs.getJSONObject(mi).optString("id","");
-      if(mid.isEmpty())continue;
-      HttpURLConnection mc=(HttpURLConnection)new URL("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+mid+"?format=metadata&metadataHeaders=Subject&metadataHeaders=From").openConnection();
-      mc.setRequestProperty("Authorization","Bearer "+tok);mc.setConnectTimeout(8000);mc.setReadTimeout(8000);
-      BufferedReader mbr=new BufferedReader(new InputStreamReader(mc.getInputStream(),"UTF-8"));StringBuilder msb=new StringBuilder();String ml;while((ml=mbr.readLine())!=null)msb.append(ml);
-      JSONObject mo=new JSONObject(msb.toString());
-      JSONArray hdrs=mo.optJSONObject("payload")==null?null:mo.optJSONObject("payload").optJSONArray("headers");
-      String subj="",from="";
-      if(hdrs!=null)for(int hi=0;hi<hdrs.length();hi++){JSONObject h=hdrs.getJSONObject(hi);
-       if(h.optString("name").equalsIgnoreCase("Subject"))subj=h.optString("value");
-       if(h.optString("name").equalsIgnoreCase("From"))from=h.optString("value");}
-      if(subj.isEmpty())subj=mo.optString("snippet","(χωρίς θέμα)");
-      int lt=from.indexOf('<');if(lt>0)from=from.substring(0,lt).trim();
-      out.append("✉ ").append(subj);
-      if(!from.isEmpty())out.append(" — ").append(from);
-      out.append("\n");
-     }
-    }catch(Exception e){}
-   }
-   else out.append("✉ Gmail: πατήστε Ρυθμίσεις → Σύνδεση Google για άδεια");
-  }catch(Exception e){out.append("✉ Gmail: δεν διαβάστηκε (άδεια/σύνδεση)");}
+  long now=System.currentTimeMillis();long end=now+7L*24*3600*1000;
+  SimpleDateFormat ef=new SimpleDateFormat("EEE d/M HH:mm",new Locale("el","GR"));
+  ef.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
+  // 1) Device calendar provider: enable sync/visibility + request
+  //    a sync, because on Mi Box the calendar often exists but is
+  //    not synced, so Instances came back empty ("κανένα γεγονός")
+  //    even though the account has events.
+  List<String> localEvents=new ArrayList<>();int calCount=0;
+  boolean calPerm=Build.VERSION.SDK_INT<23||checkSelfPermission("android.permission.READ_CALENDAR")==PackageManager.PERMISSION_GRANTED;
+  if(calPerm){
+   try{
+    Cursor cc=getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
+     new String[]{CalendarContract.Calendars._ID,CalendarContract.Calendars.ACCOUNT_NAME},null,null,null);
+    if(cc!=null){while(cc.moveToNext()){calCount++;
+      try{ContentValues v=new ContentValues();
+       v.put(CalendarContract.Calendars.SYNC_EVENTS,1);
+       v.put(CalendarContract.Calendars.VISIBLE,1);
+       getContentResolver().update(CalendarContract.Calendars.CONTENT_URI,v,
+        CalendarContract.Calendars._ID+"=?",new String[]{""+cc.getLong(0)});}catch(Exception e){}
+     }cc.close();}
+    try{Bundle ex=new Bundle();
+     ex.putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL,true);
+     ex.putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED,true);
+     ContentResolver.requestSync(googleAccount(accName),"com.android.calendar",ex);}catch(Exception e){}
+    Cursor c=getContentResolver().query(CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(""+now).appendPath(""+end).build(),
+     new String[]{CalendarContract.Instances.TITLE,CalendarContract.Instances.BEGIN},null,null,CalendarContract.Instances.BEGIN+" ASC");
+    if(c!=null){while(c.moveToNext()&&localEvents.size()<6){
+      String t=c.getString(0);long b=c.getLong(1);
+      localEvents.add("📅 "+ef.format(new Date(b))+"  "+(t==null?"(χωρίς τίτλο)":t));}c.close();}
+   }catch(Exception e){}
+  }
+  // 2) OAuth token (Gmail + Calendar read-only, one consent).
+  StringBuilder tokErr=new StringBuilder();
+  String tok=googleToken(accName,tokErr);
+  // 3) Calendar: local provider first, Google Calendar API fallback
+  //    (works even when the TV never syncs the device calendar).
+  List<String> events=new ArrayList<>(localEvents);
+  String calErr="";
+  if(events.isEmpty()&&tok!=null){
+   try{
+    SimpleDateFormat rf=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.US);
+    rf.setTimeZone(TimeZone.getTimeZone("UTC"));
+    String u="https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=8"
+     +"&timeMin="+URLEncoder.encode(rf.format(new Date(now)),"UTF-8")
+     +"&timeMax="+URLEncoder.encode(rf.format(new Date(end)),"UTF-8");
+    JSONArray items=httpGetJson(u,tok).optJSONArray("items");
+    if(items!=null)for(int i=0;i<items.length()&&events.size()<6;i++){
+     JSONObject it=items.getJSONObject(i);
+     JSONObject st=it.optJSONObject("start");if(st==null)continue;
+     String when=st.optString("dateTime",st.optString("date",""));
+     long ms=0;
+     try{ms=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",Locale.US).parse(when).getTime();}
+     catch(Exception e){try{ms=new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(when).getTime();}catch(Exception e2){}}
+     String sum=it.optString("summary","(χωρίς τίτλο)");
+     events.add("📅 "+(ms>0?ef.format(new Date(ms)):when)+"  "+sum);
+    }
+   }catch(Exception e){calErr=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
+    if(calErr.contains("401")){try{AccountManager.get(this).invalidateAuthToken("com.google",tok);}catch(Exception e2){}}}
+  }
+  if(!calPerm)out.append("📅 Ημερολόγιο: δώστε άδεια από Ρυθμίσεις → Σύνδεση Google\n");
+  else if(!events.isEmpty()){for(String e:events)out.append(e).append("\n");}
+  else out.append("📅 Κανένα γεγονός τις επόμενες 7 ημέρες")
+        .append(calCount==0?" (δεν βρέθηκε ημερολόγιο στη συσκευή)":"")
+        .append(!calErr.isEmpty()?" ("+calErr+")":"").append("\n");
+  // 4) Gmail unread + recent subjects.
+  if(tok==null){
+   out.append("✉ Gmail: επιβεβαιώστε την άδεια — πατήστε αυτή τη σειρά")
+      .append(tokErr.length()>0?" ("+tokErr+")":"");
+   return out.toString().trim();
+  }
+  try{
+   JSONObject o=httpGetJson("https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX",tok);
+   out.append("✉ Gmail αδιάβαστα: ").append(o.optInt("messagesUnread",0)).append("\n");
+   try{
+    JSONArray msgs=httpGetJson("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=in%3Ainbox",tok).optJSONArray("messages");
+    if(msgs!=null)for(int mi=0;mi<msgs.length();mi++){
+     String mid=msgs.getJSONObject(mi).optString("id","");
+     if(mid.isEmpty())continue;
+     JSONObject mo=httpGetJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+mid+"?format=metadata&metadataHeaders=Subject&metadataHeaders=From",tok);
+     JSONArray hdrs=mo.optJSONObject("payload")==null?null:mo.optJSONObject("payload").optJSONArray("headers");
+     String subj="",from="";
+     if(hdrs!=null)for(int hi=0;hi<hdrs.length();hi++){JSONObject h=hdrs.getJSONObject(hi);
+      if(h.optString("name").equalsIgnoreCase("Subject"))subj=h.optString("value");
+      if(h.optString("name").equalsIgnoreCase("From"))from=h.optString("value");}
+     if(subj.isEmpty())subj=mo.optString("snippet","(χωρίς θέμα)");
+     int lt=from.indexOf('<');if(lt>0)from=from.substring(0,lt).trim();
+     out.append("✉ ").append(subj);
+     if(!from.isEmpty())out.append(" — ").append(from);
+     out.append("\n");
+    }
+   }catch(Exception e){}
+  }catch(Exception e){
+   String m=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
+   if(m.contains("401")){try{AccountManager.get(this).invalidateAuthToken("com.google",tok);}catch(Exception e2){}}
+   out.append("✉ Gmail: δεν διαβάστηκε (").append(m).append(") — πατήστε αυτή τη σειρά για άδεια");
+  }
   return out.toString().trim();
  }
+
  String scoresText(){
   String today=new SimpleDateFormat("yyyy-MM-dd").format(new Date());
   String j=fetch("https://www.athletiko.gr/api/matches?date="+today);
