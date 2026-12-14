@@ -15,7 +15,7 @@ img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectang
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="30" android:versionName="4.8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="31" android:versionName="4.9">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -24,13 +24,16 @@ manifest=f'''<?xml version="1.0" encoding="utf-8"?>
 <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:clearTaskOnLaunch="true" android:stateNotNeeded="true" android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
 </activity>
+<service android:name=".MainActivity$MailListener" android:exported="true" android:label="Email ειδοποιήσεις" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+<intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+</service>
 <receiver android:name=".MainActivity$ReminderReceiver" android:exported="false">
 <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
 </receiver></application></manifest>'''
 open(os.path.join(work,'AndroidManifest.xml'),'w').write(manifest)
 srcdir=os.path.join(work,'src',*pkg.split('.'));os.makedirs(srcdir)
 java=r'''package gr.ellinikos.launcher;
-import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.view.*;import android.view.animation.*;import android.widget.*;import android.accounts.*;import android.database.Cursor;import android.provider.CalendarContract;import android.location.*;import android.webkit.*;
+import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.view.*;import android.view.animation.*;import android.widget.*;import android.accounts.*;import android.database.Cursor;import android.provider.CalendarContract;import android.location.*;import android.webkit.*;import android.service.notification.*;
 import java.io.*;import java.net.*;import java.text.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity{
  SharedPreferences sp; boolean dark=true;
@@ -54,7 +57,11 @@ public class MainActivity extends Activity{
   {0xFF96CDFF,0xFFBEE6FF,0xFFE1F5FF,0xFFFFFFFF}};
  int wallIdx(){int i=sp.getInt("wallpaper",0);return i<0||i>=wallNames.length?0:i;}
  protected void onCreate(Bundle s){super.onCreate(s);sp=getSharedPreferences("gr",MODE_PRIVATE);dark=sp.getBoolean("dark",true);fullBroadcasts=sp.getString("broadcastcache","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();}
- protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);if(clock!=null)tickOnce();}
+ boolean lastNotifAccess=false;boolean notifAccessInit=false;
+ protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);if(clock!=null)tickOnce();
+  boolean na=notifAccessEnabled();
+  if(notifAccessInit&&na!=lastNotifAccess){Toast.makeText(this,na?"Email ειδοποιήσεις ενεργές ✓":"Email ειδοποιήσεις ανενεργές",Toast.LENGTH_LONG).show();loadAll();}
+  lastNotifAccess=na;notifAccessInit=true;}
 
  GradientDrawable grad(int[] cols,float r){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,cols);g.setCornerRadius(r);return g;}
  GradientDrawable glass(boolean focus){GradientDrawable g=dark?grad(new int[]{focus?Color.argb(190,48,78,132):Color.argb(150,10,20,44),focus?Color.argb(170,24,48,96):Color.argb(132,6,14,34)},32):grad(new int[]{focus?Color.argb(235,255,255,255):Color.argb(205,248,252,255),focus?Color.argb(220,226,240,255):Color.argb(190,235,244,255)},32);g.setStroke(focus?3:1,focus?Color.argb(235,255,255,255):Color.argb(dark?72:90,255,255,255));return g;}
@@ -85,7 +92,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v4.8",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v4.9",12,true,dark?Color.argb(220,170,220,255):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -155,7 +162,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v4.8 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v4.9 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -1048,12 +1055,18 @@ public class MainActivity extends Activity{
  }
  void googleRowAction(String line){
   String acc=sp.getString("gaccount",null);
-  if(line.contains("Gmail")||line.contains("@")){
-   if(acc==null){connectGoogle();return;}
-   // If permission is the problem, ask consent first.
+  if(line.contains("Gmail")||line.contains("@")||line.startsWith("✉")){
+   // v4.9: Gmail API needs a Google-registered OAuth client; for a
+   // sideloaded launcher the token is refused no matter the consent.
+   // Working path on TV: notification access (recent email subjects).
+   if(line.contains("ενεργοποίηση email")||line.contains("ειδοποιήσεις")){
+    if(pendingConsent!=null){try{startActivityForResult(pendingConsent,80);pendingConsent=null;return;}catch(Exception e){pendingConsent=null;}}
+    openNotifAccess();return;
+   }
+   if(acc==null&&!line.startsWith("✉")){connectGoogle();return;}
    if(line.contains("άδεια")||line.contains("δεν διαβάστηκε")||line.contains("επιβεβαιώστε")){
-    Toast.makeText(this,"Επιβεβαίωση άδειας Gmail…",Toast.LENGTH_SHORT).show();
-    requestGmailConsent(acc);
+    if(pendingConsent!=null){try{startActivityForResult(pendingConsent,80);pendingConsent=null;return;}catch(Exception e){pendingConsent=null;}}
+    if(acc!=null)requestGmailConsent(acc);else openNotifAccess();
     return;
    }
    for(String pkg:new String[]{"com.google.android.gm","com.google.android.gm.lite"}){
@@ -1708,7 +1721,7 @@ public class MainActivity extends Activity{
   String[] items={(isDefaultHome()?"🏠 Αρχική οθόνη: Εγώ ✓":"🏠 Κάνε με αρχική οθόνη"),"⚙ Ρυθμίσεις συσκευής (Android TV)","Περιοχή καιρού: "+weatherPlaceLabel(),"Αγαπημένη ομάδα: "+team(),"Άθλημα: "+sport(),
    "Θέμα: "+(dark?"Σκοτεινό":"Φωτεινό"),"Φόντο: "+wallNames[wallIdx()],
    "Προσθήκη εφαρμογής στη μπάρα","Αφαίρεση από τη μπάρα","Επαναφορά μπάρας",
-   "Προσθήκη widget","Επαναφορά widgets","Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ"};
+   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ"};
   showList("Ρυθμίσεις",items,w->{
    if(w==0)requestHome();
    else if(w==1)openDeviceSettings();
@@ -1728,8 +1741,9 @@ public class MainActivity extends Activity{
    else if(w==9){appsCache=null;sp.edit().remove("dock").remove("dockver").apply();moveId=null;renderDock(0);Toast.makeText(this,"Η μπάρα επανήλθε",Toast.LENGTH_SHORT).show();}
    else if(w==10)addWidgetDialog();
    else if(w==11){sp.edit().remove("widgetorder").apply();moveWidgetId=null;renderWidgets(null,false);Toast.makeText(this,"Τα widgets επανήλθαν",Toast.LENGTH_SHORT).show();}
-   else if(w==12)connectGoogle();
-   else if(w==13){sp.edit().remove("gaccount").apply();loadAll();}
+   else if(w==12)openNotifAccess();
+   else if(w==13)connectGoogle();
+   else if(w==14){sp.edit().remove("gaccount").apply();loadAll();}
    else loadAll();
   });
  }
@@ -2098,7 +2112,9 @@ public class MainActivity extends Activity{
   requestGmailConsent(name);
   loadAll();
  }
- static final String G_SCOPE="oauth2:https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly";
+ static final String G_SCOPE="oauth2:https://www.googleapis.com/auth/gmail.readonly";
+ static final String CAL_SCOPE="oauth2:https://www.googleapis.com/auth/calendar.readonly";
+ Intent pendingConsent=null;
  Account googleAccount(String name){
   // v4.5 BUGFIX: getAccountsByType() returns nothing on Android TV
   // unless GET_ACCOUNTS is granted AND the account is visible to
@@ -2107,25 +2123,119 @@ public class MainActivity extends Activity{
   return new Account(name,"com.google");
  }
  void requestGmailConsent(String name){
-  Toast.makeText(this,"Επιβεβαίωση άδειας Google (Gmail + Ημερολόγιο)…",Toast.LENGTH_SHORT).show();
+  Toast.makeText(this,"Επιβεβαίωση άδειας Google (Gmail)…",Toast.LENGTH_SHORT).show();
   try{
    AccountManager.get(this).getAuthToken(googleAccount(name),G_SCOPE,null,this,
     future->{try{Bundle b=future.getResult();
       Intent consent=b==null?null:(Intent)b.getParcelable(AccountManager.KEY_INTENT);
+      String tok=b==null?null:b.getString(AccountManager.KEY_AUTHTOKEN);
       if(consent!=null)startActivityForResult(consent,80);
-      else{Toast.makeText(this,"Άδεια Google ενεργή ✓",Toast.LENGTH_SHORT).show();loadAll();}
+      else if(tok!=null){Toast.makeText(this,"Άδεια Gmail ενεργή ✓",Toast.LENGTH_SHORT).show();loadAll();}
+      else{Toast.makeText(this,"Η Google δεν έδωσε άδεια Gmail API — ενεργοποιήστε τις email ειδοποιήσεις",Toast.LENGTH_LONG).show();openNotifAccess();}
      }catch(Exception e){
-      Toast.makeText(this,"Άδεια Google: "+e.getClass().getSimpleName()+" — δοκιμάστε Ρυθμίσεις → Σύνδεση Google",Toast.LENGTH_LONG).show();
+      // v4.9: unregistered OAuth client -> token refused here.
+      String m=e.getMessage();if(m!=null&&m.length()>90)m=m.substring(0,90);
+      Toast.makeText(this,"Gmail API: "+e.getClass().getSimpleName()+(m==null?"":" · "+m)+" — πάμε στις email ειδοποιήσεις",Toast.LENGTH_LONG).show();
+      openNotifAccess();
      }},null);
-  }catch(Exception e){Toast.makeText(this,"Άδεια Google: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}
+  }catch(Exception e){Toast.makeText(this,"Άδεια Gmail: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();openNotifAccess();}
  }
- String googleToken(String accName,StringBuilder err){
+ boolean notifAccessEnabled(){
+  try{String v=android.provider.Settings.Secure.getString(getContentResolver(),"enabled_notification_listeners");
+   return v!=null&&v.contains(getPackageName());}catch(Exception e){return false;}
+ }
+ void openNotifAccess(){
+  if(notifAccessEnabled()){Toast.makeText(this,"Email ειδοποιήσεις ήδη ενεργές ✓ Τα πρόσφατα email φαίνονται στο Ημερολόγιο/Gmail",Toast.LENGTH_LONG).show();loadAll();return;}
+  try{Intent i=new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+   i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);
+   Toast.makeText(this,"Ενεργοποιήστε «Ελληνικός TV Launcher» για να φαίνονται τα email",Toast.LENGTH_LONG).show();return;
+  }catch(Exception e){}
+  try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+   Toast.makeText(this,"Ρυθμίσεις → Ειδοποιήσεις → Πρόσβαση ειδοποιήσεων → Ελληνικός TV Launcher",Toast.LENGTH_LONG).show();
+  }catch(Exception e){Toast.makeText(this,"Ρυθμίσεις TV → Ειδοποιήσεις → Πρόσβαση ειδοποιήσεων → Ελληνικός TV Launcher",Toast.LENGTH_LONG).show();}
+ }
+ List<String> mailNotifLines(){
+  List<String> out=new ArrayList<>();
+  String raw=sp.getString("mailnotifs","");
+  if(raw==null||raw.isEmpty())return out;
+  for(String rec:raw.split("\n")){
+   String[] f=rec.split("\\|",3);if(f.length<3)continue;
+   String t=f[1].trim(),x=f[2].trim();
+   if(t.isEmpty()&&x.isEmpty())continue;
+   String line="✉ "+(t.isEmpty()?"Email":t);
+   if(!x.isEmpty()&&!x.equals(t))line+=" — "+x;
+   if(line.length()>110)line=line.substring(0,110)+"…";
+   out.add(line);if(out.size()>=5)break;
+  }
+  return out;
+ }
+ public static class MailListener extends NotificationListenerService{
+  void handle(StatusBarNotification sbn){
+   try{
+    if(sbn==null)return;
+    String pkg=sbn.getPackageName();
+    if(!("com.google.android.gm".equals(pkg)||"com.google.android.gm.lite".equals(pkg)
+      ||"com.microsoft.office.outlook".equals(pkg)||"com.yahoo.mobile.client.android.mail".equals(pkg)))return;
+    Notification n=sbn.getNotification();if(n==null)return;
+    if((n.flags&Notification.FLAG_GROUP_SUMMARY)!=0)return;
+    Bundle ex=n.extras;if(ex==null)return;
+    CharSequence title=ex.getCharSequence(Notification.EXTRA_TITLE);
+    CharSequence text=ex.getCharSequence(Notification.EXTRA_BIG_TEXT);
+    if(text==null||text.length()==0)text=ex.getCharSequence(Notification.EXTRA_TEXT);
+    String t=title==null?"":title.toString().replaceAll("[\\r\\n|]+"," ").trim();
+    String x=text==null?"":text.toString().replaceAll("[\\r\\n|]+"," ").trim();
+    if(t.isEmpty()&&x.isEmpty())return;
+    if(t.equalsIgnoreCase("Gmail")&&x.isEmpty())return;
+    SharedPreferences sp=getSharedPreferences("gr",MODE_PRIVATE);
+    String rec=System.currentTimeMillis()+"|"+t+"|"+x;
+    String old=sp.getString("mailnotifs","");
+    StringBuilder sb=new StringBuilder(rec);int kept=1;
+    if(old!=null)for(String r:old.split("\n")){
+     if(r.isEmpty()||kept>=6)continue;
+     String[] f=r.split("\\|",3);
+     if(f.length>=3&&f[1].equals(t)&&f[2].equals(x))continue;
+     sb.append("\n").append(r);kept++;
+    }
+    sp.edit().putString("mailnotifs",sb.toString()).apply();
+   }catch(Exception e){}
+  }
+  public void onNotificationPosted(StatusBarNotification sbn){handle(sbn);}
+  public void onListenerConnected(){
+   try{StatusBarNotification[] act=getActiveNotifications();
+    if(act!=null)for(int i=act.length-1;i>=0;i--)handle(act[i]);}catch(Exception e){}
+  }
+ }
+ String googleToken(String accName,StringBuilder err){return googleToken(accName,G_SCOPE,err);}
+ String googleToken(String accName,String scope,StringBuilder err){
   try{
-   Bundle b=AccountManager.get(this).getAuthToken(googleAccount(accName),G_SCOPE,null,this,null,null).getResult();
+   Bundle b=AccountManager.get(this).getAuthToken(googleAccount(accName),scope,null,this,null,null).getResult();
    String tok=b==null?null:b.getString(AccountManager.KEY_AUTHTOKEN);
-   if(tok==null)err.append("χρειάζεται επιβεβαίωση άδειας");
+   if(tok==null){
+    Intent consent=b==null?null:(Intent)b.getParcelable(AccountManager.KEY_INTENT);
+    if(consent!=null){pendingConsent=consent;err.append("χρειάζεται επιβεβαίωση άδειας");}
+    else err.append("η Google δεν έδωσε token");
+   }
    return tok;
-  }catch(Exception e){err.append(e.getClass().getSimpleName());return null;}
+  }catch(Exception e){
+   String m=e.getMessage();
+   err.append(e.getClass().getSimpleName());
+   if(m!=null&&!m.isEmpty())err.append(" · ").append(m.length()>70?m.substring(0,70):m);
+   return null;}
+ }
+ JSONObject googleJson(String url,String accName,String scope)throws Exception{
+  StringBuilder err=new StringBuilder();
+  String tok=googleToken(accName,scope,err);
+  if(tok==null)throw new Exception(err.toString());
+  try{return httpGetJson(url,tok);}
+  catch(Exception e){
+   String m=e.getMessage()==null?"":e.getMessage();
+   if(!m.contains("401"))throw e;
+   try{AccountManager.get(this).invalidateAuthToken("com.google",tok);}catch(Exception e2){}
+   StringBuilder err2=new StringBuilder();
+   String tok2=googleToken(accName,scope,err2);
+   if(tok2==null)throw new Exception(err2.toString());
+   return httpGetJson(url,tok2);
+  }
  }
  JSONObject httpGetJson(String url,String tok)throws Exception{
   HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
@@ -2137,12 +2247,24 @@ public class MainActivity extends Activity{
   if(in!=null){BufferedReader br=new BufferedReader(new InputStreamReader(in,"UTF-8"));
    char[] buf=new char[8192];int n;while((n=br.read(buf))>0&&sb.length()<400000)sb.append(buf,0,n);br.close();}
   c.disconnect();
-  if(code<200||code>=300)throw new Exception("HTTP "+code);
+  if(code<200||code>=300){
+   String detail="";
+   try{JSONObject eo=new JSONObject(sb.toString()).optJSONObject("error");
+    if(eo!=null){detail=eo.optString("message",eo.optString("status",""));
+     if(detail.length()>90)detail=detail.substring(0,90);}}catch(Exception e){}
+   throw new Exception("HTTP "+code+(detail.isEmpty()?"":" · "+detail));
+  }
   return new JSONObject(sb.toString());
  }
  String googleText(){
   String accName=sp.getString("gaccount",null);
-  if(accName==null)return "Κανένα γεγονός · πατήστε Ρυθμίσεις → Σύνδεση Google";
+  if(accName==null){
+   StringBuilder nb=new StringBuilder("Κανένα γεγονός · πατήστε Ρυθμίσεις → Σύνδεση Google\n");
+   List<String> nn=mailNotifLines();
+   if(!nn.isEmpty()){nb.append("✉ Gmail — πρόσφατα email (ειδοποιήσεις):\n");for(String nl:nn)nb.append(nl).append("\n");}
+   else if(!notifAccessEnabled())nb.append("✉ Gmail: πατήστε αυτή τη σειρά για ενεργοποίηση email (ειδοποιήσεις)");
+   return nb.toString().trim();
+  }
   StringBuilder out=new StringBuilder(accName+"\n");
   long now=System.currentTimeMillis();long end=now+7L*24*3600*1000;
   SimpleDateFormat ef=new SimpleDateFormat("EEE d/M HH:mm",new Locale("el","GR"));
@@ -2177,19 +2299,19 @@ public class MainActivity extends Activity{
   }
   // 2) OAuth token (Gmail + Calendar read-only, one consent).
   StringBuilder tokErr=new StringBuilder();
-  String tok=googleToken(accName,tokErr);
+  String tok=googleToken(accName,CAL_SCOPE,tokErr);
   // 3) Calendar: local provider first, Google Calendar API fallback
   //    (works even when the TV never syncs the device calendar).
   List<String> events=new ArrayList<>(localEvents);
   String calErr="";
-  if(events.isEmpty()&&tok!=null){
+  if(events.isEmpty()){
    try{
     SimpleDateFormat rf=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.US);
     rf.setTimeZone(TimeZone.getTimeZone("UTC"));
     String u="https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=8"
      +"&timeMin="+URLEncoder.encode(rf.format(new Date(now)),"UTF-8")
      +"&timeMax="+URLEncoder.encode(rf.format(new Date(end)),"UTF-8");
-    JSONArray items=httpGetJson(u,tok).optJSONArray("items");
+    JSONArray items=googleJson(u,accName,CAL_SCOPE).optJSONArray("items");
     if(items!=null)for(int i=0;i<items.length()&&events.size()<6;i++){
      JSONObject it=items.getJSONObject(i);
      JSONObject st=it.optJSONObject("start");if(st==null)continue;
@@ -2208,21 +2330,22 @@ public class MainActivity extends Activity{
   else out.append("📅 Κανένα γεγονός τις επόμενες 7 ημέρες")
         .append(calCount==0?" (δεν βρέθηκε ημερολόγιο στη συσκευή)":"")
         .append(!calErr.isEmpty()?" ("+calErr+")":"").append("\n");
-  // 4) Gmail unread + recent subjects.
-  if(tok==null){
-   out.append("✉ Gmail: επιβεβαιώστε την άδεια — πατήστε αυτή τη σειρά")
-      .append(tokErr.length()>0?" ("+tokErr+")":"");
-   return out.toString().trim();
-  }
+  // 4) Gmail unread + recent subjects. v4.9: Gmail API token is
+  //    refused for unregistered OAuth clients, so on any failure
+  //    fall back to email notifications (notification access),
+  //    which works on Android TV without Google registration.
+  String gmailErr="";
+  boolean gmailOk=false;
   try{
-   JSONObject o=httpGetJson("https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX",tok);
+   JSONObject o=googleJson("https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX",accName,G_SCOPE);
    out.append("✉ Gmail αδιάβαστα: ").append(o.optInt("messagesUnread",0)).append("\n");
+   gmailOk=true;
    try{
-    JSONArray msgs=httpGetJson("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=in%3Ainbox",tok).optJSONArray("messages");
+    JSONArray msgs=googleJson("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=in%3Ainbox",accName,G_SCOPE).optJSONArray("messages");
     if(msgs!=null)for(int mi=0;mi<msgs.length();mi++){
      String mid=msgs.getJSONObject(mi).optString("id","");
      if(mid.isEmpty())continue;
-     JSONObject mo=httpGetJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+mid+"?format=metadata&metadataHeaders=Subject&metadataHeaders=From",tok);
+     JSONObject mo=googleJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+mid+"?format=metadata&metadataHeaders=Subject&metadataHeaders=From",accName,G_SCOPE);
      JSONArray hdrs=mo.optJSONObject("payload")==null?null:mo.optJSONObject("payload").optJSONArray("headers");
      String subj="",from="";
      if(hdrs!=null)for(int hi=0;hi<hdrs.length();hi++){JSONObject h=hdrs.getJSONObject(hi);
@@ -2236,9 +2359,21 @@ public class MainActivity extends Activity{
     }
    }catch(Exception e){}
   }catch(Exception e){
-   String m=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
-   if(m.contains("401")){try{AccountManager.get(this).invalidateAuthToken("com.google",tok);}catch(Exception e2){}}
-   out.append("✉ Gmail: δεν διαβάστηκε (").append(m).append(") — πατήστε αυτή τη σειρά για άδεια");
+   gmailErr=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
+  }
+  if(!gmailOk){
+   List<String> notifs=mailNotifLines();
+   if(!notifs.isEmpty()){
+    out.append("✉ Gmail — πρόσφατα email (ειδοποιήσεις):\n");
+    for(String nl:notifs)out.append(nl).append("\n");
+   }else if(notifAccessEnabled()){
+    out.append("✉ Gmail: κανένα νέο email στις ειδοποιήσεις ακόμα — θα φανεί εδώ όταν έρθει\n");
+   }else{
+    out.append("✉ Gmail: πατήστε αυτή τη σειρά για ενεργοποίηση email (ειδοποιήσεις)\n");
+    out.append("✉ Η Google δεν δίνει άδεια Gmail σε μη εγγεγραμμένη εφαρμογή");
+    if(!gmailErr.isEmpty())out.append(" (").append(gmailErr).append(")");
+    out.append("\n");
+   }
   }
   return out.toString().trim();
  }
@@ -2790,7 +2925,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','30','--version-name','4.8'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','31','--version-name','4.9'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
