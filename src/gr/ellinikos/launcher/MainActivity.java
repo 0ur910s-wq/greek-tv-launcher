@@ -54,7 +54,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v4.2",12,true,dark?Color.argb(220,170,220,255):fg());
+  TextView ver=tv("v4.3",12,true,dark?Color.argb(220,170,220,255):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -113,7 +113,7 @@ public class MainActivity extends Activity{
   widgetScroll=new HorizontalScrollView(this);widgetScroll.setHorizontalScrollBarEnabled(false);widgetScroll.setClipToPadding(false);
   widgetRow=row();widgetRow.setPadding(dp(6),dp(6),dp(6),dp(6));widgetScroll.addView(widgetRow);
   renderWidgets(null,false);
-  FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-1,dp(122));hp.gravity=Gravity.BOTTOM;hp.setMargins(dp(18),0,dp(18),dp(118));
+  FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-1,dp(122));hp.gravity=Gravity.BOTTOM;hp.setMargins(dp(18),0,dp(18),dp(132));
   root.addView(widgetScroll,hp);
 
   // Dock anchored to bottom
@@ -121,10 +121,10 @@ public class MainActivity extends Activity{
   dockView=row();dockView.setPadding(dp(10),dp(8),dp(10),dp(8));dockView.setBackground(glass(false));
   dockScroll.addView(dockView);
   renderDock(-1);
-  FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(84));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
+  FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v4.2 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v4.3 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -268,18 +268,70 @@ public class MainActivity extends Activity{
   return b;
  }
  View dockTile(String label,int color,Drawable icon,View.OnClickListener cb){
-  LinearLayout b=new LinearLayout(this);b.setOrientation(LinearLayout.VERTICAL);b.setGravity(Gravity.CENTER);
-  b.setPadding(dp(6),dp(5),dp(6),dp(4));
-  if(icon!=null){ImageView iv=new ImageView(this);iv.setImageDrawable(icon);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-   b.addView(iv,new LinearLayout.LayoutParams(dp(34),dp(34)));}
-  TextView t=tv(label,icon!=null?11:14,true,Color.WHITE);t.setGravity(Gravity.CENTER);t.setSingleLine(true);
-  t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setShadowLayer(5,0,2,Color.argb(150,0,0,0));
-  b.addView(t,new LinearLayout.LayoutParams(-1,-2));
+  return dockTile(label,color,icon,null,cb);
+ }
+ // v4.3: wide 16:9 TV-banner tiles. Use the app's real Android TV
+ // banner when it provides one (full-bleed, label overlaid); else a
+ // wide brand-colour tile with large icon left + name right.
+ View dockTile(String label,int color,Drawable icon,Drawable banner,View.OnClickListener cb){
+  FrameLayout b=new FrameLayout(this);
   final int c=color;
-  Runnable bg=()->{GradientDrawable g=grad(new int[]{lighten(c,42),c,darken(c,36)},26);g.setStroke(b.isFocused()?5:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));b.setBackground(g);};
+  if(banner!=null){
+   ImageView iv=new ImageView(this);iv.setImageDrawable(banner);
+   iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+   b.addView(iv,new FrameLayout.LayoutParams(-1,-1));
+   View shade=new View(this);
+   shade.setBackground(grad(new int[]{Color.argb(0,0,0,0),Color.argb(165,0,0,0)},0));
+   FrameLayout.LayoutParams shp=new FrameLayout.LayoutParams(-1,dp(34));shp.gravity=Gravity.BOTTOM;
+   b.addView(shade,shp);
+   TextView t=tv(label,12,true,Color.WHITE);t.setSingleLine(true);
+   t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+   t.setShadowLayer(5,0,2,Color.argb(180,0,0,0));t.setPadding(dp(10),0,dp(8),dp(5));
+   FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,-2);tp.gravity=Gravity.BOTTOM;
+   b.addView(t,tp);
+  }else{
+   LinearLayout rowL=row();rowL.setGravity(Gravity.CENTER_VERTICAL);rowL.setPadding(dp(12),dp(6),dp(10),dp(6));
+   if(icon!=null){ImageView iv=new ImageView(this);iv.setImageDrawable(icon);
+    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(46),dp(46));ip.setMargins(0,0,dp(10),0);
+    rowL.addView(iv,ip);}
+   TextView t=tv(label,icon!=null?14:15,true,Color.WHITE);t.setSingleLine(true);
+   t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setShadowLayer(5,0,2,Color.argb(150,0,0,0));
+   rowL.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+   b.addView(rowL,new FrameLayout.LayoutParams(-1,-1));
+  }
+  // Rounded corners + focus ring over the banner.
+  b.setClipToOutline(true);
+  b.setOutlineProvider(new ViewOutlineProvider(){
+   public void getOutline(View v,android.graphics.Outline o){
+    o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(14));}});
+  Runnable bg=()->{
+   if(banner!=null){
+    GradientDrawable g=new GradientDrawable();g.setCornerRadius(dp(14));
+    g.setColor(Color.TRANSPARENT);
+    g.setStroke(b.isFocused()?5:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));
+    b.setForeground(g);
+   }else{
+    GradientDrawable g=grad(new int[]{lighten(c,42),c,darken(c,36)},28);
+    g.setStroke(b.isFocused()?5:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));
+    b.setBackground(g);b.setForeground(null);
+   }};
   bg.run();b.setOnClickListener(cb);focusFx(b,bg);
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(112),dp(60));p.setMargins(dp(5),dp(3),dp(5),dp(3));b.setLayoutParams(p);
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(142),dp(80));p.setMargins(dp(5),dp(3),dp(5),dp(3));b.setLayoutParams(p);
   return b;
+ }
+ Drawable realBanner(String pkg){
+  if(pkg==null||pkg.isEmpty())return null;
+  try{
+   for(ResolveInfo ri:installedApps()){
+    if(!ri.activityInfo.packageName.equals(pkg))continue;
+    try{Drawable d=ri.activityInfo.loadBanner(getPackageManager());if(d!=null)return d;}catch(Exception e){}
+    break;
+   }
+   ApplicationInfo ai=getPackageManager().getApplicationInfo(pkg,0);
+   if(ai.banner!=0)return getPackageManager().getDrawable(pkg,ai.banner,ai);
+  }catch(Exception e){}
+  return null;
  }
  String normApp(String x){return x.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9α-ω]","");}
  ResolveInfo findInstalledFor(String label){
@@ -1015,7 +1067,7 @@ public class MainActivity extends Activity{
      if(found!=null){launchPackage=found.activityInfo.packageName;icon=realIcon(found);}
     }
     final String lp=launchPackage;
-    View b=dockTile((moving?"⇄ ":"")+label,color,icon,v->{
+    View b=dockTile((moving?"⇄ ":"")+label,color,icon,realBanner(launchPackage),v->{
       if(moveId!=null){moveId=null;renderDock(indexOfDock(id));Toast.makeText(this,"Η σειρά αποθηκεύτηκε",Toast.LENGTH_SHORT).show();return;}
       if(!lp.isEmpty())launchPkg(lp);else openUrl(o.optString("url"));
     });
