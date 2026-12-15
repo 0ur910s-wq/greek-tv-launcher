@@ -1,5 +1,5 @@
 package gr.ellinikos.launcher;
-import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.view.*;import android.view.animation.*;import android.widget.*;import android.accounts.*;import android.database.Cursor;import android.provider.CalendarContract;import android.location.*;import android.webkit.*;import android.service.notification.*;import android.media.*;import android.text.*;import android.text.style.*;
+import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.net.ConnectivityManager;import android.net.Network;import android.net.NetworkCapabilities;import android.net.NetworkInfo;import android.os.*;import android.view.*;import android.view.animation.*;import android.widget.*;import android.accounts.*;import android.database.Cursor;import android.provider.CalendarContract;import android.location.*;import android.webkit.*;import android.service.notification.*;import android.media.*;import android.text.*;import android.text.style.*;
 import java.io.*;import java.net.*;import java.text.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity{
  SharedPreferences sp; boolean dark=true;
@@ -59,7 +59,7 @@ public class MainActivity extends Activity{
   boolean na=notifAccessEnabled();
   if(notifAccessInit&&na!=lastNotifAccess){Toast.makeText(this,na?"Email ειδοποιήσεις ενεργές ✓":"Email ειδοποιήσεις ανενεργές",Toast.LENGTH_LONG).show();loadAll();}
   lastNotifAccess=na;notifAccessInit=true;
-  if(sp.getBoolean("goalalerts",false)&&canOverlay(this))startGoalService(this,false);}
+  if((sp.getBoolean("goalalerts",false)||sp.getBoolean("clockoverlay",true))&&canOverlay(this))startGoalService(this,false);}
 
  GradientDrawable grad(int[] cols,float r){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,cols);g.setCornerRadius(r);return g;}
  GradientDrawable glass(boolean focus){int w1=wallCols[wallIdx()][1],w0=wallCols[wallIdx()][0];
@@ -95,7 +95,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v6.3",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v6.4",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -165,7 +165,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v6.3 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v6.4 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -1747,7 +1747,7 @@ public class MainActivity extends Activity{
   String[] items={(isDefaultHome()?"🏠 Αρχική οθόνη: Εγώ ✓":"🏠 Κάνε με αρχική οθόνη"),"⚙ Ρυθμίσεις συσκευής (Android TV)","Περιοχή καιρού: "+weatherPlaceLabel(),"Αγαπημένη ομάδα: "+team(),"Άθλημα: "+sport(),
    "🎨 Θέμα: "+wallNames[themeIdx()],"🖼 Φόντο: "+wallNames[wallIdx()],"✨ Χρώμα έμφασης: "+accentNames[accentIdx()],
    "Προσθήκη εφαρμογής στη μπάρα","Αφαίρεση από τη μπάρα","Επαναφορά μπάρας",
-   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getBoolean("goalalerts",false)?"⚽ Ειδοποιήσεις γκολ/τελικού: ON ✓":"⚽ Ειδοποιήσεις γκολ/τελικού: OFF"),(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
+   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getBoolean("goalalerts",false)?"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: ON ✓":"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: OFF"),(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
   showList("Ρυθμίσεις",items,w->{
    if(w==0)requestHome();
    else if(w==1)openDeviceSettings();
@@ -2798,6 +2798,7 @@ public class MainActivity extends Activity{
   // ΣΠΟΡ FM TV), favourite team first, then Greek teams, then time.
   // Compact rows only: time · sport icon · channel · teams.
   attachLiveScores(items); // v4.8 live score+minute right panel
+  try{StringBuilder bt=new StringBuilder();for(BcItem bi:items)bt.append(bi.title).append("\n");sp.edit().putString("bctitles",bt.toString()).putLong("bctitles_at",System.currentTimeMillis()).apply();}catch(Exception e){}
   // v4.8 chronological: LIVE first (by start), then upcoming by
   // start time. Favourite/Greek only tie-break same start time
   // (was: 21:45 Greek before 19:30 foreign — wrong order).
@@ -2981,7 +2982,7 @@ public class MainActivity extends Activity{
       if(st>System.currentTimeMillis())scheduleReminder(ctx,st,mn,f[2],f[3]);
      }catch(Exception e){}
     }
-    if(sp.getBoolean("goalalerts",false)&&canOverlay(ctx))startGoalService(ctx,false);
+    if((sp.getBoolean("goalalerts",false)||sp.getBoolean("clockoverlay",true))&&canOverlay(ctx))startGoalService(ctx,false);
     return;
    }
    String title=i.getStringExtra("title");String channel=i.getStringExtra("channel");
@@ -3542,16 +3543,18 @@ public class MainActivity extends Activity{
   root.addView(panelFooter(d,next));showPanel(d,root);
   e.postDelayed(()->e.requestFocus(),120);}
 
- // v6.3: goal / final-score overlay. A discreet box at the
- // TOP-LEFT, above every app (Netflix etc.) and the home
- // screen, auto-dismissed after 12 seconds, not focusable and
- // not touchable so the remote is never stolen. ON/OFF in
- // Settings; needs the one-time "display over other apps"
- // permission. Polls the same Athletiko source as the
- // broadcasts / live-score panels every 30 seconds, for
- // matches involving Greek teams (or the favourite team),
- // respecting the sport choice. First poll is a baseline:
- // no alerts for goals that already happened.
+ // v6.4: goal / period / final overlay + top-center clock.
+ // Discreet blinking box TOP-LEFT above every app (Netflix
+ // etc.) and home, auto-dismiss 12s, not focusable/touchable.
+ // Football goal (scorer name + minute from Athletiko event
+ // incidents), basketball period-end and halftime, final.
+ // Relevant: Greek/favourite teams OR matches in the TV
+ // broadcasts programme (right panel source); period alerts
+ // only Greek/favourite to avoid EuroLeague spam. Small
+ // digital clock top-CENTER in apps + home, with a discreet
+ // VPN icon beside it only while a VPN is active. ON/OFF in
+ // Settings; one-time "display over other apps" permission.
+ // Polls Athletiko every 20 seconds; first poll is baseline.
  static boolean canOverlay(Context ctx){
   return Build.VERSION.SDK_INT<23||android.provider.Settings.canDrawOverlays(ctx);
  }
@@ -3565,14 +3568,18 @@ public class MainActivity extends Activity{
  }
  void goalAlertsDialog(){
   boolean on=sp.getBoolean("goalalerts",false);
+  boolean clk=sp.getBoolean("clockoverlay",true);
   String[] items={
-   (on?"✓ ":"")+"⚽ Ειδοποιήσεις γκολ/τελικού: ON",
-   (!on?"✓ ":"")+"⚽ Ειδοποιήσεις γκολ/τελικού: OFF",
-   "▶ Δοκιμή ειδοποίησης (αριστερά, 12 δευτερόλεπτα)",
+   (on?"✓ ":"")+"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: ON",
+   (!on?"✓ ":"")+"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: OFF",
+   (clk?"✓ ":"")+"🕐 Ρολόι πάνω μέση (+ VPN): ON",
+   (!clk?"✓ ":"")+"🕐 Ρολόι πάνω μέση (+ VPN): OFF",
+   "▶ Δοκιμή ειδοποίησης (αριστερά, αναβοσβήνει)",
    "ℹ Πώς δουλεύει"};
-  showList("Ειδοποιήσεις γκολ / τελικού",items,w->{
-   if(w==0){
-    sp.edit().putBoolean("goalalerts",true).apply();
+  showList("Ειδοποιήσεις γκολ / περιόδου / τελικού",items,w->{
+   if(w==0||w==2){
+    if(w==0)sp.edit().putBoolean("goalalerts",true).apply();
+    else sp.edit().putBoolean("clockoverlay",true).apply();
     if(!canOverlay(this)){
      Toast.makeText(this,"Δώστε άδεια «Εμφάνιση πάνω από άλλες εφαρμογές» για τον Ελληνικό TV Launcher και γυρίστε πίσω",Toast.LENGTH_LONG).show();
      try{Intent i=new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -3580,31 +3587,37 @@ public class MainActivity extends Activity{
       try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION));}catch(Exception e2){}}
     }else{
      startGoalService(this,false);
-     Toast.makeText(this,"⚽ Ειδοποιήσεις γκολ/τελικού: ON — αριστερά, πάνω από κάθε εφαρμογή",Toast.LENGTH_LONG).show();
+     Toast.makeText(this,w==0?"⚽ Ειδοποιήσεις: ON — αριστερά, πάνω από κάθε εφαρμογή":"🕐 Ρολόι: ON — πάνω μέση, με VPN όταν είναι ενεργό",Toast.LENGTH_LONG).show();
     }
    }else if(w==1){
     sp.edit().putBoolean("goalalerts",false).apply();
-    try{stopService(new Intent(this,GoalOverlayService.class));}catch(Exception e){}
-    Toast.makeText(this,"⚽ Ειδοποιήσεις γκολ/τελικού: OFF",Toast.LENGTH_SHORT).show();
-   }else if(w==2){
+    if(!sp.getBoolean("clockoverlay",true)){try{stopService(new Intent(this,GoalOverlayService.class));}catch(Exception e){}}
+    else startGoalService(this,false);
+    Toast.makeText(this,"⚽ Ειδοποιήσεις: OFF",Toast.LENGTH_SHORT).show();
+   }else if(w==3){
+    sp.edit().putBoolean("clockoverlay",false).apply();
+    if(!sp.getBoolean("goalalerts",false)){try{stopService(new Intent(this,GoalOverlayService.class));}catch(Exception e){}}
+    else startGoalService(this,false);
+    Toast.makeText(this,"🕐 Ρολόι: OFF",Toast.LENGTH_SHORT).show();
+   }else if(w==4){
     if(!canOverlay(this)){
      Toast.makeText(this,"Πρώτα ON και άδεια «Εμφάνιση πάνω από άλλες εφαρμογές»",Toast.LENGTH_LONG).show();
     }else startGoalService(this,true);
    }else{
-    showText("Ειδοποιήσεις γκολ / τελικού",
-     "Όταν μπαίνει γκολ σε αγώνα ελληνικής ομάδας (ή της αγαπημένης σας ομάδας) και στη λήξη κάθε αγώνα, εμφανίζεται μικρό διακριτικό πλαίσιο πάνω αριστερά — πάνω από κάθε εφαρμογή (π.χ. Netflix) και στην αρχική οθόνη.\n\n"
-     +"• Φεύγει μόνο του σε 12 δευτερόλεπτα.\n"
-     +"• Δεν παίρνει το τηλεχειριστήριο: συνεχίζετε κανονικά αυτό που βλέπετε.\n"
-     +"• Σέβεται την επιλογή αθλήματος στις Ρυθμίσεις (Όλα / Ποδόσφαιρο / Μπάσκετ / Βόλεϊ). Γκολ μόνο στο ποδόσφαιρο· τελικό σε όλα.\n"
-     +"• Έλεγχος κάθε 30 δευτερόλεπτα από την ίδια πηγή με τις μεταδόσεις/live σκορ, άρα η ειδοποίηση μπορεί να αργήσει έως ~30 δευτερόλεπτα.\n"
-     +"• Κλείνει όποτε θέλετε από εδώ: OFF. Μένει κλειστό μέχρι να το ξανανοίξετε.\n"
-     +"• Χρειάζεται μία φορά η άδεια «Εμφάνιση πάνω από άλλες εφαρμογές».");
+    showText("Ειδοποιήσεις γκολ / περιόδου / τελικού",
+     "Σε γκολ, στο τέλος περιόδου μπάσκετ, στο ημίχρονο και στη λήξη εμφανίζεται μικρό διακριτικό πλαίσιο πάνω αριστερά που αναβοσβήνει στην αρχή — πάνω από κάθε εφαρμογή (π.χ. Netflix, Magenta TV, YouTube) και στην αρχική οθόνη.\n\n"
+     +"• Στο γκολ γράφει σκόρερ και λεπτό, όταν τα δίνει η πηγή.\n"
+     +"• Αγώνες: ελληνικές ομάδες, η αγαπημένη σας ομάδα και όσοι έχουν τηλεοπτική μετάδοση στο πρόγραμμα δεξιά. Τέλος περιόδου μόνο για ελληνικές/αγαπημένη, για να μην γεμίζει ειδοποιήσεις από όλα τα EuroLeague.\n"
+     +"• Φεύγει μόνο του σε 12 δευτερόλεπτα, δεν παίρνει το τηλεχειριστήριο.\n"
+     +"• Σέβεται την επιλογή αθλήματος. Έλεγχος κάθε 20 δευτερόλεπτα, άρα μπορεί να αργήσει έως ~20 δευτερόλεπτα.\n"
+     +"• Ρολόι: μικρό ψηφιακό ρολόι πάνω μέση σε εφαρμογές και αρχική, με διακριτικό 🔒 VPN δίπλα του μόνο όταν το VPN είναι ενεργό. Ξεχωριστό ON/OFF από εδώ.\n"
+     +"• Κλείνουν όποτε θέλετε από εδώ: OFF. Χρειάζεται μία φορά η άδεια «Εμφάνιση πάνω από άλλες εφαρμογές».");
    }
   });
  }
  public static class GoalOverlayService extends Service{
   Handler h=new Handler(Looper.getMainLooper());
-  WindowManager wm; View current=null; boolean showing=false,polling=false,dead=false;
+  WindowManager wm; View current=null,clockView=null; boolean showing=false,polling=false,dead=false;
   ArrayDeque<String[]> queue=new ArrayDeque<>();
   String[] greekTeams={"Παναθηναϊκ","Ολυμπιακ","ΑΕΚ","ΠΑΟΚ","Άρης","Αρης","ΟΦΗ","Ατρόμητ","Αστέρας Τρίπολης","Παναιτωλικ","Βόλος","Λαμία","Λεβαδειακ","Κηφισιά","Πανσερραϊκ","Καλλιθέα","Ηρακλής","ΑΕΛ","Ελλάδα","Ελλάς"};
   public IBinder onBind(Intent i){return null;}
@@ -3613,8 +3626,8 @@ public class MainActivity extends Activity{
    wm=(WindowManager)getSystemService(WINDOW_SERVICE);
    NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
    if(nm!=null&&Build.VERSION.SDK_INT>=26){
-    NotificationChannel ch=new NotificationChannel("goalalerts","Ειδοποιήσεις γκολ/τελικού",NotificationManager.IMPORTANCE_LOW);
-    ch.setDescription("Μικρό πλαίσιο αριστερά σε γκολ και τελικό αποτέλεσμα");
+    NotificationChannel ch=new NotificationChannel("goalalerts","Ειδοποιήσεις γκολ/περιόδου/τελικού",NotificationManager.IMPORTANCE_LOW);
+    ch.setDescription("Μικρό πλαίσιο αριστερά σε γκολ, περίοδο και τελικό, ρολόι πάνω μέση");
     nm.createNotificationChannel(ch);
    }
    Intent open=new Intent(this,MainActivity.class);
@@ -3625,33 +3638,91 @@ public class MainActivity extends Activity{
    Notification.Builder b=Build.VERSION.SDK_INT>=26
     ?new Notification.Builder(this,"goalalerts"):new Notification.Builder(this);
    b.setSmallIcon(android.R.drawable.stat_notify_chat)
-    .setContentTitle("⚽ Ειδοποιήσεις γκολ/τελικού: ON")
-    .setContentText("Γκολ και τελικά αριστερά, πάνω από κάθε εφαρμογή")
+    .setContentTitle("⚽ Ειδοποιήσεις / 🕐 ρολόι: ON")
+    .setContentText("Γκολ, περίοδος, τελικό αριστερά · ρολόι πάνω μέση")
     .setContentIntent(pi).setOngoing(true);
    try{startForeground(63,b.build());}catch(Exception e){}
-   h.post(pollRun);
+   h.post(pollRun);h.post(clockRun);
   }
+  boolean alertsOn(){return getSharedPreferences("gr",MODE_PRIVATE).getBoolean("goalalerts",false);}
+  boolean clockOn(){return getSharedPreferences("gr",MODE_PRIVATE).getBoolean("clockoverlay",true);}
   Runnable pollRun=new Runnable(){public void run(){
    if(dead)return;
-   SharedPreferences sp=getSharedPreferences("gr",MODE_PRIVATE);
-   if(!sp.getBoolean("goalalerts",false)){stopSelf();return;}
-   poll();
-   h.postDelayed(this,30000);
+   if(!alertsOn()&&!clockOn()){stopSelf();return;}
+   if(alertsOn())poll();
+   h.postDelayed(this,20000);
+  }};
+  Runnable clockRun=new Runnable(){public void run(){
+   if(dead)return;
+   if(!alertsOn()&&!clockOn()){stopSelf();return;}
+   updateClock();
+   h.postDelayed(this,5000);
   }};
   public int onStartCommand(Intent i,int f,int id){
-   SharedPreferences sp=getSharedPreferences("gr",MODE_PRIVATE);
    if(i!=null&&i.getBooleanExtra("test",false)){
-    enqueue("⚽ Δοκιμή ειδοποίησης","Έτσι θα φαίνεται το γκολ/τελικό — αριστερά, φεύγει μόνο του");
-   }else if(!sp.getBoolean("goalalerts",false)){
+    enqueue("⚽ ΓΚΟΛ! Παλέρμο 62′","Γκαμπριελόνι, Αλεσάντρο\nΜπολόνια 1–1 Παλέρμο\nΔοκιμή — έτσι θα φαίνεται");
+   }else if(!alertsOn()&&!clockOn()){
     stopSelf();return START_NOT_STICKY;
    }
+   updateClock();
    return START_STICKY;
   }
   public void onDestroy(){
-   dead=true;h.removeCallbacks(pollRun);removeCurrent();
+   dead=true;h.removeCallbacks(pollRun);h.removeCallbacks(clockRun);removeCurrent();removeClock();
    super.onDestroy();
   }
   int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+  WindowManager.LayoutParams overlayLp(int gravity,int x,int y){
+   WindowManager.LayoutParams lp=new WindowManager.LayoutParams(
+    WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,
+    Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+      :WindowManager.LayoutParams.TYPE_PHONE,
+    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+      |WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+      |WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+    PixelFormat.TRANSLUCENT);
+   lp.gravity=gravity;lp.x=x;lp.y=y;return lp;
+  }
+  boolean vpnActive(){
+   try{
+    ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+    if(cm==null)return false;
+    if(Build.VERSION.SDK_INT>=23){
+     Network[] nets=cm.getAllNetworks();
+     if(nets!=null)for(Network n:nets){
+      NetworkCapabilities cap=cm.getNetworkCapabilities(n);
+      if(cap!=null&&cap.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;
+     }
+    }
+    NetworkInfo ni=cm.getActiveNetworkInfo();
+    return ni!=null&&ni.getType()==ConnectivityManager.TYPE_VPN;
+   }catch(Exception e){return false;}
+  }
+  void removeClock(){
+   if(clockView!=null){try{wm.removeView(clockView);}catch(Exception e){}clockView=null;}
+  }
+  void updateClock(){
+   if(dead)return;
+   if(!clockOn()||!canOverlay(this)){removeClock();return;}
+   String txt=new SimpleDateFormat("HH:mm",new Locale("el","GR")).format(new Date())
+     +(vpnActive()?"  🔒 VPN":"");
+   if(clockView==null){
+    TextView t=new TextView(this);
+    t.setTextSize(16);t.setTextColor(Color.argb(235,226,234,244));
+    t.setTypeface(Typeface.DEFAULT_BOLD);
+    t.setPadding(dp(14),dp(5),dp(14),dp(5));
+    GradientDrawable g=new GradientDrawable();
+    g.setColor(Color.argb(165,13,17,23));g.setCornerRadius(dp(14));
+    g.setStroke(dp(1),Color.argb(90,148,184,220));
+    t.setBackground(g);
+    t.setText(txt);
+    try{wm.addView(t,overlayLp(Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(10)));}
+    catch(Exception e){return;}
+    clockView=t;
+   }else{
+    ((TextView)clockView).setText(txt);
+   }
+  }
   void enqueue(final String title,final String body){
    h.post(()->{queue.add(new String[]{title,body});showNext();});
   }
@@ -3671,19 +3742,21 @@ public class MainActivity extends Activity{
    t.setMaxWidth(dp(440));
    GradientDrawable g=new GradientDrawable();
    g.setColor(Color.argb(228,13,17,23));g.setCornerRadius(dp(18));
-   g.setStroke(dp(1),Color.argb(170,52,211,153));
+   g.setStroke(dp(2),Color.argb(220,52,211,153));
    t.setBackground(g);t.setElevation(dp(8));
-   WindowManager.LayoutParams lp=new WindowManager.LayoutParams(
-    WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,
-    Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-      :WindowManager.LayoutParams.TYPE_PHONE,
-    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-      |WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-      |WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-    PixelFormat.TRANSLUCENT);
-   lp.gravity=Gravity.TOP|Gravity.START;lp.x=dp(28);lp.y=dp(42);
-   try{wm.addView(t,lp);}catch(Exception e){stopSelf();return;}
+   try{wm.addView(t,overlayLp(Gravity.TOP|Gravity.START,dp(28),dp(42)));}
+   catch(Exception e){stopSelf();return;}
    current=t;showing=true;
+   // blink for the first ~4 seconds, then steady
+   final View v=t;final long t0=System.currentTimeMillis();
+   Runnable blink=new Runnable(){public void run(){
+    if(current!=v)return;
+    long el=System.currentTimeMillis()-t0;
+    if(el>4200){v.setAlpha(1f);return;}
+    v.setAlpha(((el/450)%2==0)?1f:0.30f);
+    h.postDelayed(this,450);
+   }};
+   h.post(blink);
    h.postDelayed(()->{removeCurrent();showNext();},12000);
   }
   String fetchS(String u){
@@ -3701,12 +3774,117 @@ public class MainActivity extends Activity{
    JSONObject o=m.optJSONObject(k);
    return o!=null?o.optString("name",""):m.optString(k,"");
   }
-  boolean relevant(String home,String away,String sport,String fav,String sportPref){
-   if(!sportPref.equals("Όλα")&&!sport.contains(sportPref))return false;
+  String norm(String x){
+   String t=x.toLowerCase(new Locale("el"));
+   t=t.replace("ά","α").replace("έ","ε").replace("ή","η").replace("ί","ι")
+      .replace("ό","ο").replace("ύ","υ").replace("ώ","ω").replace("ϊ","ι").replace("ϋ","υ");
+   t=t.replace("ς","σ");
+   return t.replaceAll("[^\\p{L}\\p{N} ]"," ").replaceAll("\\s+"," ").trim();
+  }
+  boolean teamIn(String titleNorm,String team){
+   String b=norm(team);
+   if(b.length()<3)return false;
+   if(titleNorm.contains(b))return true;
+   String[] tw=titleNorm.split(" ");
+   for(String w:b.split(" ")){
+    if(w.length()<=2)continue;
+    for(String y:tw){
+     if(y.equals(w))return true;
+     int n=Math.min(5,Math.min(w.length(),y.length()));
+     if(n>=4&&w.substring(0,n).equals(y.substring(0,n)))return true;
+    }
+   }
+   return false;
+  }
+  // titles from the TV broadcasts programme (right panel source);
+  // refreshed from the programme page at most every 10 minutes
+  String[] broadcastTitles(SharedPreferences sp){
+   long at=sp.getLong("bctitles_at",0);
+   if(System.currentTimeMillis()-at>10*60*1000){
+    String md=fetchS("https://r.jina.ai/https://www.athletiko.gr/tvprogram");
+    if(md!=null&&md.length()>200){
+     List<String> lines=new ArrayList<>();
+     for(String raw:md.split("\\r?\\n")){String t=raw.trim();if(!t.isEmpty())lines.add(t);}
+     StringBuilder bt=new StringBuilder();
+     java.util.regex.Pattern tp=java.util.regex.Pattern.compile("^([01]\\d|2[0-3]):([0-5]\\d)$");
+     for(int i=0;i+1<lines.size();i++){
+      if(tp.matcher(lines.get(i)).matches()){
+       String title=lines.get(i+1).replaceAll("!\\[([^\\]]*)\\]\\([^)]*\\)","$1")
+         .replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)","$1").replace("**","").trim();
+       if(title.length()>=3)bt.append(title).append("\n");
+      }
+     }
+     if(bt.length()>0)sp.edit().putString("bctitles",bt.toString())
+       .putLong("bctitles_at",System.currentTimeMillis()).apply();
+    }
+   }
+   String all=sp.getString("bctitles","");
+   return all.isEmpty()?new String[0]:all.split("\n");
+  }
+  boolean greekOrFav(String home,String away,String fav){
    String all=home+" "+away;
    if(!fav.equals("Όλες")&&all.contains(fav.substring(0,Math.min(5,fav.length()))))return true;
    for(String g:greekTeams)if(all.contains(g))return true;
    return false;
+  }
+  boolean inBroadcasts(String home,String away,String[] titles){
+   for(String title:titles){
+    String tn=norm(title);
+    if(teamIn(tn,home)&&teamIn(tn,away))return true;
+   }
+   return false;
+  }
+  int quarterOf(String st){
+   String x=st==null?"":st.toLowerCase(new Locale("el"));
+   if(x.contains("1st_quarter")||x.contains("1st_period"))return 1;
+   if(x.contains("2nd_quarter")||x.contains("2nd_period"))return 2;
+   if(x.contains("3rd_quarter")||x.contains("3rd_period"))return 3;
+   if(x.contains("4th_quarter")||x.contains("4th_period"))return 4;
+   if(x.contains("overtime"))return 5;
+   return 0;
+  }
+  // scorer name + minute from Athletiko event incidents, e.g.
+  // action "Γκολ", content "<span>1 - 1</span> Γκαμπριελόνι,
+  // Αλεσάντρο<br>Γκόμες, Κλαούντιο" (scorer, then assist)
+  String[] scorerOf(JSONObject m,String team,int hs,int as){
+   try{
+    JSONObject ev=m.optJSONObject("event");
+    String eid=ev!=null?ev.optString("id",""):"";
+    if(eid.isEmpty())return null;
+    String j=fetchS("https://widgetapi.athletiko.gr/widget/events/"+eid);
+    JSONObject root=new JSONObject(j);
+    JSONArray inc=root.optJSONArray("incidents");
+    if(inc==null)return null;
+    for(int i=0;i<inc.length();i++){
+     JSONObject it=inc.optJSONObject(i);if(it==null)continue;
+     JSONObject act=it.optJSONObject("action");
+     String an=act!=null?act.optString("name",""):it.optString("action_raw","");
+     if(!an.equals("Γκολ"))continue;
+     String content=it.optString("content","");
+     String plain=content.replaceAll("<br\\s*/?>","\n").replaceAll("<[^>]+>","").trim();
+     String[] parts=plain.split("\n");
+     String first=parts.length>0?parts[0].trim():"";
+     // drop leading score "1 - 1"
+     first=first.replaceFirst("^\\d+\\s*-\\s*\\d+\\s*","").trim();
+     if(first.isEmpty())continue;
+     String minute="";
+     try{
+      JSONObject raw=it.optJSONObject("raw_incident");
+      JSONObject pl=raw!=null?raw.optJSONObject("payload"):null;
+      JSONObject evv=pl!=null?pl.optJSONObject("event"):null;
+      int mt=evv!=null?evv.optInt("match_time",0):0;
+      if(mt>0)minute=(mt>90?"90+"+(mt-90):String.valueOf(mt))+"′";
+     }catch(Exception e){}
+     if(minute.isEmpty()){
+      java.util.regex.Matcher mm=java.util.regex.Pattern.compile("^(\\d{1,3}):([0-5]\\d)$")
+        .matcher(it.optString("time","").trim());
+      if(mm.matches()){int mn=Integer.parseInt(mm.group(1))+1;
+       minute=(mn>90?"90+"+(mn-90):String.valueOf(mn))+"′";}
+     }
+     return new String[]{first,minute};
+    }
+   }catch(Exception e){}
+   return null;
   }
   void poll(){
    if(polling)return;polling=true;
@@ -3714,6 +3892,7 @@ public class MainActivity extends Activity{
     try{
      SharedPreferences sp=getSharedPreferences("gr",MODE_PRIVATE);
      String fav=sp.getString("team","Όλες"),sportPref=sp.getString("sport","Όλα");
+     String[] bcTitles=broadcastTitles(sp);
      JSONArray all=new JSONArray();
      SimpleDateFormat df=new SimpleDateFormat("yyyy-MM-dd");
      df.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
@@ -3733,39 +3912,62 @@ public class MainActivity extends Activity{
       String home=nameOf(m,"home_team"),away=nameOf(m,"away_team");
       String sport=nameOf(m,"sport");
       if(home.isEmpty()||away.isEmpty())continue;
-      if(!relevant(home,away,sport,fav,sportPref))continue;
+      if(!sportPref.equals("Όλα")&&!sport.contains(sportPref))continue;
+      boolean gf=greekOrFav(home,away,fav);
+      boolean bc=!gf&&inBroadcasts(home,away,bcTitles);
+      if(!gf&&!bc)continue;
       if(m.isNull("home_score")||m.isNull("away_score"))continue;
       int hs=m.optInt("home_score"),as=m.optInt("away_score");
       String st=m.optString("match_status",m.optString("status",""));
       String low=st.toLowerCase(new Locale("el"));
       boolean live=low.contains("live")||low.contains("progress")||low.contains("half")
-        ||low.contains("period")||low.contains("quarter")||low.contains("overtime")||low.contains("break");
+        ||low.contains("period")||low.contains("quarter")||low.contains("overtime")||low.contains("break")
+        ||m.optString("status","").equalsIgnoreCase("live");
       boolean ended=low.contains("ended")||low.contains("closed")||low.contains("finished")
         ||st.equalsIgnoreCase("aet");
       String cat=live?"live":ended?"ended":"other";
       String id=m.optString("id","");
       String key=(id.isEmpty()?home+"|"+away+"|"+m.optString("start_time",""):id);
-      next.put(key,hs+"-"+as+"-"+cat);
+      next.put(key,hs+"-"+as+"-"+cat+"-"+st);
       if(baseline)continue;
       String prev=state.optString(key,"");
       if(prev.isEmpty())continue;
-      String[] pf=prev.split("-");
+      String[] pf=prev.split("-",4);
       if(pf.length<3)continue;
       int phs=0,pas=0;
       try{phs=Integer.parseInt(pf[0]);pas=Integer.parseInt(pf[1]);}catch(Exception e){continue;}
       String pcat=pf[2];
+      String pst=pf.length>3?pf[3]:"";
       String comp=nameOf(m,"competition");
+      String compLine=comp.isEmpty()?"":"\n"+comp;
       if(sport.contains("Ποδόσφαιρο")&&live&&(hs+as)>(phs+pas)){
-       String scorer=hs>phs?home:away;
-       String minute="";
-       String tm=m.optString("time","").trim();
-       java.util.regex.Matcher mm=java.util.regex.Pattern.compile("^(\\d{1,3}):([0-5]\\d)$").matcher(tm);
-       if(mm.matches()){int mn=Integer.parseInt(mm.group(1))+1;minute=" · "+(mn>90?"90+"+(mn-90):String.valueOf(mn))+"′";}
-       enqueue("⚽ ΓΚΟΛ! "+scorer,home+" "+hs+"–"+as+" "+away+minute
-         +(comp.isEmpty()?"":"\n"+comp));
-      }else if(pcat.equals("live")&&ended){
-       enqueue("🏁 Τελικό",home+" "+hs+"–"+as+" "+away
-         +(comp.isEmpty()?"":"\n"+comp));
+       String team=hs>phs?home:away;
+       String[] sc=scorerOf(m,team,hs,as);
+       String minute=sc!=null&&!sc[1].isEmpty()?" "+sc[1]:"";
+       if(minute.isEmpty()){
+        String tm=m.optString("time","").trim();
+        java.util.regex.Matcher mm=java.util.regex.Pattern.compile("^(\\d{1,3}):([0-5]\\d)$").matcher(tm);
+        if(mm.matches()){int mn=Integer.parseInt(mm.group(1))+1;minute=" "+(mn>90?"90+"+(mn-90):String.valueOf(mn))+"′";}
+       }
+       String scorerLine=sc!=null&&!sc[0].isEmpty()?sc[0]+"\n":"";
+       enqueue("⚽ ΓΚΟΛ! "+team+minute,scorerLine+home+" "+hs+"–"+as+" "+away+compLine);
+      }else if(sport.contains("Μπάσκετ")&&gf&&live){
+       int pq=quarterOf(pst),q=quarterOf(st);
+       boolean half=low.contains("halftime")||low.contains("half_time");
+       boolean phalf=pst.toLowerCase(new Locale("el")).contains("halftime");
+       if(half&&!phalf){
+        enqueue("🏀 Ημίχρονο",home+" "+hs+"–"+as+" "+away+compLine);
+       }else if(pq>0&&q>pq&&pq<4){
+        String[] ord={"","1ης","2ης","3ης"};
+        enqueue("🏀 Τέλος "+ord[pq]+" περιόδου",home+" "+hs+"–"+as+" "+away+compLine);
+       }
+      }else if(sport.contains("Ποδόσφαιρο")&&live
+          &&(low.contains("halftime")||low.contains("half_time"))
+          &&!pst.toLowerCase(new Locale("el")).contains("halftime")){
+       enqueue("⚽ Ημίχρονο",home+" "+hs+"–"+as+" "+away+compLine);
+      }
+      if(pcat.equals("live")&&ended){
+       enqueue("🏁 Τελικό",home+" "+hs+"–"+as+" "+away+compLine);
       }
      }
      sp.edit().putString("goalstate",next.toString()).apply();
