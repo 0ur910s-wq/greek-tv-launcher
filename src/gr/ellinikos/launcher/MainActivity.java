@@ -3,7 +3,7 @@ import android.app.*;import android.content.*;import android.content.pm.*;import
 import java.io.*;import java.net.*;import java.text.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity{
  SharedPreferences sp; boolean dark=true;
- TextView clock,clockSec,clockWeather,topLine,wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wBroadcasts,wRemind;
+ TextView clock,clockSec,clockWeather,topLine,topClock,wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wBroadcasts,wRemind;
  List<NewsItem> newsList=new ArrayList<>(),sportList=new ArrayList<>(),scoreList=new ArrayList<>();
  List<BcItem> bcList=new ArrayList<>();
  String fullNews="Φόρτωση…",fullScores="Φόρτωση…",fullGoogle="Φόρτωση…",fullWeather="Φόρτωση…",fullSportNews="Φόρτωση…",fullBroadcasts="Φόρτωση μεταδόσεων…";
@@ -59,7 +59,27 @@ public class MainActivity extends Activity{
   boolean na=notifAccessEnabled();
   if(notifAccessInit&&na!=lastNotifAccess){Toast.makeText(this,na?"Email ειδοποιήσεις ενεργές ✓":"Email ειδοποιήσεις ανενεργές",Toast.LENGTH_LONG).show();loadAll();}
   lastNotifAccess=na;notifAccessInit=true;
-  if((sp.getBoolean("goalalerts",false)||sp.getBoolean("clockoverlay",true))&&canOverlay(this))startGoalService(this,false);}
+  if((sp.getBoolean("goalalerts",false)||sp.getBoolean("clockoverlay",true))&&canOverlay(this))startGoalService(this,false);
+  else if(sp.getBoolean("clockoverlay",true)&&!canOverlay(this)&&!sp.getBoolean("clockprompt65",false)){
+   sp.edit().putBoolean("clockprompt65",true).apply();
+   new Handler(Looper.getMainLooper()).postDelayed(()->{
+    if(isFinishing())return;
+    showList("🕐 Ρολόι πάνω μέση (+ VPN)",new String[]{
+     "Δώστε άδεια εμφάνισης πάνω από εφαρμογές",
+     "Όχι τώρα",
+     "Κλείστε το ρολόι πάνω μέση (OFF)"},w->{
+     if(w==0){
+      Toast.makeText(this,"Ενεργοποιήστε τον Ελληνικό TV Launcher και γυρίστε πίσω με Back",Toast.LENGTH_LONG).show();
+      try{Intent i=new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        Uri.parse("package:"+getPackageName()));startActivity(i);}catch(Exception e){
+       try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION));}catch(Exception e2){}}
+     }else if(w==2){
+      sp.edit().putBoolean("clockoverlay",false).apply();tickOnce();
+      Toast.makeText(this,"🕐 Ρολόι: OFF",Toast.LENGTH_SHORT).show();
+     }
+    });
+   },900);
+  }}
 
  GradientDrawable grad(int[] cols,float r){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,cols);g.setCornerRadius(r);return g;}
  GradientDrawable glass(boolean focus){int w1=wallCols[wallIdx()][1],w0=wallCols[wallIdx()][0];
@@ -95,7 +115,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v6.4",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v6.5",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -105,6 +125,21 @@ public class MainActivity extends Activity{
   topRow.addView(gear,new LinearLayout.LayoutParams(dp(150),dp(46)));
   FrameLayout.LayoutParams trp=new FrameLayout.LayoutParams(-1,dp(50));trp.gravity=Gravity.TOP|Gravity.LEFT|Gravity.RIGHT;trp.setMargins(dp(24),dp(12),dp(24),0);
   root.addView(topRow,trp);
+  // v6.5: small digital clock TOP-CENTER on the home screen itself,
+  // with discreet VPN beside it only while VPN is active. This is
+  // in-activity, so it shows even before the overlay permission
+  // (needed only inside other apps) is granted. Not focusable.
+  topClock=tv("",18,true,Color.argb(242,232,240,250));
+  topClock.setGravity(Gravity.CENTER);topClock.setSingleLine(true);
+  topClock.setPadding(dp(16),dp(6),dp(16),dp(6));
+  topClock.setFocusable(false);topClock.setClickable(false);
+  GradientDrawable tcg=new GradientDrawable();
+  tcg.setColor(Color.argb(200,13,17,23));tcg.setCornerRadius(dp(16));
+  tcg.setStroke(dp(1),Color.argb(130,148,184,220));
+  topClock.setBackground(tcg);topClock.setElevation(70f);
+  FrameLayout.LayoutParams tcp=new FrameLayout.LayoutParams(-2,-2);
+  tcp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;tcp.setMargins(0,dp(10),0,0);
+  root.addView(topClock,tcp);
 
   // v3.5: clock + weather anchored top-LEFT (gear stays alone top-right)
   int hDp=getResources().getDisplayMetrics().heightPixels/Math.max(1,dp(1));
@@ -165,7 +200,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v6.4 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v6.5 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -1778,8 +1813,33 @@ public class MainActivity extends Activity{
  }
  void choose(String title,String[] vals,String key){showList(title,vals,w->{sp.edit().putString(key,vals[w]).apply();if(key.equals("team")||key.equals("sport")){scoreList=new ArrayList<>();fullScores="Φόρτωση…";if(wScore!=null)wScore.setText("Φόρτωση…");}loadAll();});}
 
+ static boolean vpnActiveCtx(Context ctx){
+  try{
+   ConnectivityManager cm=(ConnectivityManager)ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+   if(cm==null)return false;
+   if(Build.VERSION.SDK_INT>=23){
+    Network[] nets=cm.getAllNetworks();
+    if(nets!=null)for(Network n:nets){
+     NetworkCapabilities cap=cm.getNetworkCapabilities(n);
+     if(cap!=null&&cap.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;
+     try{android.net.LinkProperties lpr=cm.getLinkProperties(n);
+      String ifn=lpr!=null?lpr.getInterfaceName():null;
+      if(ifn!=null&&(ifn.startsWith("tun")||ifn.startsWith("ppp")))return true;
+     }catch(Exception e){}
+    }
+   }
+   NetworkInfo ni=cm.getActiveNetworkInfo();
+   return ni!=null&&ni.getType()==ConnectivityManager.TYPE_VPN;
+  }catch(Exception e){return false;}
+ }
  void tickOnce(){if(clock==null)return;Date now=new Date();
   clock.setText(new SimpleDateFormat("HH:mm",new Locale("el","GR")).format(now));
+  if(topClock!=null){
+   boolean show=sp.getBoolean("clockoverlay",true);
+   topClock.setVisibility(show?View.VISIBLE:View.GONE);
+   if(show)topClock.setText(new SimpleDateFormat("HH:mm",new Locale("el","GR")).format(now)
+     +(vpnActiveCtx(this)?"  🔒 VPN":""));
+  }
   if(clockSec!=null)clockSec.setText(new SimpleDateFormat("ss",new Locale("el","GR")).format(now));
   String date=new SimpleDateFormat("EEEE d MMMM",new Locale("el","GR")).format(now);
   topLine.setText(date);
@@ -3543,7 +3603,7 @@ public class MainActivity extends Activity{
   root.addView(panelFooter(d,next));showPanel(d,root);
   e.postDelayed(()->e.requestFocus(),120);}
 
- // v6.4: goal / period / final overlay + top-center clock.
+ // v6.5: goal / period / final overlay + top-center clock.
  // Discreet blinking box TOP-LEFT above every app (Netflix
  // etc.) and home, auto-dismiss 12s, not focusable/touchable.
  // Football goal (scorer name + minute from Athletiko event
@@ -3579,7 +3639,7 @@ public class MainActivity extends Activity{
   showList("Ειδοποιήσεις γκολ / περιόδου / τελικού",items,w->{
    if(w==0||w==2){
     if(w==0)sp.edit().putBoolean("goalalerts",true).apply();
-    else sp.edit().putBoolean("clockoverlay",true).apply();
+    else sp.edit().putBoolean("clockoverlay",true).apply();tickOnce();
     if(!canOverlay(this)){
      Toast.makeText(this,"Δώστε άδεια «Εμφάνιση πάνω από άλλες εφαρμογές» για τον Ελληνικό TV Launcher και γυρίστε πίσω",Toast.LENGTH_LONG).show();
      try{Intent i=new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -3595,7 +3655,7 @@ public class MainActivity extends Activity{
     else startGoalService(this,false);
     Toast.makeText(this,"⚽ Ειδοποιήσεις: OFF",Toast.LENGTH_SHORT).show();
    }else if(w==3){
-    sp.edit().putBoolean("clockoverlay",false).apply();
+    sp.edit().putBoolean("clockoverlay",false).apply();tickOnce();
     if(!sp.getBoolean("goalalerts",false)){try{stopService(new Intent(this,GoalOverlayService.class));}catch(Exception e){}}
     else startGoalService(this,false);
     Toast.makeText(this,"🕐 Ρολόι: OFF",Toast.LENGTH_SHORT).show();
@@ -3683,21 +3743,7 @@ public class MainActivity extends Activity{
     PixelFormat.TRANSLUCENT);
    lp.gravity=gravity;lp.x=x;lp.y=y;return lp;
   }
-  boolean vpnActive(){
-   try{
-    ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-    if(cm==null)return false;
-    if(Build.VERSION.SDK_INT>=23){
-     Network[] nets=cm.getAllNetworks();
-     if(nets!=null)for(Network n:nets){
-      NetworkCapabilities cap=cm.getNetworkCapabilities(n);
-      if(cap!=null&&cap.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;
-     }
-    }
-    NetworkInfo ni=cm.getActiveNetworkInfo();
-    return ni!=null&&ni.getType()==ConnectivityManager.TYPE_VPN;
-   }catch(Exception e){return false;}
-  }
+  boolean vpnActive(){return vpnActiveCtx(this);}
   void removeClock(){
    if(clockView!=null){try{wm.removeView(clockView);}catch(Exception e){}clockView=null;}
   }
@@ -3708,16 +3754,16 @@ public class MainActivity extends Activity{
      +(vpnActive()?"  🔒 VPN":"");
    if(clockView==null){
     TextView t=new TextView(this);
-    t.setTextSize(16);t.setTextColor(Color.argb(235,226,234,244));
-    t.setTypeface(Typeface.DEFAULT_BOLD);
-    t.setPadding(dp(14),dp(5),dp(14),dp(5));
+    t.setTextSize(18);t.setTextColor(Color.argb(245,232,240,250));
+    t.setTypeface(Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER);
+    t.setPadding(dp(16),dp(6),dp(16),dp(6));
     GradientDrawable g=new GradientDrawable();
-    g.setColor(Color.argb(165,13,17,23));g.setCornerRadius(dp(14));
-    g.setStroke(dp(1),Color.argb(90,148,184,220));
-    t.setBackground(g);
+    g.setColor(Color.argb(200,13,17,23));g.setCornerRadius(dp(16));
+    g.setStroke(dp(1),Color.argb(130,148,184,220));
+    t.setBackground(g);t.setElevation(dp(8));
     t.setText(txt);
     try{wm.addView(t,overlayLp(Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(10)));}
-    catch(Exception e){return;}
+    catch(Exception e){clockView=null;return;}
     clockView=t;
    }else{
     ((TextView)clockView).setText(txt);
