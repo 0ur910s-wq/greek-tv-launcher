@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,9 +72,9 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="44" android:versionName="6.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="45" android:versionName="6.3">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
-<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
+<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
 <uses-feature android:name="android.software.leanback" android:required="false"/><uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
 <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:banner="@drawable/banner" android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
@@ -85,6 +85,7 @@ manifest=f'''<?xml version="1.0" encoding="utf-8"?>
 <service android:name=".MainActivity$MailListener" android:exported="true" android:label="Email ειδοποιήσεις" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
 <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
 </service>
+<service android:name=".MainActivity$GoalOverlayService" android:exported="false"/>
 <receiver android:name=".MainActivity$ReminderReceiver" android:exported="false">
 <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
 </receiver></application></manifest>'''
@@ -150,7 +151,8 @@ public class MainActivity extends Activity{
  protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);if(clock!=null)tickOnce();
   boolean na=notifAccessEnabled();
   if(notifAccessInit&&na!=lastNotifAccess){Toast.makeText(this,na?"Email ειδοποιήσεις ενεργές ✓":"Email ειδοποιήσεις ανενεργές",Toast.LENGTH_LONG).show();loadAll();}
-  lastNotifAccess=na;notifAccessInit=true;}
+  lastNotifAccess=na;notifAccessInit=true;
+  if(sp.getBoolean("goalalerts",false)&&canOverlay(this))startGoalService(this,false);}
 
  GradientDrawable grad(int[] cols,float r){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,cols);g.setCornerRadius(r);return g;}
  GradientDrawable glass(boolean focus){int w1=wallCols[wallIdx()][1],w0=wallCols[wallIdx()][0];
@@ -186,7 +188,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v6.2",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v6.3",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -256,7 +258,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v6.2 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v6.3 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -1838,7 +1840,7 @@ public class MainActivity extends Activity{
   String[] items={(isDefaultHome()?"🏠 Αρχική οθόνη: Εγώ ✓":"🏠 Κάνε με αρχική οθόνη"),"⚙ Ρυθμίσεις συσκευής (Android TV)","Περιοχή καιρού: "+weatherPlaceLabel(),"Αγαπημένη ομάδα: "+team(),"Άθλημα: "+sport(),
    "🎨 Θέμα: "+wallNames[themeIdx()],"🖼 Φόντο: "+wallNames[wallIdx()],"✨ Χρώμα έμφασης: "+accentNames[accentIdx()],
    "Προσθήκη εφαρμογής στη μπάρα","Αφαίρεση από τη μπάρα","Επαναφορά μπάρας",
-   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
+   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getBoolean("goalalerts",false)?"⚽ Ειδοποιήσεις γκολ/τελικού: ON ✓":"⚽ Ειδοποιήσεις γκολ/τελικού: OFF"),(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
   showList("Ρυθμίσεις",items,w->{
    if(w==0)requestHome();
    else if(w==1)openDeviceSettings();
@@ -1863,6 +1865,7 @@ public class MainActivity extends Activity{
    else if(w==15){sp.edit().remove("gaccount").apply();loadAll();}
    else if(w==16)loadAll();
    else if(w==17)showReminders();
+   else if(w==18)goalAlertsDialog();
    else showSimkl();
   });
  }
@@ -3071,6 +3074,7 @@ public class MainActivity extends Activity{
       if(st>System.currentTimeMillis())scheduleReminder(ctx,st,mn,f[2],f[3]);
      }catch(Exception e){}
     }
+    if(sp.getBoolean("goalalerts",false)&&canOverlay(ctx))startGoalService(ctx,false);
     return;
    }
    String title=i.getStringExtra("title");String channel=i.getStringExtra("channel");
@@ -3630,6 +3634,239 @@ public class MainActivity extends Activity{
      Toast.LENGTH_LONG).show();});});
   root.addView(panelFooter(d,next));showPanel(d,root);
   e.postDelayed(()->e.requestFocus(),120);}
+
+ // v6.3: goal / final-score overlay. A discreet box at the
+ // TOP-LEFT, above every app (Netflix etc.) and the home
+ // screen, auto-dismissed after 12 seconds, not focusable and
+ // not touchable so the remote is never stolen. ON/OFF in
+ // Settings; needs the one-time "display over other apps"
+ // permission. Polls the same Athletiko source as the
+ // broadcasts / live-score panels every 30 seconds, for
+ // matches involving Greek teams (or the favourite team),
+ // respecting the sport choice. First poll is a baseline:
+ // no alerts for goals that already happened.
+ static boolean canOverlay(Context ctx){
+  return Build.VERSION.SDK_INT<23||android.provider.Settings.canDrawOverlays(ctx);
+ }
+ static void startGoalService(Context ctx,boolean test){
+  try{
+   Intent i=new Intent(ctx,GoalOverlayService.class);
+   if(test)i.putExtra("test",true);
+   if(Build.VERSION.SDK_INT>=26)ctx.startForegroundService(i);
+   else ctx.startService(i);
+  }catch(Exception e){}
+ }
+ void goalAlertsDialog(){
+  boolean on=sp.getBoolean("goalalerts",false);
+  String[] items={
+   (on?"✓ ":"")+"⚽ Ειδοποιήσεις γκολ/τελικού: ON",
+   (!on?"✓ ":"")+"⚽ Ειδοποιήσεις γκολ/τελικού: OFF",
+   "▶ Δοκιμή ειδοποίησης (αριστερά, 12 δευτερόλεπτα)",
+   "ℹ Πώς δουλεύει"};
+  showList("Ειδοποιήσεις γκολ / τελικού",items,w->{
+   if(w==0){
+    sp.edit().putBoolean("goalalerts",true).apply();
+    if(!canOverlay(this)){
+     Toast.makeText(this,"Δώστε άδεια «Εμφάνιση πάνω από άλλες εφαρμογές» για τον Ελληνικό TV Launcher και γυρίστε πίσω",Toast.LENGTH_LONG).show();
+     try{Intent i=new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+       Uri.parse("package:"+getPackageName()));startActivity(i);}catch(Exception e){
+      try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION));}catch(Exception e2){}}
+    }else{
+     startGoalService(this,false);
+     Toast.makeText(this,"⚽ Ειδοποιήσεις γκολ/τελικού: ON — αριστερά, πάνω από κάθε εφαρμογή",Toast.LENGTH_LONG).show();
+    }
+   }else if(w==1){
+    sp.edit().putBoolean("goalalerts",false).apply();
+    try{stopService(new Intent(this,GoalOverlayService.class));}catch(Exception e){}
+    Toast.makeText(this,"⚽ Ειδοποιήσεις γκολ/τελικού: OFF",Toast.LENGTH_SHORT).show();
+   }else if(w==2){
+    if(!canOverlay(this)){
+     Toast.makeText(this,"Πρώτα ON και άδεια «Εμφάνιση πάνω από άλλες εφαρμογές»",Toast.LENGTH_LONG).show();
+    }else startGoalService(this,true);
+   }else{
+    showText("Ειδοποιήσεις γκολ / τελικού",
+     "Όταν μπαίνει γκολ σε αγώνα ελληνικής ομάδας (ή της αγαπημένης σας ομάδας) και στη λήξη κάθε αγώνα, εμφανίζεται μικρό διακριτικό πλαίσιο πάνω αριστερά — πάνω από κάθε εφαρμογή (π.χ. Netflix) και στην αρχική οθόνη.\n\n"
+     +"• Φεύγει μόνο του σε 12 δευτερόλεπτα.\n"
+     +"• Δεν παίρνει το τηλεχειριστήριο: συνεχίζετε κανονικά αυτό που βλέπετε.\n"
+     +"• Σέβεται την επιλογή αθλήματος στις Ρυθμίσεις (Όλα / Ποδόσφαιρο / Μπάσκετ / Βόλεϊ). Γκολ μόνο στο ποδόσφαιρο· τελικό σε όλα.\n"
+     +"• Έλεγχος κάθε 30 δευτερόλεπτα από την ίδια πηγή με τις μεταδόσεις/live σκορ, άρα η ειδοποίηση μπορεί να αργήσει έως ~30 δευτερόλεπτα.\n"
+     +"• Κλείνει όποτε θέλετε από εδώ: OFF. Μένει κλειστό μέχρι να το ξανανοίξετε.\n"
+     +"• Χρειάζεται μία φορά η άδεια «Εμφάνιση πάνω από άλλες εφαρμογές».");
+   }
+  });
+ }
+ public static class GoalOverlayService extends Service{
+  Handler h=new Handler(Looper.getMainLooper());
+  WindowManager wm; View current=null; boolean showing=false,polling=false,dead=false;
+  ArrayDeque<String[]> queue=new ArrayDeque<>();
+  String[] greekTeams={"Παναθηναϊκ","Ολυμπιακ","ΑΕΚ","ΠΑΟΚ","Άρης","Αρης","ΟΦΗ","Ατρόμητ","Αστέρας Τρίπολης","Παναιτωλικ","Βόλος","Λαμία","Λεβαδειακ","Κηφισιά","Πανσερραϊκ","Καλλιθέα","Ηρακλής","ΑΕΛ","Ελλάδα","Ελλάς"};
+  public IBinder onBind(Intent i){return null;}
+  public void onCreate(){
+   super.onCreate();
+   wm=(WindowManager)getSystemService(WINDOW_SERVICE);
+   NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+   if(nm!=null&&Build.VERSION.SDK_INT>=26){
+    NotificationChannel ch=new NotificationChannel("goalalerts","Ειδοποιήσεις γκολ/τελικού",NotificationManager.IMPORTANCE_LOW);
+    ch.setDescription("Μικρό πλαίσιο αριστερά σε γκολ και τελικό αποτέλεσμα");
+    nm.createNotificationChannel(ch);
+   }
+   Intent open=new Intent(this,MainActivity.class);
+   open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+   int flags=PendingIntent.FLAG_UPDATE_CURRENT;
+   if(Build.VERSION.SDK_INT>=23)flags|=PendingIntent.FLAG_IMMUTABLE;
+   PendingIntent pi=PendingIntent.getActivity(this,63,open,flags);
+   Notification.Builder b=Build.VERSION.SDK_INT>=26
+    ?new Notification.Builder(this,"goalalerts"):new Notification.Builder(this);
+   b.setSmallIcon(android.R.drawable.stat_notify_chat)
+    .setContentTitle("⚽ Ειδοποιήσεις γκολ/τελικού: ON")
+    .setContentText("Γκολ και τελικά αριστερά, πάνω από κάθε εφαρμογή")
+    .setContentIntent(pi).setOngoing(true);
+   try{startForeground(63,b.build());}catch(Exception e){}
+   h.post(pollRun);
+  }
+  Runnable pollRun=new Runnable(){public void run(){
+   if(dead)return;
+   SharedPreferences sp=getSharedPreferences("gr",MODE_PRIVATE);
+   if(!sp.getBoolean("goalalerts",false)){stopSelf();return;}
+   poll();
+   h.postDelayed(this,30000);
+  }};
+  public int onStartCommand(Intent i,int f,int id){
+   SharedPreferences sp=getSharedPreferences("gr",MODE_PRIVATE);
+   if(i!=null&&i.getBooleanExtra("test",false)){
+    enqueue("⚽ Δοκιμή ειδοποίησης","Έτσι θα φαίνεται το γκολ/τελικό — αριστερά, φεύγει μόνο του");
+   }else if(!sp.getBoolean("goalalerts",false)){
+    stopSelf();return START_NOT_STICKY;
+   }
+   return START_STICKY;
+  }
+  public void onDestroy(){
+   dead=true;h.removeCallbacks(pollRun);removeCurrent();
+   super.onDestroy();
+  }
+  int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+  void enqueue(final String title,final String body){
+   h.post(()->{queue.add(new String[]{title,body});showNext();});
+  }
+  void removeCurrent(){
+   if(current!=null){try{wm.removeView(current);}catch(Exception e){}current=null;}
+   showing=false;
+  }
+  void showNext(){
+   if(dead||showing||queue.isEmpty())return;
+   if(!canOverlay(this)){stopSelf();return;}
+   String[] m=queue.poll();
+   TextView t=new TextView(this);
+   t.setText(m[0]+"\n"+m[1]);
+   t.setTextSize(17);t.setTextColor(Color.rgb(226,234,244));
+   t.setTypeface(Typeface.DEFAULT_BOLD);
+   t.setPadding(dp(18),dp(14),dp(18),dp(14));
+   t.setMaxWidth(dp(440));
+   GradientDrawable g=new GradientDrawable();
+   g.setColor(Color.argb(228,13,17,23));g.setCornerRadius(dp(18));
+   g.setStroke(dp(1),Color.argb(170,52,211,153));
+   t.setBackground(g);t.setElevation(dp(8));
+   WindowManager.LayoutParams lp=new WindowManager.LayoutParams(
+    WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,
+    Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+      :WindowManager.LayoutParams.TYPE_PHONE,
+    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+      |WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+      |WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+    PixelFormat.TRANSLUCENT);
+   lp.gravity=Gravity.TOP|Gravity.START;lp.x=dp(28);lp.y=dp(42);
+   try{wm.addView(t,lp);}catch(Exception e){stopSelf();return;}
+   current=t;showing=true;
+   h.postDelayed(()->{removeCurrent();showNext();},12000);
+  }
+  String fetchS(String u){
+   try{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
+    c.setConnectTimeout(8000);c.setReadTimeout(8000);
+    c.setRequestProperty("User-Agent",GN_UA);
+    c.setRequestProperty("Accept-Language","el-GR,el;q=0.9");
+    BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));
+    StringBuilder sb=new StringBuilder();String l;
+    while((l=br.readLine())!=null&&sb.length()<3000000)sb.append(l).append('\n');
+    return sb.toString();
+   }catch(Exception e){return "";}
+  }
+  String nameOf(JSONObject m,String k){
+   JSONObject o=m.optJSONObject(k);
+   return o!=null?o.optString("name",""):m.optString(k,"");
+  }
+  boolean relevant(String home,String away,String sport,String fav,String sportPref){
+   if(!sportPref.equals("Όλα")&&!sport.contains(sportPref))return false;
+   String all=home+" "+away;
+   if(!fav.equals("Όλες")&&all.contains(fav.substring(0,Math.min(5,fav.length()))))return true;
+   for(String g:greekTeams)if(all.contains(g))return true;
+   return false;
+  }
+  void poll(){
+   if(polling)return;polling=true;
+   new Thread(()->{
+    try{
+     SharedPreferences sp=getSharedPreferences("gr",MODE_PRIVATE);
+     String fav=sp.getString("team","Όλες"),sportPref=sp.getString("sport","Όλα");
+     JSONArray all=new JSONArray();
+     SimpleDateFormat df=new SimpleDateFormat("yyyy-MM-dd");
+     df.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
+     Calendar c=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));
+     for(int d=0;d<2;d++){
+      String j=fetchS("https://widgetapi.athletiko.gr/widget/matches/daily/"+df.format(c.getTime()));
+      try{JSONArray a=new JSONArray(j);for(int i=0;i<a.length();i++)all.put(a.get(i));}catch(Exception e){}
+      c.add(Calendar.DAY_OF_YEAR,-1);
+     }
+     if(all.length()==0)return;
+     JSONObject state;
+     try{state=new JSONObject(sp.getString("goalstate","{}"));}catch(Exception e){state=new JSONObject();}
+     boolean baseline=state.length()==0;
+     JSONObject next=new JSONObject();
+     for(int i=0;i<all.length();i++){
+      JSONObject m=all.optJSONObject(i);if(m==null)continue;
+      String home=nameOf(m,"home_team"),away=nameOf(m,"away_team");
+      String sport=nameOf(m,"sport");
+      if(home.isEmpty()||away.isEmpty())continue;
+      if(!relevant(home,away,sport,fav,sportPref))continue;
+      if(m.isNull("home_score")||m.isNull("away_score"))continue;
+      int hs=m.optInt("home_score"),as=m.optInt("away_score");
+      String st=m.optString("match_status",m.optString("status",""));
+      String low=st.toLowerCase(new Locale("el"));
+      boolean live=low.contains("live")||low.contains("progress")||low.contains("half")
+        ||low.contains("period")||low.contains("quarter")||low.contains("overtime")||low.contains("break");
+      boolean ended=low.contains("ended")||low.contains("closed")||low.contains("finished")
+        ||st.equalsIgnoreCase("aet");
+      String cat=live?"live":ended?"ended":"other";
+      String id=m.optString("id","");
+      String key=(id.isEmpty()?home+"|"+away+"|"+m.optString("start_time",""):id);
+      next.put(key,hs+"-"+as+"-"+cat);
+      if(baseline)continue;
+      String prev=state.optString(key,"");
+      if(prev.isEmpty())continue;
+      String[] pf=prev.split("-");
+      if(pf.length<3)continue;
+      int phs=0,pas=0;
+      try{phs=Integer.parseInt(pf[0]);pas=Integer.parseInt(pf[1]);}catch(Exception e){continue;}
+      String pcat=pf[2];
+      String comp=nameOf(m,"competition");
+      if(sport.contains("Ποδόσφαιρο")&&live&&(hs+as)>(phs+pas)){
+       String scorer=hs>phs?home:away;
+       String minute="";
+       String tm=m.optString("time","").trim();
+       java.util.regex.Matcher mm=java.util.regex.Pattern.compile("^(\\d{1,3}):([0-5]\\d)$").matcher(tm);
+       if(mm.matches()){int mn=Integer.parseInt(mm.group(1))+1;minute=" · "+(mn>90?"90+"+(mn-90):String.valueOf(mn))+"′";}
+       enqueue("⚽ ΓΚΟΛ! "+scorer,home+" "+hs+"–"+as+" "+away+minute
+         +(comp.isEmpty()?"":"\n"+comp));
+      }else if(pcat.equals("live")&&ended){
+       enqueue("🏁 Τελικό",home+" "+hs+"–"+as+" "+away
+         +(comp.isEmpty()?"":"\n"+comp));
+      }
+     }
+     sp.edit().putString("goalstate",next.toString()).apply();
+    }catch(Exception e){}finally{polling=false;}
+   }).start();
+  }
+ }
+
  public void onBackPressed(){}
 }
 '''
@@ -3641,7 +3878,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','44','--version-name','6.2'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','45','--version-name','6.3'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
