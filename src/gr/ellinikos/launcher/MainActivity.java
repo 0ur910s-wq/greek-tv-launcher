@@ -4031,6 +4031,7 @@ public class MainActivity extends Activity{
  // radio; auto-stop on app open / leaving home (onPause).
  android.media.MediaPlayer mmPlayer=null; boolean mmPlaying=false,mmPaused=false;
  String mmKind="",mmTitle="",mmUrl="",mmArt=""; int mmGen=0;
+ String mmSpaceTopic="",mmSpaceListeners=""; // v7.15 now-playing line
  volatile android.media.AudioTrack mmTrack=null;
  WebView mmWeb=null; boolean mmWebReady=false; String mmPendingSpaceUrl=null;
  volatile String mmDiag="";
@@ -4554,6 +4555,7 @@ public class MainActivity extends Activity{
   if(mmPlaying&&mmKind.equals("space")&&mmTitle.equals("@"+s[1])){
    mmTogglePause();return;
   }
+  mmSpaceTopic=s[5]==null?"":s[5];mmSpaceListeners=s[4]==null?"":s[4];
   Toast.makeText(this,"⏳ Συνδέεται στο Space @"+s[1]+"…",Toast.LENGTH_SHORT).show();
   new Thread(()->{
    String stream="";
@@ -4694,7 +4696,17 @@ public class MainActivity extends Activity{
  String mmNowLabel(){
   if(!mmPlaying)return mmDiag.isEmpty()?"":"⚠ "+mmDiag;
   String base=(mmPaused?"⏸ ":"🔴 ")+mmTitle;
-  if(mmKind.equals("space")&&!mmDiag.isEmpty())base+=" · "+mmDiag;
+  if(mmKind.equals("space")){
+   // v7.15 (user): topic + listener count, not only @handle;
+   // refresh count/topic from the live list when available
+   for(String[] sp2:mmSpaces)
+    if(mmTitle.equals("@"+sp2[1])){
+     if(!sp2[5].isEmpty())mmSpaceTopic=sp2[5];
+     if(!sp2[4].isEmpty())mmSpaceListeners=sp2[4];}
+   if(!mmSpaceTopic.isEmpty())base+=" · "+mmSpaceTopic;
+   if(!mmSpaceListeners.isEmpty())base+=" · 👥 "+mmSpaceListeners;
+   if(!mmDiag.isEmpty()&&!mmDiag.contains("παίζει"))base+=" · "+mmDiag;
+  }
   if(mmKind.equals("pod")&&mmPlayer!=null){
    try{base+=" · "+mmFmtTime(mmPlayer.getCurrentPosition())
     +" / "+mmFmtTime(mmPlayer.getDuration());}catch(Exception e){}
@@ -4795,6 +4807,7 @@ public class MainActivity extends Activity{
   mmInfoRefresh=()->{
    if(!d.isShowing())return;
    info.setText(mmNowLabel());
+   info.setTextSize(mmPlaying&&mmKind.equals("space")?19:16);
    // v7.15 (user): now-playing line gently blinks/pulses
    // while playing («να αναβοσβήνει»); steady on pause/stop
    boolean pulse=mmPlaying&&!mmPaused;
