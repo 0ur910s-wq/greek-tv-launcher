@@ -134,7 +134,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.14",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.15",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -310,7 +310,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.14 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.15 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -537,6 +537,7 @@ public class MainActivity extends Activity{
      }
      if(wSpaces!=null&&!cardFocused("spaces"))
       wSpaces.setText(bcColored(spacesWidgetBody()));
+     mmCheckFavSpaces(); // v7.15 throttled ~3min inside
      if(wPodCard!=null&&!cardFocused("podcast")
        &&!(mmPlaying&&mmKind.equals("pod")))
       wPodCard.setText(bcColored(podcastWidgetBody()));
@@ -664,37 +665,38 @@ public class MainActivity extends Activity{
   return dockTile(label,color,icon,banner,"",cb);
  }
  View dockTile(String label,int color,Drawable icon,Drawable banner,String pkg,View.OnClickListener cb){
+  // v7.15 (user): ONLY logos/banners on the dock, NO name text
+  // underneath («μόνο τα σήματα»). Name lives in the long-OK
+  // menu title + contentDescription. Shorter tiles.
   FrameLayout b=new FrameLayout(this);
   final int c=color;
-  LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+  boolean moving=label.startsWith("⇄");
+  String cleanLabel=label.replace("⇄ ","").trim();
+  b.setContentDescription(cleanLabel);
   if(banner!=null){
    ImageView iv=new ImageView(this);iv.setImageDrawable(banner);
    iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-   col.addView(iv,new LinearLayout.LayoutParams(-1,dp(40)));
+   b.addView(iv,new FrameLayout.LayoutParams(-1,-1));
+  }else if(icon!=null){
+   ImageView iv=new ImageView(this);iv.setImageDrawable(icon);
+   iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(dp(42),dp(42));
+   ip.gravity=Gravity.CENTER;b.addView(iv,ip);
   }else{
-   LinearLayout rowL=row();rowL.setGravity(Gravity.CENTER_VERTICAL);
-   rowL.setPadding(dp(10),dp(4),dp(8),dp(2));
-   if(icon!=null){ImageView iv=new ImageView(this);iv.setImageDrawable(icon);
-    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(34),dp(34));
-    ip.setMargins(0,0,dp(8),0);rowL.addView(iv,ip);}
-   TextView t=tv(label,13,true,Color.WHITE);t.setSingleLine(true);
-   t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+   // add / apps tiles: symbol only, no words
+   String glyph=cleanLabel.startsWith("＋")?"＋":cleanLabel.startsWith("▦")?"▦":"●";
+   TextView t=tv(glyph,26,true,Color.WHITE);t.setGravity(Gravity.CENTER);
    t.setShadowLayer(5,0,2,Color.argb(150,0,0,0));
-   rowL.addView(t,new LinearLayout.LayoutParams(0,-2,1));
-   col.addView(rowL,new LinearLayout.LayoutParams(-1,dp(40)));
+   FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,-1);
+   tp.gravity=Gravity.CENTER;b.addView(t,tp);
   }
-  // v7.13 (user): dock clean - logo/banner + name ONCE only,
-  // no info/category line («Δεν χρειάζεται να γράφει τι είναι»)
-  if(banner!=null){
-   LinearLayout strip=new LinearLayout(this);strip.setOrientation(LinearLayout.VERTICAL);
-   strip.setPadding(dp(9),dp(3),dp(8),dp(5));
-   strip.setBackgroundColor(Color.argb(185,6,14,34));
-   TextView t=tv(label,12,true,Color.WHITE);t.setSingleLine(true);
-   t.setEllipsize(android.text.TextUtils.TruncateAt.END);strip.addView(t);
-   col.addView(strip,new LinearLayout.LayoutParams(-1,0,1));
+  if(moving){
+   TextView mv=tv("⇄",16,true,Color.WHITE);mv.setGravity(Gravity.CENTER);
+   mv.setBackground(grad(new int[]{Color.argb(220,14,138,74),Color.argb(220,10,100,54)},14));
+   FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(dp(30),dp(26));
+   mp.gravity=Gravity.TOP|Gravity.END;mp.setMargins(0,dp(4),dp(4),0);
+   b.addView(mv,mp);
   }
-  b.addView(col,new FrameLayout.LayoutParams(-1,-1));
   b.setClipToOutline(true);
   b.setOutlineProvider(new ViewOutlineProvider(){
    public void getOutline(View v,android.graphics.Outline o){
@@ -704,7 +706,7 @@ public class MainActivity extends Activity{
    g.setStroke(b.isFocused()?5:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));
    b.setBackground(g);b.setForeground(null);};
   bg.run();b.setOnClickListener(cb);focusFx(b,bg);
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(124),dp(68));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(124),dp(56));
   p.setMargins(dp(4),dp(3),dp(4),dp(3));b.setLayoutParams(p);
   return b;
  }
@@ -775,6 +777,33 @@ public class MainActivity extends Activity{
  LinearLayout panelRootCompact(){
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
   root.setPadding(dp(22),dp(14),dp(22),dp(12));root.setBackground(panelGlass());root.setElevation(30f);
+  return root;
+ }
+ // v7.15 (user): tidier/compact panel header for Spaces/
+ // Podcast - smaller title, short subtitle, less padding,
+ // so the list gets the space («το πάνω μέρος πιο
+ // συμμαζεμένο»)
+ LinearLayout panelRootMm(String title,String subtitle){
+  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+  root.setPadding(dp(26),dp(16),dp(26),dp(12));
+  root.setBackground(panelGlass());root.setElevation(30f);
+  LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);
+  View accent=new View(this);
+  accent.setBackground(grad(new int[]{lighten(accent(),38),darken(accent(),28)},8));
+  LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(5),dp(34));
+  ap.setMargins(0,0,dp(14),0);head.addView(accent,ap);
+  TextView t=tv(title,24,true,panelFg());
+  t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+  head.addView(t);root.addView(head);
+  if(subtitle!=null&&!subtitle.isEmpty()){
+   TextView st=tv(subtitle,13,false,panelMuted());
+   st.setLetterSpacing(0.05f);st.setPadding(dp(19),dp(2),0,0);
+   st.setSingleLine(true);st.setEllipsize(TextUtils.TruncateAt.END);
+   root.addView(st);}
+  View rule=new View(this);
+  rule.setBackgroundColor(dark?Color.argb(58,255,255,255):Color.argb(60,20,60,110));
+  LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,1);
+  rp.setMargins(0,dp(10),0,dp(4));root.addView(rule,rp);
   return root;
  }
  void showPanelBig(Dialog d,LinearLayout root){
@@ -4010,6 +4039,7 @@ public class MainActivity extends Activity{
  List<String[]> mmSpaces=new ArrayList<>(),mmPods=new ArrayList<>(),mmEps=new ArrayList<>();
  String mmScanned="",mmPodFeed="",mmPodName="",mmPodArt="";
  TextView mmInfoView=null; Runnable mmUiRefresh=null;
+ android.animation.ObjectAnimator mmPulse=null;
  Handler mmHandler=new Handler(Looper.getMainLooper()); Runnable mmTick=null;
  Map<String,Bitmap> mmImgCache=new HashMap<>();
  String mmGuestTok=""; long mmGuestAt=0;
@@ -4018,7 +4048,7 @@ public class MainActivity extends Activity{
   try{
    HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setConnectTimeout(12000);c.setReadTimeout(20000);
-   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.14");
+   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.15");
    if(headers!=null)for(Map.Entry<String,String> e:headers.entrySet())
     c.setRequestProperty(e.getKey(),e.getValue());
    if(method!=null&&method.equals("POST")){
@@ -4142,6 +4172,129 @@ public class MainActivity extends Activity{
   else{l.add(u);
    Toast.makeText(this,"❤️ @"+user+" στους αγαπημένους",Toast.LENGTH_SHORT).show();}
   sp.edit().putString("spaceFavs",new JSONArray(l).toString()).apply();
+ }
+ // v7.15: Spaces by @user and by #hashtag/keyword (user
+ // 16/12). Same fetchaspace search + status + AudioSpaceById
+ // logic as standalone X Greek Spaces app. Playback path
+ // (WebView+hls.js, confirmed Mi Box v7.14) untouched.
+ boolean mmFavChecking=false; long mmFavCheckAt=0;
+ String mmCleanHandle(String raw){
+  if(raw==null)return "";
+  String u=raw.trim().replaceAll("(?i)https?://(x|twitter)\\.com/","");
+  u=u.split("[/?#\\s]")[0].replace("@","");
+  return u.matches("[A-Za-z0-9_]{1,30}")?u:"";
+ }
+ // cb receives live space row or null; found[0]=any result seen
+ void mmSpaceByUser(final String user,final java.util.function.Consumer<String[]> cb){
+  for(String[] sp2:mmSpaces)
+   if(sp2[1].equalsIgnoreCase(user)){cb.accept(sp2);return;}
+  new Thread(()->{
+   String[] found=null;
+   try{
+    JSONObject body=new JSONObject();body.put("query","@"+user);
+    JSONObject d=new JSONObject(mmHttp(
+     "https://fetchaspace.xspaces.workers.dev/api/search?liveCandidates=compact",
+     "POST",body.toString(),mmHdr("Content-Type","application/json")));
+    JSONArray arr=d.optJSONArray("results");
+    if(arr!=null)for(int i=0;i<Math.min(arr.length(),8)&&found==null;i++){
+     JSONObject o=arr.optJSONObject(i);if(o==null)continue;
+     String id=o.optString("space_id","");if(id.isEmpty())continue;
+     String[] det=mmSpaceDetails(id);
+     if(det!=null&&(det[1].equalsIgnoreCase(user)
+       ||o.optString("username","").replace("@","").equalsIgnoreCase(user)))
+      found=det;
+    }
+   }catch(Exception e){}
+   final String[] ff=found;
+   runOnUiThread(()->cb.accept(ff));
+  }).start();
+ }
+ void mmSearchSpaces(final String query,final Runnable done){
+  new Thread(()->{
+   List<String[]> out=new ArrayList<>();
+   try{
+    // fetchaspace returns HTTP 400 for a leading # (verified
+    // live 16/12) - send the tag/word without it
+    JSONObject body=new JSONObject();
+    body.put("query",query.replaceFirst("^#+","").trim());
+    JSONObject d=new JSONObject(mmHttp(
+     "https://fetchaspace.xspaces.workers.dev/api/search?liveCandidates=compact",
+     "POST",body.toString(),mmHdr("Content-Type","application/json")));
+    List<String> ids=new ArrayList<>();
+    JSONArray arr=d.optJSONArray("results");
+    if(arr!=null)for(int i=0;i<Math.min(arr.length(),25);i++){
+     JSONObject o=arr.optJSONObject(i);if(o==null)continue;
+     String id=o.optString("space_id","");
+     if(!id.isEmpty()&&!ids.contains(id))ids.add(id);}
+    for(String id:ids){String[] det=mmSpaceDetails(id);if(det!=null)out.add(det);}
+    Set<String> favs=mmSpaceFavs();
+    Collections.sort(out,(x,y)->{
+     boolean fx=favs.contains(x[1].toLowerCase(Locale.ROOT));
+     boolean fy=favs.contains(y[1].toLowerCase(Locale.ROOT));
+     if(fx!=fy)return fx?-1:1;
+     return Integer.parseInt(y[4])-Integer.parseInt(x[4]);});
+   }catch(Exception e){}
+   final List<String[]> fo=out;
+   runOnUiThread(()->{mmSpaces=fo;
+    mmScanned="Αναζήτηση «"+query+"» · "+fo.size()+" live";
+    if(done!=null)done.run();});
+  }).start();
+ }
+ void mmNotifyFavLive(String[] s){
+  try{
+   String key=s[1].toLowerCase(Locale.ROOT);
+   String seen=sp.getString("spaceFavNotified","");
+   if(seen.contains(key+"="+s[0]+";"))return;
+   sp.edit().putString("spaceFavNotified",seen+key+"="+s[0]+";").apply();
+   NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+   if(nm==null)return;
+   if(Build.VERSION.SDK_INT>=26){
+    NotificationChannel ch=new NotificationChannel("spacesfav",
+     "Αγαπημένοι στα Spaces",NotificationManager.IMPORTANCE_DEFAULT);
+    nm.createNotificationChannel(ch);}
+   Intent open=new Intent(this,MainActivity.class);
+   open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+   int flags=PendingIntent.FLAG_UPDATE_CURRENT;
+   if(Build.VERSION.SDK_INT>=23)flags|=PendingIntent.FLAG_IMMUTABLE;
+   PendingIntent pi=PendingIntent.getActivity(this,71,open,flags);
+   Notification.Builder b=Build.VERSION.SDK_INT>=26
+    ?new Notification.Builder(this,"spacesfav"):new Notification.Builder(this);
+   b.setSmallIcon(android.R.drawable.stat_notify_chat)
+    .setContentTitle("🔴 @"+s[1]+" ξεκίνησε Space")
+    .setContentText((s[5].isEmpty()?"":s[5]+" · ")+"👥 "+s[4]+" ακροατές")
+    .setContentIntent(pi).setAutoCancel(true);
+   nm.notify(7100+Math.abs(key.hashCode()%400),b.build());
+   Toast.makeText(this,"🔴 @"+s[1]+" είναι live τώρα στα Spaces",
+    Toast.LENGTH_LONG).show();
+  }catch(Exception e){}
+ }
+ // check favourite users ~every 3 min while launcher is open;
+ // notify once per Space when a favourite goes live
+ void mmCheckFavSpaces(){
+  if(mmFavChecking)return;
+  if(System.currentTimeMillis()-mmFavCheckAt<3*60*1000)return;
+  Set<String> favs=mmSpaceFavs();if(favs.isEmpty())return;
+  mmFavCheckAt=System.currentTimeMillis();mmFavChecking=true;
+  List<String> todo=new ArrayList<>();
+  for(String u:favs){
+   boolean known=false;
+   for(String[] sp2:mmSpaces)if(sp2[1].equalsIgnoreCase(u))known=true;
+   if(!known)todo.add(u);
+  }
+  if(todo.isEmpty()){mmFavChecking=false;return;}
+  final int[] left={todo.size()};
+  for(String u:todo){
+   mmSpaceByUser(u,det->{
+    if(det!=null){
+     boolean exists=false;
+     for(String[] sp2:mmSpaces)if(sp2[0].equals(det[0]))exists=true;
+     if(!exists)mmSpaces.add(0,det);
+     mmNotifyFavLive(det);
+     if(wSpaces!=null)wSpaces.setText(bcColored(spacesWidgetBody()));
+    }
+    if(--left[0]<=0)mmFavChecking=false;
+   });
+  }
  }
  List<String[]> mmPodFavs(){
   List<String[]> out=new ArrayList<>();
@@ -4355,7 +4508,7 @@ public class MainActivity extends Activity{
     try{mp.setWakeMode(getApplicationContext(),
      PowerManager.PARTIAL_WAKE_LOCK);}catch(Exception e){}
     Map<String,String> ph=new HashMap<>();
-    ph.put("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.14");
+    ph.put("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.15");
     mp.setDataSource(this,Uri.parse(url),ph);
     mp.setOnErrorListener((m,w,e)->{runOnUiThread(()->{
      if(gen==mmGen){Toast.makeText(this,"⚠ Δεν έπαιξε — δοκιμάστε ξανά",
@@ -4570,7 +4723,7 @@ public class MainActivity extends Activity{
    java.util.function.IntConsumer chipPick,MmPick pick,MmBack backAction,
    java.util.function.IntConsumer zap){
   Dialog d=glassDialog();
-  LinearLayout root=panelRoot(title,subtitle);
+  LinearLayout root=panelRootMm(title,subtitle);
   TextView info=tv("",16,true,panelMuted());info.setPadding(dp(8),dp(2),dp(8),dp(4));makeMarquee(info);
   root.addView(info);mmInfoView=info;
   android.widget.ProgressBar prog=new android.widget.ProgressBar(this,null,
@@ -4598,6 +4751,7 @@ public class MainActivity extends Activity{
   final Runnable[] rebuild=new Runnable[1];final Runnable[] paint=new Runnable[1];
   paint[0]=()->{
    info.setText(mmNowLabel());
+   if(mmInfoRefresh!=null)mmInfoRefresh.run();
    chipRow.removeAllViews();
    for(int i=0;i<chips.size();i++){
     Button c=filterChip(chips.get(i),false,zone[0]==0&&chipCur[0]==i);
@@ -4641,6 +4795,18 @@ public class MainActivity extends Activity{
   mmInfoRefresh=()->{
    if(!d.isShowing())return;
    info.setText(mmNowLabel());
+   // v7.15 (user): now-playing line gently blinks/pulses
+   // while playing («να αναβοσβήνει»); steady on pause/stop
+   boolean pulse=mmPlaying&&!mmPaused;
+   if(pulse&&mmPulse==null){
+    mmPulse=android.animation.ObjectAnimator.ofFloat(info,"alpha",1f,0.45f);
+    mmPulse.setDuration(900);
+    mmPulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+    mmPulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+    mmPulse.start();
+   }else if(!pulse&&mmPulse!=null){
+    mmPulse.cancel();mmPulse=null;info.setAlpha(1f);
+   }
    if(mmPlaying&&mmKind.equals("pod")&&mmPlayer!=null){
     try{int pos=mmPlayer.getCurrentPosition(),dur=mmPlayer.getDuration();
      prog.setVisibility(View.VISIBLE);
@@ -4650,6 +4816,8 @@ public class MainActivity extends Activity{
   };
   mmInfoRefresh.run();
   d.setOnDismissListener(x->{if(mmInfoView==info)mmInfoView=null;
+   if(mmPulse!=null){mmPulse.cancel();mmPulse=null;}
+   info.setAlpha(1f);
    mmUiRefresh=null;mmInfoRefresh=null;mmProgress=null;});
   rebuild[0].run();
   showPanelBig(d,root);
@@ -4728,10 +4896,10 @@ public class MainActivity extends Activity{
   return card;
  }
  void showSpacesPanel(){
-  List<String> chips=Arrays.asList("↻ Ανανέωση","■ Σταμάτημα");
+  List<String> chips=Arrays.asList("🔍 @Χρήστης / #θέμα","↻ Ανανέωση","■ Σταμάτημα");
   final boolean[] loading={true};
   mmPanel("🇬🇷 Ελληνικά Spaces",
-   "LIVE ΤΩΡΑ · ΠΕΡΙΣΣΟΤΕΡΟΙ ΑΚΡΟΑΤΕΣ ΠΡΩΤΑ · ❤️ ΑΓΑΠΗΜΕΝΟΙ ΠΡΩΤΟΙ · ΠΑΡΑΤΕΤΑΜΕΝΟ OK: ❤️ · ◀▶ ΖΑΠΙΝΓΚ",
+   "LIVE · ❤️ αγαπημένοι πρώτοι · παρατεταμένο OK: ❤️ · ◀▶ ζάπινγκ",
    chips,
    ()->{
     List<View> rows=new ArrayList<>();
@@ -4739,7 +4907,7 @@ public class MainActivity extends Activity{
      rows.add(mmRow("","⏳ Σαρώνω ελληνικά Spaces…",
       "Ελέγχω ποια είναι live τώρα",""));return rows;}
     if(mmSpaces.isEmpty()){
-     rows.add(mmRow("","Κανένα ελληνικό Space live αυτή τη στιγμή",
+     rows.add(mmRow("","Κανένα Space live αυτή τη στιγμή",
       (mmScanned.isEmpty()?"":mmScanned+" · ")+"Πατήστε ↻ Ανανέωση σε λίγο",""));
      return rows;}
     Set<String> favs=mmSpaceFavs();
@@ -4755,7 +4923,44 @@ public class MainActivity extends Activity{
     return rows;
    },
    chip->{
-    if(chip==0){loading[0]=true;if(mmUiRefresh!=null)mmUiRefresh.run();
+    if(chip==0){
+     showTextInput("🔍 Αναζήτηση Spaces","@χρήστης ή #θέμα ή λέξη…","",txt->{
+      String q=txt==null?"":txt.trim();
+      if(q.isEmpty())return;
+      if(q.startsWith("@")||q.matches("[A-Za-z0-9_]{1,30}")){
+       String user=mmCleanHandle(q);
+       if(user.isEmpty()){
+        Toast.makeText(this,"Γράψτε έγκυρο @χρήστη, π.χ. @ourg1os",
+         Toast.LENGTH_LONG).show();return;}
+       if(!mmSpaceFavs().contains(user.toLowerCase(Locale.ROOT)))
+        mmToggleSpaceFav(user);
+       loading[0]=true;if(mmUiRefresh!=null)mmUiRefresh.run();
+       mmSpaceByUser(user,det->{
+        loading[0]=false;
+        if(det!=null){
+         boolean exists=false;
+         for(String[] sp2:mmSpaces)if(sp2[0].equals(det[0]))exists=true;
+         if(!exists)mmSpaces.add(0,det);
+         Toast.makeText(this,"🔴 @"+det[1]+" είναι live τώρα · 👥 "+det[4],
+          Toast.LENGTH_LONG).show();
+        }else{
+         Toast.makeText(this,"@"+user+" δεν είναι live αυτή τη στιγμή. "
+          +"Μπήκε στους αγαπημένους και θα ειδοποιηθείτε όταν ξεκινήσει Space.",
+          Toast.LENGTH_LONG).show();
+        }
+        if(mmUiRefresh!=null)mmUiRefresh.run();
+       });
+      }else{
+       loading[0]=true;if(mmUiRefresh!=null)mmUiRefresh.run();
+       mmSearchSpaces(q,()->{loading[0]=false;
+        if(mmSpaces.isEmpty())
+         Toast.makeText(this,"Κανένα live Space για «"+q+"» αυτή τη στιγμή",
+          Toast.LENGTH_LONG).show();
+        if(mmUiRefresh!=null)mmUiRefresh.run();});
+      }
+     });
+    }
+    else if(chip==1){loading[0]=true;if(mmUiRefresh!=null)mmUiRefresh.run();
      mmLoadSpaces(()->{loading[0]=false;if(mmUiRefresh!=null)mmUiRefresh.run();});}
     else mmStop();
    },
