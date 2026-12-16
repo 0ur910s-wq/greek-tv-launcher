@@ -126,7 +126,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.7",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.9",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -230,10 +230,19 @@ public class MainActivity extends Activity{
    // v7.7: song title BOLD + LARGER + gentle pulse (user 16/12).
    // 2 lines always reserved so the panel never jumps when a
    // title appears/changes; long titles wrap then ellipsize.
-   radioNow=tv("",15,true,dark?Color.argb(238,208,232,255):fg());
+   // v7.8: title blink alternates WHITE <-> BLACK (user 16/12).
+   // v7.9: pill fits the TITLE LENGTH only (wrap_content, not the
+   // full panel width - user disliked the wide light frame), with
+   // a DARKER shade + light stroke/shadow so letters stay distinct
+   // in both white and black phases; letters bigger (18sp, user
+   // could not see them well). Long titles wrap to 2 lines and the
+   // pill grows with them; 2 lines reserved, no panel jump.
+   radioNow=tv("",18,true,Color.WHITE);
    radioNow.setSingleLine(false);radioNow.setMinLines(2);radioNow.setMaxLines(2);
    radioNow.setEllipsize(TextUtils.TruncateAt.END);
-   rtxt.addView(radioNow);
+   radioNow.setPadding(dp(12),dp(5),dp(12),dp(5));
+   radioNow.setShadowLayer(4f,0f,0f,Color.argb(210,235,245,255));
+   rtxt.addView(radioNow,new LinearLayout.LayoutParams(-2,-2));
    // v7.6: diagnostics on their OWN tiny line - they must never
    // replace the now-playing song title (user priority 16/12).
    radioDiagView=tv("",10,false,dark?Color.argb(180,170,200,230):fg());
@@ -287,7 +296,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.7 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.9 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -2459,6 +2468,72 @@ public class MainActivity extends Activity{
   return sb.toString();
  }
  boolean stationsLoading=false;
+ // v7.8 pinned stations: always in the list, survive source
+ // changes. Field[6]="pin" marks them (removable by the user,
+ // see hiddenPinned). Streams verified live 16/12/2026.
+ List<String[]> pinnedStations(){
+  List<String[]> pinned=new ArrayList<>();
+  pinned.add(new String[]{"Sfera 102.2","https://sfera.live24.gr/sfera4132","","https://sfera.gr/","Μουσική","","pin"});
+  pinned.add(new String[]{"Iraklio Web Radio","kick:irakliowebradio2","https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiI-fAWfquLgYBWLemy_74Ve01z4UCs76GyX0hLl9USYGUuNoFc88Dymt2_427MorINmRePE6D0uj9TO4vsS1kyID8L9togIAlG0GXIcZJE4M-LxTAKIPLdAEnI5hSfmBJeutuUPXxgsZlx5E-kbCdXn8Cl4KQ513sFS-fCMVytzynlUyiBx8Tgwpoy1ZA/s280/IWE.jpg","https://irakliowebradiogr.blogspot.com/","80s","","pin"});
+  pinned.add(new String[]{"80s · 1st Greek 80s","https://stream.newageradio.gr/listen/80s/radio.mp3","https://newageradio.gr/80s_1024x1024.png","https://newageradio.gr/","80s","","pin"});
+  pinned.add(new String[]{"80s · Blue Space 107.2","https://sp1.19cloudsnetwork.gr/8008/stream","https://bluespaceradio.com/wp-content/uploads/2022/03/LOGO.fw_.png","https://bluespaceradio.com/","80s","","pin"});
+  pinned.add(new String[]{"80s · Fun Radio 104.3","https://solid9.streamupsolutions.com/proxy/wpgqrttp?mp=/stream","https://i.postimg.cc/HkLbgCJ6/FUN1043-upload-ready.jpg","https://www.funfm.gr/","80s","","pin"});
+  // v7.8 from the user's screenshots (Sfera/Easy/Arion families)
+  pinned.add(new String[]{"Sfera 94.4","http://netradio.live24.gr/sfera941nauplio","http://resources.live24.gr/resources/images/stations/29aecd11-c6bd-4c2e-bf0e-054390151602.png","http://www.sferaradio.gr/","Μουσική","1","pin"});
+  pinned.add(new String[]{"Sfera 96.6","http://stream.radiojar.com/mg2vq26eewzuv","","https://sferafm.gr/","Μουσική","1","pin"});
+  pinned.add(new String[]{"Sfera 98.7","https://i5.streams.ovh:2200/ssl/web100?mp=/stream","https://www.sfera987.gr/wp-content/uploads/2020/03/SFERA-RADIO_HRAKLEIO-150x150.png","https://www.sfera987.gr/","Μουσική","1","pin"});
+  pinned.add(new String[]{"Sfera 98.9","http://stream-mp3aac.live24.gr/sfera989","","https://www.sfera989.gr/","Μουσική","1","pin"});
+  pinned.add(new String[]{"Easy 80s","https://n32a-eu.rcs.revma.com/wvt5ty5r4a0uv","https://api.soundis.gr/resized/streams/2024/01/09/1easy-80s_4ad3b3a8e96832fac2880542307b45f5.jpg?w=120&h=120&c=1","https://www.soundis.gr/","80s","","pin"});
+  pinned.add(new String[]{"Easy Classic","https://n21a-eu.rcs.revma.com/y318r45r4a0uv","https://api.soundis.gr/resized/streams/2024/01/09/5easy-classic_a6507fd46c05644626f82eac6307f887.jpg?w=120&h=120&c=1","https://www.soundis.gr/","80s","","pin"});
+  pinned.add(new String[]{"Easy 97.2","https://easy972.live24.gr/easy972","https://resources.live24.gr/resources/images/stations/3bd13d11-b2c8-43c4-b335-36fe7c7dc357.png","https://www.soundis.gr/","Μουσική","","pin"});
+  pinned.add(new String[]{"Arion Laikos","https://ice2.onestreaming.com/arionlaikos","https://www.arionradio.com/_img/logos/arionlaikos.png","https://www.arionradio.com/","Λαϊκά","","pin"});
+  pinned.add(new String[]{"Arion Στιγμές","https://ice2.onestreaming.com/arionstigmes","https://cdn.e-radio.gr/logos/gr/big/arionstigmes.png","https://www.arionradio.com/","Μουσική","","pin"});
+  pinned.add(new String[]{"Arion Radio","https://ice.onestreaming.com/arion","https://cdn.e-radio.gr/logos/gr/big/arionradio.png","https://www.arionradio.com/","Μουσική","","pin"});
+  pinned.add(new String[]{"Arion Kids","https://ice2.onestreaming.com/arionkids","https://cdn.e-radio.gr/logos/gr/big/arionkids.png","https://www.arionradio.com/","Μουσική","","pin"});
+  pinned.add(new String[]{"Arion Christmas","https://ice2.onestreaming.com/arionchristmas","","https://www.arionradio.com/","Μουσική","","pin"});
+  return pinned;
+ }
+ boolean isPinnedStation(String[] st){
+  if(st.length>6&&st[6].equals("pin"))return true;
+  for(String[] pn:pinnedStations())if(pn[0].equals(st[0]))return true;
+  return false;
+ }
+ // v7.8 user-removed pinned stations (persisted, reversible
+ // from Settings «Επαναφορά καρφωμένων σταθμών»)
+ Set<String> hiddenPinned(){
+  Set<String> out=new HashSet<>();
+  try{JSONArray a=new JSONArray(sp.getString("radioHiddenPinned78","[]"));
+   for(int i=0;i<a.length();i++){String x=a.optString(i,"");if(!x.isEmpty())out.add(x);}
+  }catch(Exception e){}
+  return out;
+ }
+ void saveHiddenPinned(Set<String> set){
+  JSONArray a=new JSONArray();for(String x:set)a.put(x);
+  sp.edit().putString("radioHiddenPinned78",a.toString()).apply();
+ }
+ void hidePinnedStation(String[] st){
+  Set<String> h=hiddenPinned();h.add(normText(st[0]));saveHiddenPinned(h);
+  // also drop any persisted favourite copy so it cannot reappear
+  persistFavStation(st,false);
+  Set<String> favs=radioFavs();
+  if(favs.remove(st[0])){
+   StringBuilder sb=new StringBuilder();
+   for(String x:favs){if(sb.length()>0)sb.append("\n");sb.append(x);}
+   sp.edit().putString("radioFavs",sb.toString()).apply();
+  }
+  boolean wasCurrent=stations.size()>stationIdx&&stations.get(stationIdx)[0].equals(st[0]);
+  stations.removeIf(x->normText(x[0]).equals(normText(st[0])));
+  if(wasCurrent&&radioPlaying)stopRadio();
+  if(stationIdx>=stations.size())stationIdx=Math.max(0,stations.size()-1);
+  radioNowTitle="";radioDiag="";
+  updateRadioUi();
+ }
+ void restorePinnedStations(){
+  saveHiddenPinned(new HashSet<>());
+  stations=new ArrayList<>();stationsLoading=false;
+  loadStations();
+  Toast.makeText(this,"📌 Οι καρφωμένοι σταθμοί επανήλθαν",Toast.LENGTH_LONG).show();
+ }
  void loadStations(){
   if(radioPanel==null||stationsLoading||!stations.isEmpty()){updateRadioUi();return;}
   stationsLoading=true;
@@ -2523,29 +2598,33 @@ public class MainActivity extends Activity{
    // They sit at the front (after favourites); duplicates from the
    // directory are dropped. v7.4 total 200 Greek stations (was 80).
    {
+    // v7.8 pinned (incl. Sfera/Easy/Arion families) minus the
+    // ones the user removed; directory duplicates of pinned
+    // stations are dropped by name or same stream mount.
+    Set<String> hidden=hiddenPinned();
     List<String[]> pinned=new ArrayList<>();
-    pinned.add(new String[]{"Sfera 102.2","https://sfera.live24.gr/sfera4132","","https://sfera.gr/","Μουσική","",""});
-    // v7.6 Iraklio Web Radio pinned (Kick audio-only, like Sfera)
-    pinned.add(new String[]{"Iraklio Web Radio","kick:irakliowebradio2","https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiI-fAWfquLgYBWLemy_74Ve01z4UCs76GyX0hLl9USYGUuNoFc88Dymt2_427MorINmRePE6D0uj9TO4vsS1kyID8L9togIAlG0GXIcZJE4M-LxTAKIPLdAEnI5hSfmBJeutuUPXxgsZlx5E-kbCdXn8Cl4KQ513sFS-fCMVytzynlUyiBx8Tgwpoy1ZA/s280/IWE.jpg","https://irakliowebradiogr.blogspot.com/","80s","",""});
-    pinned.add(new String[]{"80s · 1st Greek 80s","https://stream.newageradio.gr/listen/80s/radio.mp3","https://newageradio.gr/80s_1024x1024.png","https://newageradio.gr/","80s",""});
-    pinned.add(new String[]{"80s · Blue Space 107.2","https://sp1.19cloudsnetwork.gr/8008/stream","https://bluespaceradio.com/wp-content/uploads/2022/03/LOGO.fw_.png","https://bluespaceradio.com/","80s",""});
-    pinned.add(new String[]{"80s · Fun Radio 104.3","https://solid9.streamupsolutions.com/proxy/wpgqrttp?mp=/stream","https://i.postimg.cc/HkLbgCJ6/FUN1043-upload-ready.jpg","https://www.funfm.gr/","80s",""});
+    for(String[] pn:pinnedStations())
+     if(!hidden.contains(normText(pn[0])))pinned.add(pn);
     Set<String> pinNames=new HashSet<>();
-    for(String[] pn:pinned)pinNames.add(pn[0].toLowerCase(Locale.ROOT));
-    pinNames.add("sfera 102.2");
+    for(String[] pn:pinnedStations())pinNames.add(normText(pn[0]));
     List<String[]> merged=new ArrayList<>(pinned);
     Set<String> pinMounts=new HashSet<>();
-    for(String[] pn:pinned)try{pinMounts.add(new URL(pn[1]).getPath().toLowerCase(Locale.ROOT));}catch(Exception e){}
+    for(String[] pn:pinnedStations())try{
+     String path=new URL(pn[1]).getPath().toLowerCase(Locale.ROOT);
+     if(path.length()>3&&!path.equals("/stream")&&!path.equals("/live"))pinMounts.add(path);
+    }catch(Exception e){}
+    int cap=200+pinned.size();
     for(String[] st:out){
-     String nk=st[0].trim().toLowerCase(Locale.ROOT);
+     String nk=normText(st[0]);
      if(pinNames.contains(nk))continue;
+     if(hidden.contains(nk))continue;
      // same mount as a pinned station = same station, drop it
      try{if(pinMounts.contains(new URL(st[1]).getPath().toLowerCase(Locale.ROOT)))continue;}catch(Exception e){}
-     if(stationCoreKey(st[0]).equals("sfera")||stationCoreKey(st[0]).equals("sfera102.2"))continue;
+     if(nk.equals("sfera")||stationCoreKey(st[0]).equals("sfera102.2"))continue;
      if(stationCoreKey(st[0]).startsWith("iraklio"))continue;
      if(nk.startsWith("80s")&&merged.size()<8)continue;
      merged.add(st);
-     if(merged.size()>=200)break;
+     if(merged.size()>=cap)break;
     }
     out=merged;
    }
@@ -2613,7 +2692,7 @@ public class MainActivity extends Activity{
  }
  List<String> allRadioCats(){
   List<String> out=new ArrayList<>(Arrays.asList(
-   "Όλα","❤️ Αγαπημένα","Ειδήσεις","Αθλητικά","Μουσική","80s","Τοπικά"));
+   "Όλα","❤️ Αγαπημένα","Ειδήσεις","Αθλητικά","Μουσική","80s","Λαϊκά","Τοπικά"));
   for(String c:customCats())if(!out.contains(c))out.add(c);
   return out;
  }
@@ -2658,7 +2737,9 @@ public class MainActivity extends Activity{
  List<String[]> mergeFavStations(List<String[]> out){
   Set<String> have=new HashSet<>();
   for(String[] st:out)have.add(normText(st[0]));
+  Set<String> hidden=hiddenPinned();
   for(String[] fav:loadFavStations()){
+   if(hidden.contains(normText(fav[0])))continue;
    if(have.contains(normText(fav[0])))continue;
    String[] st=Arrays.copyOf(fav,7);st[6]="1";
    out.add(st);have.add(normText(st[0]));
@@ -2849,7 +2930,7 @@ public class MainActivity extends Activity{
  }
  void stationCategoryFlow(final String[] st,final Runnable after){
   List<String> opts=new ArrayList<>(Arrays.asList(
-   "Ειδήσεις","Αθλητικά","Μουσική","80s","Τοπικά"));
+   "Ειδήσεις","Αθλητικά","Μουσική","80s","Λαϊκά","Τοπικά"));
   for(String c:customCats())if(!opts.contains(c))opts.add(c);
   opts.add("➕ Νέα κατηγορία…");
   String[] items=opts.toArray(new String[0]);
@@ -2864,8 +2945,12 @@ public class MainActivity extends Activity{
  }
  void stationOptionsFlow(final String[] st,final Runnable after){
   boolean fav=radioFavs().contains(st[0]);
-  String[] items={(fav?"💔 Αφαίρεση από αγαπημένους":"❤️ Αγαπημένος"),
-   "🏷 Αλλαγή κατηγορίας…","➕ Νέα κατηγορία για αυτόν τον σταθμό…"};
+  boolean pin=isPinnedStation(st);
+  List<String> opts=new ArrayList<>(Arrays.asList(
+   (fav?"💔 Αφαίρεση από αγαπημένους":"❤️ Αγαπημένος"),
+   "🏷 Αλλαγή κατηγορίας…","➕ Νέα κατηγορία για αυτόν τον σταθμό…"));
+  if(pin)opts.add("📌 Αφαίρεση από τη λίστα…");
+  String[] items=opts.toArray(new String[0]);
   showList(st[0],items,w->{
    if(w==0){
     // toggle favourite for THIS station (not just current)
@@ -2881,7 +2966,18 @@ public class MainActivity extends Activity{
     if(after!=null)after.run();
    }
    else if(w==1)stationCategoryFlow(st,after);
-   else createCategoryFlow(st,after);
+   else if(w==2)createCategoryFlow(st,after);
+   else{
+    // v7.8 remove a pinned station (reversible from Settings)
+    showList("📌 Αφαίρεση «"+st[0]+"» από τη λίστα;",
+     new String[]{"Ναι, αφαίρεσέ τον","Όχι, άστον"},ww->{
+      if(ww==0){hidePinnedStation(st);
+       Toast.makeText(this,"📌 Αφαιρέθηκε: "+st[0]
+        +" (επαναφορά: ⚙ Ρυθμίσεις → Επαναφορά καρφωμένων σταθμών)",
+        Toast.LENGTH_LONG).show();
+       if(after!=null)after.run();}
+     });
+   }
   });
  }
  void customCategoryFlow(final String cat,final Runnable after){
@@ -3163,28 +3259,37 @@ public class MainActivity extends Activity{
   }
   return sb.length()==0?"📻":sb.toString();
  }
- // v7.7 gentle blink: soft alpha pulse 1.0 <-> 0.55 over ~1s
- // each way (eye-friendly, no harsh flashing). Runs only while
- // a title is shown AND radio is playing; stops and resets to
- // full alpha when the title empties, station changes (title
- // cleared) or radio stops.
+ // v7.8 blink: title colour alternates WHITE <-> BLACK (user
+ // 16/12), smooth ~1s each way. v7.9: a dark title-sized pill
+ // (set in updateRadioUi) + light stroke/shadow keep both phases
+ // distinct. Runs only while a title is shown
+ // AND radio is playing; stops and resets to white when the
+ // title empties, station changes (title cleared) or radio stops.
+ android.animation.ValueAnimator radioPulseAnim=null;
  void updateRadioNowPulse(){
   if(radioNow==null)return;
   if(Looper.myLooper()!=Looper.getMainLooper()){radioNow.post(()->updateRadioNowPulse());return;}
   boolean want=radioPlaying&&!radioNowTitle.isEmpty();
   if(want&&radioPulseRun==null){
-   radioPulseDim=false;radioNow.setAlpha(1f);
+   radioPulseDim=false;radioNow.setAlpha(1f);radioNow.setTextColor(Color.WHITE);
    radioPulseRun=new Runnable(){public void run(){
     if(radioNow==null||!radioPlaying||radioNowTitle.isEmpty()){radioPulseRun=null;return;}
     radioPulseDim=!radioPulseDim;
-    radioNow.animate().alpha(radioPulseDim?0.55f:1f).setDuration(950)
-     .setInterpolator(new DecelerateInterpolator()).start();
+    if(radioPulseAnim!=null)radioPulseAnim.cancel();
+    radioPulseAnim=android.animation.ValueAnimator.ofArgb(
+     radioPulseDim?Color.WHITE:Color.BLACK,radioPulseDim?Color.BLACK:Color.WHITE);
+    radioPulseAnim.setDuration(950);
+    radioPulseAnim.setInterpolator(new DecelerateInterpolator());
+    radioPulseAnim.addUpdateListener(a->{
+     if(radioNow!=null)radioNow.setTextColor((Integer)a.getAnimatedValue());});
+    radioPulseAnim.start();
     radioPulseHandler.postDelayed(this,1050);
    }};
    radioPulseHandler.postDelayed(radioPulseRun,350);
   }else if(!want&&radioPulseRun!=null){
    radioPulseHandler.removeCallbacks(radioPulseRun);radioPulseRun=null;
-   radioNow.animate().cancel();radioNow.setAlpha(1f);
+   if(radioPulseAnim!=null){radioPulseAnim.cancel();radioPulseAnim=null;}
+   radioNow.animate().cancel();radioNow.setAlpha(1f);radioNow.setTextColor(Color.WHITE);
   }
  }
  void updateRadioUi(){
@@ -3193,8 +3298,14 @@ public class MainActivity extends Activity{
   boolean fav=radioFavs().contains(st[0]);
   if(radioName!=null){String rn=(radioPlaying?"🔴 ":"")+(fav?"❤️ ":"")+st[0]+"  ("+(stationIdx+1)+"/"+stations.size()+")";
    radioName.setTextSize(rn.length()>34?13f:16f);radioName.setText(rn);}
-  if(radioNow!=null)radioNow.setText(radioNowTitle.isEmpty()?""
+  if(radioNow!=null){radioNow.setText(radioNowTitle.isEmpty()?""
    :(radioNowTitle.startsWith("🔴")?radioNowTitle:"♪ "+radioNowTitle));
+   // v7.9 dark pill behind title, sized to the title itself;
+   // light stroke + text shadow keep black phase distinct
+   if(radioNowTitle.isEmpty())radioNow.setBackground(null);
+   else{GradientDrawable tp=grad(new int[]{Color.argb(225,8,14,28),Color.argb(210,16,28,52)},dp(12));
+    tp.setStroke(Math.max(1,dp(1)),Color.argb(190,190,220,255));
+    radioNow.setBackground(tp);}}
   updateRadioNowPulse();
   if(radioDiagView!=null){
    // hide the "παίζει" confirmation once a song title is shown
@@ -3637,7 +3748,7 @@ public class MainActivity extends Activity{
   // live 16/12: 200 audio/aac 128k, icy-name Sfera 102.2); a transient
   // failure retries the same station once instead of deleting it.
   stopRadioPlayerOnly();
-  boolean pinned=st[0].equals("Sfera 102.2")||st[0].equals("Iraklio Web Radio")||st[0].startsWith("80s ·");
+  boolean pinned=isPinnedStation(st);
   if(pinned&&radioFailStreak==0&&radioPlaying){
    radioFailStreak++;
    Toast.makeText(this,"«"+st[0]+"» — ξανά προσπάθεια…",Toast.LENGTH_SHORT).show();
@@ -3671,7 +3782,7 @@ public class MainActivity extends Activity{
   String[] items={(isDefaultHome()?"🏠 Αρχική οθόνη: Εγώ ✓":"🏠 Κάνε με αρχική οθόνη"),"⚙ Ρυθμίσεις συσκευής (Android TV)","Περιοχή καιρού: "+weatherPlaceLabel(),"Αγαπημένη ομάδα: "+team(),"Άθλημα: "+sport(),
    "🎨 Θέμα: "+wallNames[themeIdx()],"🖼 Φόντο: "+wallNames[wallIdx()],"✨ Χρώμα έμφασης: "+accentNames[accentIdx()],
    "Προσθήκη εφαρμογής στη μπάρα","Αφαίρεση από τη μπάρα","Επαναφορά μπάρας",
-   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getBoolean("library66",true)?"🎬 Βιβλιοθήκη ταινιών/σειρών: ON ✓":"🎬 Βιβλιοθήκη ταινιών/σειρών: OFF"),(sp.getBoolean("radio66",false)?"📻 Ράδιο player: ON ✓":"📻 Ράδιο player: OFF"),(sp.getBoolean("goalalerts",false)?"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: ON ✓":"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: OFF"),(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
+   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getBoolean("library66",true)?"🎬 Βιβλιοθήκη ταινιών/σειρών: ON ✓":"🎬 Βιβλιοθήκη ταινιών/σειρών: OFF"),(sp.getBoolean("radio66",false)?"📻 Ράδιο player: ON ✓":"📻 Ράδιο player: OFF"),(sp.getBoolean("goalalerts",false)?"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: ON ✓":"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: OFF"),"📌 Επαναφορά καρφωμένων σταθμών",(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
   showList("Ρυθμίσεις",items,w->{
    if(w==0)requestHome();
    else if(w==1)openDeviceSettings();
@@ -3703,6 +3814,7 @@ public class MainActivity extends Activity{
     if(!on)stopRadio();
     Toast.makeText(this,on?"📻 Ράδιο: ON":"📻 Ράδιο: OFF",Toast.LENGTH_SHORT).show();build();tickOnce();loadAll();}
    else if(w==20)goalAlertsDialog();
+   else if(w==21)restorePinnedStations();
    else showSimkl();
   });
  }
