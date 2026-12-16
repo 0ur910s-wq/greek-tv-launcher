@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,7 +72,7 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="49" android:versionName="6.7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="50" android:versionName="6.8">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -103,7 +103,7 @@ public class MainActivity extends Activity{
  String[][] cities={{"Αθήνα","37.98","23.72"},{"Θεσσαλονίκη","40.64","22.94"},{"Πάτρα","38.25","21.73"},{"Ηράκλειο","35.34","25.18"},{"Λάρισα","39.64","22.42"},{"Βόλος","39.36","22.94"},{"Ιωάννινα","39.67","20.85"},{"Χίος","38.37","26.14"},{"Ρόδος","36.43","28.22"},{"Κέρκυρα","39.62","19.92"}};
  String[] teams={"Όλες","Παναθηναϊκός","Ολυμπιακός","ΑΕΚ","ΠΑΟΚ","Άρης","ΟΦΗ","Ατρόμητος","Αστέρας Τρίπολης"};
  String[] sports={"Όλα","Ποδόσφαιρο","Μπάσκετ","Βόλεϊ"};
- LinearLayout radioPanel; TextView radioName,radioNow,radioInitials,wLibrary; ImageView radioLogo; Button radioPlayBtn,radioFavBtn;
+ LinearLayout radioPanel; TextView radioName,radioNow,radioInitials,wLibrary; ImageView radioLogo; Button radioPlayBtn,radioFavBtn,radioSleepBtn; long sleepUntilMs=0; int radioFailStreak=0; boolean nowLoop=false; Handler sleepHandler=new Handler(Looper.getMainLooper()); Runnable sleepRun=null;
  String radioNowTitle=""; int radioGen=0,libProvCount=0; String libProvNames="";
  android.media.MediaPlayer radioPlayer=null; boolean radioPlaying=false; int stationIdx=0;
  List<String[]> stations=new ArrayList<>(),libItems=new ArrayList<>();
@@ -212,7 +212,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v6.7",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v6.8",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -278,7 +278,7 @@ public class MainActivity extends Activity{
   bcPanel.setOnClickListener(v->showBroadcasts());
   focusFx(bcPanel,()->bcPanel.setBackground(glass(bcPanel.isFocused())),1.025f);
   int bcTop=hDp<420?dp(66):dp(72);
-  FrameLayout.LayoutParams bcp=new FrameLayout.LayoutParams(dp(452),dp(164));
+  FrameLayout.LayoutParams bcp=new FrameLayout.LayoutParams(dp(420),dp(164));
   bcp.gravity=Gravity.TOP|Gravity.RIGHT;bcp.setMargins(0,bcTop,dp(24),0);
   root.addView(bcPanel,bcp);
 
@@ -300,7 +300,7 @@ public class MainActivity extends Activity{
     public void getOutline(View v,android.graphics.Outline o){
      o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(10));}});
    logoWrap.addView(radioLogo,new FrameLayout.LayoutParams(-1,-1));
-   radioPanel.addView(logoWrap,new LinearLayout.LayoutParams(dp(50),dp(50)));
+   radioPanel.addView(logoWrap,new LinearLayout.LayoutParams(dp(46),dp(46)));
    LinearLayout rtxt=new LinearLayout(this);rtxt.setOrientation(LinearLayout.VERTICAL);
    TextView rlab=tv("📻 ΡΑΔΙΟ",10,true,dark?Color.argb(200,220,235,255):fg());rlab.setLetterSpacing(0.14f);
    rtxt.addView(rlab);
@@ -316,14 +316,24 @@ public class MainActivity extends Activity{
    radioFavBtn=radioBtn("♡","radio:fav",v->toggleFav());
    radioPlayBtn=radioBtn(radioPlaying?"⏹":"▶","radio:play",v->toggleRadio());
    Button rNext=radioBtn("▶|","radio:next",v->stepStation(1));
-   radioPanel.addView(rPrev,new LinearLayout.LayoutParams(dp(44),dp(46)));
-   LinearLayout.LayoutParams rfp=new LinearLayout.LayoutParams(dp(44),dp(46));rfp.setMargins(dp(5),0,0,0);
+   Button rList=radioBtn("☰","radio:list",v->showStationList());
+   radioSleepBtn=radioBtn(sleepLabel(),"radio:sleep",v->showSleepMenu());
+   radioSleepBtn.setTextSize(13);
+   radioPanel.addView(rPrev,new LinearLayout.LayoutParams(dp(38),dp(46)));
+   LinearLayout.LayoutParams rfp=new LinearLayout.LayoutParams(dp(38),dp(46));rfp.setMargins(dp(4),0,0,0);
    radioPanel.addView(radioFavBtn,rfp);
-   LinearLayout.LayoutParams rpp=new LinearLayout.LayoutParams(dp(52),dp(46));rpp.setMargins(dp(5),0,dp(5),0);
+   LinearLayout.LayoutParams rpp=new LinearLayout.LayoutParams(dp(46),dp(46));rpp.setMargins(dp(4),0,dp(4),0);
    radioPanel.addView(radioPlayBtn,rpp);
-   radioPanel.addView(rNext,new LinearLayout.LayoutParams(dp(44),dp(46)));
-   FrameLayout.LayoutParams rdp=new FrameLayout.LayoutParams(dp(520),dp(72));
-   rdp.gravity=Gravity.TOP|Gravity.LEFT;rdp.setMargins(dp(24),dp(152),0,0);
+   radioPanel.addView(rNext,new LinearLayout.LayoutParams(dp(38),dp(46)));
+   LinearLayout.LayoutParams rlp=new LinearLayout.LayoutParams(dp(38),dp(46));rlp.setMargins(dp(4),0,0,0);
+   radioPanel.addView(rList,rlp);
+   LinearLayout.LayoutParams rsp=new LinearLayout.LayoutParams(dp(48),dp(46));rsp.setMargins(dp(4),0,0,0);
+   radioPanel.addView(radioSleepBtn,rsp);
+   // v6.8: width adapts to screen so radio never overlaps broadcasts (420dp right)
+   int swDp=getResources().getDisplayMetrics().widthPixels/Math.max(1,dp(1));
+   int radioW=Math.max(dp(400),Math.min(dp(500),dp(swDp-420-60)));
+   FrameLayout.LayoutParams rdp=new FrameLayout.LayoutParams(radioW,dp(70));
+   rdp.gravity=Gravity.TOP|Gravity.LEFT;rdp.setMargins(dp(24),dp(158),0,0);
    root.addView(radioPanel,rdp);
   }else radioPanel=null;
 
@@ -342,7 +352,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v6.7 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v6.8 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -393,6 +403,12 @@ public class MainActivity extends Activity{
    if(sp.getBoolean("library66",true)&&!out.contains("library"))out.add(Math.min(1,out.size()),"library");
    sp.edit().putBoolean("libWidget67",true).apply();saveWidgetOrder(out);
   }
+  // v6.8: library was added at the far end of the bar (off-screen).
+  // One-time: move it to 2nd place so it is visible in the bar.
+  if(!sp.getBoolean("libWidget68",false)){
+   if(sp.getBoolean("library66",true)){out.remove("library");out.add(Math.min(1,out.size()),"library");saveWidgetOrder(out);}
+   sp.edit().putBoolean("libWidget68",true).apply();
+  }
   return out;
  }
  String widgetName(String id){
@@ -429,7 +445,9 @@ public class MainActivity extends Activity{
   String[] names=new String[cand.size()];for(int i=0;i<cand.size();i++)names[i]=widgetName(cand.get(i));
   showList("Προσθήκη widget",names,w->{
    List<String> o=loadWidgetOrder();String id=cand.get(w);
-   if(!o.contains(id))o.add(id);
+   if(id.equals("library")){sp.edit().putBoolean("library66",true).apply();
+    o.remove(id);o.add(Math.min(1,o.size()),id);}
+   else if(!o.contains(id))o.add(id);
    saveWidgetOrder(o);renderWidgets(id,true);
    Toast.makeText(this,"Το widget προστέθηκε — παρατεταμένο OK για Move/Remove",Toast.LENGTH_LONG).show();
   });
@@ -642,12 +660,13 @@ public class MainActivity extends Activity{
  // "Κλείσιμο" button and rows never highlighted/moved on Mi Box,
  // so selection is now tracked directly: highlighted row moves
  // with ▲▼, OK picks it, ▼ past the last row selects Κλείσιμο.
- void attachSelectable(Dialog d,ScrollView sv,List<View> rows,LinearLayout foot,Pick pick){
+ void attachSelectable(Dialog d,ScrollView sv,List<View> rows,LinearLayout foot,Pick pick){attachSelectableAt(d,sv,rows,foot,0,pick);}
+ void attachSelectableAt(Dialog d,ScrollView sv,List<View> rows,LinearLayout foot,int start,Pick pick){
   Button close=null;
   for(int i=0;i<foot.getChildCount();i++)if(foot.getChildAt(i) instanceof Button)close=(Button)foot.getChildAt(i);
   final Button closeBtn=close;
   if(closeBtn!=null)closeBtn.setFocusable(false);
-  final int[] sel={0};final boolean[] picked={false};
+  final int[] sel={Math.max(0,Math.min(start,Math.max(0,rows.size()-1)))};final boolean[] picked={false};
   // v5.9: long-press OK opens Move/Remove/Add while OK is still
   // held; the release (ACTION_UP) then reached this dialog and
   // instantly picked the first row, so the menu closed too fast.
@@ -1393,7 +1412,8 @@ public class MainActivity extends Activity{
   wv.loadUrl(url);
   wv.postDelayed(()->wv.requestFocus(),150);
  }
- void showList(String title,String[] items,Pick pick){
+ void showList(String title,String[] items,Pick pick){showListAt(title,items,0,pick);}
+ void showListAt(String title,String[] items,int start,Pick pick){
   Dialog d=glassDialog();LinearLayout root=panelRoot(title,"ΕΠΙΛΟΓΗ ΜΕ ΤΗΛΕΧΕΙΡΙΣΤΗΡΙΟ");
   ScrollView sv=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(2,10,2,10);
   List<View> selRows=new ArrayList<>();
@@ -1409,7 +1429,7 @@ public class MainActivity extends Activity{
   }
   sv.addView(list);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout foot=panelFooter(d,null);root.addView(foot);showPanel(d,root);
-  attachSelectable(d,sv,selRows,foot,idx->{d.dismiss();pick.onPick(idx);});
+  attachSelectableAt(d,sv,selRows,foot,start,idx->{d.dismiss();pick.onPick(idx);});
  }
  void editNote(){
   Dialog d=glassDialog();LinearLayout root=panelRoot("Σημειώσεις","ΣΗΜΕΙΩΣΗ · ΛΙΣΤΑ · ΥΠΕΝΘΥΜΙΣΗ");
@@ -2175,16 +2195,29 @@ public class MainActivity extends Activity{
   stationsLoading=true;
   new Thread(()->{
    List<String[]> out=new ArrayList<>();
-   String j=fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/GR?limit=120&order=clickcount&reverse=true&hidebroken=true");
+   String j=fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/GR?limit=250&order=clickcount&reverse=true&hidebroken=true");
    try{
     JSONArray a=new JSONArray(j);
+    Set<String> seenName=new HashSet<>(),seenUrl=new HashSet<>();
     for(int i=0;i<a.length()&&out.size()<80;i++){
      JSONObject o=a.getJSONObject(i);
      String name=o.optString("name","").trim();
      String url=o.optString("url_resolved",o.optString("url","")).trim();
      String fav=o.optString("favicon","").trim();
      String home=o.optString("homepage","").trim();
-     if(!name.isEmpty()&&url.startsWith("http"))out.add(new String[]{name,url,fav,home});
+     String codec=o.optString("codec","").toUpperCase(Locale.ROOT);
+     String low=url.toLowerCase(Locale.ROOT);
+     // v6.8 dead-station filter: only codecs MediaPlayer plays,
+     // last check OK, no HLS/FLAC/OGG, no expired radiojar tokens, no dups
+     if(name.isEmpty()||!url.startsWith("http"))continue;
+     if(o.optInt("lastcheckok",0)!=1||o.optInt("hls",0)!=0)continue;
+     if(!(codec.contains("MP3")||codec.contains("AAC")))continue;
+     if(low.contains(".flac")||low.contains(".ogg")||low.contains(".m3u8")||low.contains(".pls"))continue;
+     if(low.contains("rj-tok="))continue;
+     String nk=name.toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
+     if(seenName.contains(nk)||seenUrl.contains(low))continue;
+     seenName.add(nk);seenUrl.add(low);
+     out.add(new String[]{name,url,fav,home});
     }
    }catch(Exception e){}
    if(out.isEmpty()){
@@ -2206,7 +2239,8 @@ public class MainActivity extends Activity{
     String last=sp.getString("radioLast","");
     stationIdx=0;
     for(int i=0;i<stations.size();i++)if(stations.get(i)[0].equals(last)){stationIdx=i;break;}
-    updateRadioUi();
+    updateRadioUi();startNowLoop();
+    if(!stations.isEmpty())fetchNowPlaying(stations.get(stationIdx));
    });
   }).start();
  }
@@ -2226,7 +2260,65 @@ public class MainActivity extends Activity{
   for(String x:favs){if(sb.length()>0)sb.append("\n");sb.append(x);}
   sp.edit().putString("radioFavs",sb.toString()).apply();
   Toast.makeText(this,nowFav?"❤️ Αγαπημένος: "+name:"Αφαιρέθηκε από αγαπημένους: "+name,Toast.LENGTH_SHORT).show();
-  updateRadioUi();
+  resortStations();updateRadioUi();
+ }
+ void resortStations(){
+  if(stations.isEmpty())return;
+  String cur=stations.get(stationIdx)[0];
+  Set<String> favs=radioFavs();
+  List<String[]> sorted=new ArrayList<>();
+  for(String[] st:stations)if(favs.contains(st[0]))sorted.add(st);
+  for(String[] st:stations)if(!favs.contains(st[0]))sorted.add(st);
+  stations=sorted;
+  for(int i=0;i<stations.size();i++)if(stations.get(i)[0].equals(cur)){stationIdx=i;break;}
+ }
+ void showStationList(){
+  if(stations.isEmpty()){loadStations();Toast.makeText(this,"Φόρτωση σταθμών…",Toast.LENGTH_SHORT).show();return;}
+  resortStations();
+  Set<String> favs=radioFavs();
+  String[] items=new String[stations.size()];
+  for(int i=0;i<stations.size();i++){
+   String n=stations.get(i)[0];
+   items[i]=(i+1)+". "+(favs.contains(n)?"❤️ ":"")+(radioPlaying&&i==stationIdx?"🔴 ":"")+n;
+  }
+  showListAt("📻 Σταθμοί ("+stations.size()+") — ❤️ αγαπημένοι πρώτοι",items,stationIdx,idx->{
+   stationIdx=idx;radioNowTitle="";radioFailStreak=0;
+   sp.edit().putString("radioLast",stations.get(stationIdx)[0]).apply();
+   updateRadioUi();playRadio();
+  });
+ }
+ String sleepLabel(){
+  if(sleepUntilMs<=0)return "🌙";
+  long left=sleepUntilMs-System.currentTimeMillis();
+  if(left<=0)return "🌙";
+  return "🌙"+Math.max(1,(left+59999)/60000)+"′";
+ }
+ void showSleepMenu(){
+  final int[] mins={0,15,30,45,60,90};
+  String[] items={"🌙 Απενεργοποιημένο","15 λεπτά","30 λεπτά","45 λεπτά","60 λεπτά","90 λεπτά"};
+  showList("🌙 Sleep timer — σταματά το ράδιο μετά από:",items,w->{
+   if(sleepRun!=null)sleepHandler.removeCallbacks(sleepRun);
+   if(mins[w]==0){sleepUntilMs=0;sleepRun=null;
+    Toast.makeText(this,"🌙 Sleep timer: OFF",Toast.LENGTH_SHORT).show();}
+   else{
+    sleepUntilMs=System.currentTimeMillis()+mins[w]*60000L;
+    sleepRun=()->{sleepUntilMs=0;stopRadio();
+     Toast.makeText(this,"🌙 Sleep timer: το ράδιο σταμάτησε",Toast.LENGTH_LONG).show();updateRadioUi();};
+    sleepHandler.postDelayed(sleepRun,mins[w]*60000L);
+    Toast.makeText(this,"🌙 Το ράδιο θα σταματήσει σε "+mins[w]+" λεπτά",Toast.LENGTH_LONG).show();
+   }
+   updateRadioUi();
+  });
+ }
+ void startNowLoop(){
+  if(nowLoop)return;nowLoop=true;
+  Handler h=new Handler(Looper.getMainLooper());
+  Runnable r=new Runnable(){public void run(){
+   // v6.8: refresh now-playing every 25s so ♪ stays in sync
+   if(radioPanel!=null&&!stations.isEmpty())fetchNowPlaying(stations.get(stationIdx));
+   h.postDelayed(this,25000);
+  }};
+  h.postDelayed(r,25000);
  }
  String stationInitials(String name){
   StringBuilder sb=new StringBuilder();
@@ -2245,6 +2337,7 @@ public class MainActivity extends Activity{
   if(radioNow!=null)radioNow.setText(radioNowTitle.isEmpty()?"":"♪ "+radioNowTitle);
   if(radioPlayBtn!=null)radioPlayBtn.setText(radioPlaying?"⏹":"▶");
   if(radioFavBtn!=null)radioFavBtn.setText(fav?"❤️":"♡");
+  if(radioSleepBtn!=null)radioSleepBtn.setText(sleepLabel());
   if(radioInitials!=null)radioInitials.setText(stationInitials(st[0]));
   if(radioLogo!=null){
    radioLogo.setImageBitmap(null);radioLogo.setImageDrawable(null);
@@ -2257,8 +2350,20 @@ public class MainActivity extends Activity{
       logo="https://www.google.com/s2/favicons?domain="+host+"&sz=128";
     }catch(Exception e){logo="";}
    }
-   if(logo!=null&&!logo.isEmpty())loadPoster(radioLogo,logo);
+   if(logo!=null&&!logo.isEmpty())loadRadioLogo(logo,st[0]);
   }
+ }
+ void loadRadioLogo(final String url,final String stationName){
+  new Thread(()->{try{
+   HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+   c.setConnectTimeout(8000);c.setReadTimeout(8000);
+   c.setRequestProperty("User-Agent","Mozilla/5.0");
+   final Bitmap bmp=BitmapFactory.decodeStream(c.getInputStream());
+   if(bmp!=null)runOnUiThread(()->{
+    // only if still on that station (no stale logo)
+    if(radioLogo!=null&&!stations.isEmpty()&&stations.get(stationIdx)[0].equals(stationName))
+     radioLogo.setImageBitmap(bmp);});
+  }catch(Exception e){}}).start();
  }
  void stepStation(int dir){
   if(stations.isEmpty()){loadStations();return;}
@@ -2298,7 +2403,7 @@ public class MainActivity extends Activity{
       if(b>a){
        final String title=m.substring(a+13,b).trim();
        if(!title.isEmpty()){
-        runOnUiThread(()->{if(gen==radioGen){radioNowTitle=title;updateRadioUi();}});
+        runOnUiThread(()->{if(gen==radioGen&&!stations.isEmpty()&&stations.get(stationIdx)[0].equals(st[0])){radioNowTitle=title;updateRadioUi();}});
         return;
        }
       }
@@ -2319,15 +2424,11 @@ public class MainActivity extends Activity{
     android.media.MediaPlayer mp=new android.media.MediaPlayer();
     mp.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
     mp.setDataSource(st[1]);
-    mp.setOnErrorListener((m,w,e)->{runOnUiThread(()->{
-      radioPlaying=false;updateRadioUi();
-      Toast.makeText(this,"Ο σταθμός δεν απάντησε — δοκιμάστε επόμενο ▶|",Toast.LENGTH_LONG).show();});
-      return true;});
-    mp.prepare();mp.start();
+    mp.setOnErrorListener((m,w,e)->{runOnUiThread(()->radioFailed(st));return true;});
+    mp.prepare();mp.start();radioFailStreak=0;
     synchronized(this){if(radioPlaying)radioPlayer=mp;else{try{mp.release();}catch(Exception e){}}}
    }catch(Exception e){
-    runOnUiThread(()->{radioPlaying=false;updateRadioUi();
-     Toast.makeText(this,"Ο σταθμός δεν απάντησε — δοκιμάστε επόμενο ▶|",Toast.LENGTH_LONG).show();});
+    runOnUiThread(()->radioFailed(st));
    }
   }).start();
  }
@@ -2337,7 +2438,28 @@ public class MainActivity extends Activity{
     try{radioPlayer.release();}catch(Exception e){}radioPlayer=null;}
   }
  }
- void stopRadio(){radioPlaying=false;stopRadioPlayerOnly();updateRadioUi();}
+ void radioFailed(String[] st){
+  // v6.8: dead station -> drop it from the list, auto-try next (max 3)
+  stopRadioPlayerOnly();
+  int idx=-1;
+  for(int i=0;i<stations.size();i++)if(stations.get(i)[0].equals(st[0])){idx=i;break;}
+  if(idx>=0&&stations.size()>1)stations.remove(idx);
+  if(stationIdx>=stations.size())stationIdx=0;
+  radioNowTitle="";
+  radioFailStreak++;
+  if(radioPlaying&&radioFailStreak<=3&&!stations.isEmpty()){
+   Toast.makeText(this,"«"+st[0]+"» δεν παίζει — επόμενος: "+stations.get(stationIdx)[0],Toast.LENGTH_LONG).show();
+   updateRadioUi();playRadio();
+  }else{
+   radioPlaying=false;radioFailStreak=0;updateRadioUi();
+   Toast.makeText(this,"Ο σταθμός δεν απάντησε — δοκιμάστε επόμενο ▶|",Toast.LENGTH_LONG).show();
+  }
+ }
+ void stopRadio(){radioPlaying=false;stopRadioPlayerOnly();
+  if(sleepRun!=null&&sleepUntilMs>0&&System.currentTimeMillis()<sleepUntilMs){
+   // manual stop cancels a pending sleep timer
+   sleepHandler.removeCallbacks(sleepRun);sleepRun=null;sleepUntilMs=0;}
+  updateRadioUi();}
 
  void settingsDialog(){
   String[] items={(isDefaultHome()?"🏠 Αρχική οθόνη: Εγώ ✓":"🏠 Κάνε με αρχική οθόνη"),"⚙ Ρυθμίσεις συσκευής (Android TV)","Περιοχή καιρού: "+weatherPlaceLabel(),"Αγαπημένη ομάδα: "+team(),"Άθλημα: "+sport(),
@@ -2410,7 +2532,8 @@ public class MainActivity extends Activity{
   String date=new SimpleDateFormat("EEEE d MMMM",new Locale("el","GR")).format(now);
   topLine.setText(date);
   if(clockWeather!=null)clockWeather.setText(sp.getString("clockweather","☁ --°"));
-  if(wMem!=null)wMem.setText(memText());}
+  if(wMem!=null)wMem.setText(memText());
+  if(radioSleepBtn!=null)radioSleepBtn.setText(sleepLabel());}
  int tickCount=0;boolean liveRefreshing=false;
  void tick(){Handler h=new Handler(Looper.getMainLooper());Runnable r=new Runnable(){public void run(){tickOnce();
    // v4.7: refresh live score/minute on the right panel each minute
@@ -4599,7 +4722,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','49','--version-name','6.7'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','50','--version-name','6.8'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
