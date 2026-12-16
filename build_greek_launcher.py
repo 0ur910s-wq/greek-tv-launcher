@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v7.11 Multimedia cards (optional, not default): Ελληνικά Spaces (fetchaspace scan + guest AudioSpaceById + HLS, favs first, zapping) + Ελληνικά Podcast (iTunes Search no-key + RSS, search/favs/episodes/seek/resume), mutual exclusion with radio, auto-stop on app open. v7.10 Now-playing title pill shorter height, title vertically centred, letters 20sp single-line, long titles marquee-scroll slowly (no shrink/ellipsize), pill fit-to-title capped at panel width, white<->black blink kept (user agreed 16/12). v7.9 Now-playing title pill fits title length (wrap_content, not full width), DARKER shade + light stroke/shadow so white<->black blink letters stay distinct, letters bigger 18sp (user 16/12: frame disliked, letters too small). v7.8 Now-playing title blink alternates WHITE<->BLACK (bold larger, light pill+shadow so black phase readable, smooth, stops on empty/stop); pinned Sfera 94.4/96.6/98.7/98.9 + Easy 80s/Classic/97.2 + Arion Laikos/Στιγμές/Radio/Kids/Christmas (streams verified live 16/12; Sfera Kids/Mix/Trap/Λαϊκά have no public stable stream - Soundis token API - not added); any pinned station removable via long-OK (persisted hidden list) and restorable from Settings «Επαναφορά καρφωμένων σταθμών». v7.7 Radio now-playing song title bold+larger (15sp) with gentle alpha pulse (eye-friendly, stops on empty/stop, 2-line reserved space, no layout jump). v7.6 Radio now-playing restored via single-connection local ICY proxy (title parsed from the playing stream itself, diagnostics on separate tiny line); library compact (no big headers, smaller provider icons, bigger panel); radio custom categories + change station category (persisted), category counts in small letters, station list always opens on Όλα, favourites persisted fully and merged back if source drops them; Iraklio Web Radio pinned via Kick audio-only HLS. v7.5 Sfera multi-strategy decode (MediaExtractor, ADTS-header+software decoder, raw) with no-audio watchdog + plain diagnostics in radio UI; radio robust dedupe (accent/core-name/stream-mount), station search by name/number, categories from radio-browser tags; Library All/Movies/Series + provider filter with small app icons, per-type JustWatch queries (30+30) expanded per provider. v7.4 Sfera decoder v2 (no parallel now-playing connection while playing - live24 single-connection, AudioTrack.Builder+media attrs, http fallback, proper codec drain/offset/timestamps) + radio 200 Greek stations (was 80; MP3-only directory filter so they play on Mi Box, lastcheckok, dedupe; Sfera AAC pinned) + Library widget movable (unpinned: saved order respected, long-press Move works, Add appends) ; v7.3 Sfera 102.2 plays via built-in AAC (ADTS) decoder MediaCodec+AudioTrack (Mi Box MediaPlayer would not play its raw AAC stream though verified live; no MP3 alternative exists) + Netflix deep-link fixed to https://www.netflix.com/title/<id>?source=30 explicit MainActivity/LEANBACK (source as extra / nflx scheme landed on Netflix home on device 16/12); v7.2 Library fixes: strict provider matching + dedupe by package (COSMOTE/Magenta twin + Alpha file-manager false positive gone, icons match), JustWatch titles cached 3h + retry, never overwrite Netflix titles with APP-only cards on 429/empty; pinned Sfera 102.2/80s never dropped, retry once (Sfera stream verified live 16/12 AAC 128k); v7.1 Discreet transparent clock (small, see-through pill, shadow text) home+overlay so app menus show behind; Netflix deep-link via nflx://www.netflix.com/title/<id> (https opened app home); pinned radio Sfera 102.2 (https AAC) + 3 verified Greek 80s stations at front (after favourites); v7.0 Library pinned FIRST in bar on every load + forced ON once (v6.9 one-time flag could leave it absent/OFF); radio auto-stops when opening any app (launchPkg/library deep-link/openUrl/onPause); v6.9 Radio full station name (wraps, no cut) + controls row BELOW name; library FIRST card in bar + bar scroll reset to start so it is visible; v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v7.12 Spaces playback fix (own HLS AAC segment decoder - Mi Box MediaPlayer stopped HLS almost immediately; onPause no longer kills radio/Spaces/podcast, only opening an app stops), dock smaller tiles+info line+auto-scroll, podcast categories w/ icons, search button «Αναζήτηση», episodes newest-first, elapsed/total+progress, podcast tile artwork/remaining/pause. v7.11 Multimedia cards (optional, not default): Ελληνικά Spaces (fetchaspace scan + guest AudioSpaceById + HLS, favs first, zapping) + Ελληνικά Podcast (iTunes Search no-key + RSS, search/favs/episodes/seek/resume), mutual exclusion with radio, auto-stop on app open. v7.10 Now-playing title pill shorter height, title vertically centred, letters 20sp single-line, long titles marquee-scroll slowly (no shrink/ellipsize), pill fit-to-title capped at panel width, white<->black blink kept (user agreed 16/12). v7.9 Now-playing title pill fits title length (wrap_content, not full width), DARKER shade + light stroke/shadow so white<->black blink letters stay distinct, letters bigger 18sp (user 16/12: frame disliked, letters too small). v7.8 Now-playing title blink alternates WHITE<->BLACK (bold larger, light pill+shadow so black phase readable, smooth, stops on empty/stop); pinned Sfera 94.4/96.6/98.7/98.9 + Easy 80s/Classic/97.2 + Arion Laikos/Στιγμές/Radio/Kids/Christmas (streams verified live 16/12; Sfera Kids/Mix/Trap/Λαϊκά have no public stable stream - Soundis token API - not added); any pinned station removable via long-OK (persisted hidden list) and restorable from Settings «Επαναφορά καρφωμένων σταθμών». v7.7 Radio now-playing song title bold+larger (15sp) with gentle alpha pulse (eye-friendly, stops on empty/stop, 2-line reserved space, no layout jump). v7.6 Radio now-playing restored via single-connection local ICY proxy (title parsed from the playing stream itself, diagnostics on separate tiny line); library compact (no big headers, smaller provider icons, bigger panel); radio custom categories + change station category (persisted), category counts in small letters, station list always opens on Όλα, favourites persisted fully and merged back if source drops them; Iraklio Web Radio pinned via Kick audio-only HLS. v7.5 Sfera multi-strategy decode (MediaExtractor, ADTS-header+software decoder, raw) with no-audio watchdog + plain diagnostics in radio UI; radio robust dedupe (accent/core-name/stream-mount), station search by name/number, categories from radio-browser tags; Library All/Movies/Series + provider filter with small app icons, per-type JustWatch queries (30+30) expanded per provider. v7.4 Sfera decoder v2 (no parallel now-playing connection while playing - live24 single-connection, AudioTrack.Builder+media attrs, http fallback, proper codec drain/offset/timestamps) + radio 200 Greek stations (was 80; MP3-only directory filter so they play on Mi Box, lastcheckok, dedupe; Sfera AAC pinned) + Library widget movable (unpinned: saved order respected, long-press Move works, Add appends) ; v7.3 Sfera 102.2 plays via built-in AAC (ADTS) decoder MediaCodec+AudioTrack (Mi Box MediaPlayer would not play its raw AAC stream though verified live; no MP3 alternative exists) + Netflix deep-link fixed to https://www.netflix.com/title/<id>?source=30 explicit MainActivity/LEANBACK (source as extra / nflx scheme landed on Netflix home on device 16/12); v7.2 Library fixes: strict provider matching + dedupe by package (COSMOTE/Magenta twin + Alpha file-manager false positive gone, icons match), JustWatch titles cached 3h + retry, never overwrite Netflix titles with APP-only cards on 429/empty; pinned Sfera 102.2/80s never dropped, retry once (Sfera stream verified live 16/12 AAC 128k); v7.1 Discreet transparent clock (small, see-through pill, shadow text) home+overlay so app menus show behind; Netflix deep-link via nflx://www.netflix.com/title/<id> (https opened app home); pinned radio Sfera 102.2 (https AAC) + 3 verified Greek 80s stations at front (after favourites); v7.0 Library pinned FIRST in bar on every load + forced ON once (v6.9 one-time flag could leave it absent/OFF); radio auto-stops when opening any app (launchPkg/library deep-link/openUrl/onPause); v6.9 Radio full station name (wraps, no cut) + controls row BELOW name; library FIRST card in bar + bar scroll reset to start so it is visible; v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,7 +72,7 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="63" android:versionName="7.11">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="64" android:versionName="7.12">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -112,6 +112,7 @@ public class MainActivity extends Activity{
  List<String[]> stations=new ArrayList<>(),libItems=new ArrayList<>();
  LinearLayout dockView; HorizontalScrollView dockScroll; String moveId=null; long suppressLaunchUntil=0; List<ResolveInfo> appsCache=null;
  LinearLayout widgetRow; HorizontalScrollView widgetScroll; String moveWidgetId=null; long okDownAt=0; boolean okLongFired=false;
+ long lastKeyAt=0; boolean dockAutoOn=false; Handler dockAutoH=new Handler(Looper.getMainLooper());
  // v5.1: theme presets. A preset sets background + accent +
  // dark/light together; background and accent can then be changed
  // separately. Everything is saved in SharedPreferences and
@@ -158,8 +159,13 @@ public class MainActivity extends Activity{
  // v7.0: radio is a home-screen player - opening any app (or
  // leaving home) stops it automatically. Internal dialogs do
  // not pause the activity, so menus/panels keep it playing.
- protected void onPause(){super.onPause();if(radioPlaying)stopRadio();if(mmPlaying)mmStop();}
- protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);if(clock!=null)tickOnce();
+ protected void onPause(){super.onPause();
+  // v7.12 (user): returning to home must NOT stop radio/Spaces/
+  // podcast - they keep playing until stopped by the user or
+  // another app is opened (launchPkg/openUrl/openLibraryItem).
+ }
+ protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);
+  if(widgetRow!=null)renderWidgets(null,false);if(clock!=null)tickOnce();startDockAuto();
   boolean na=notifAccessEnabled();
   if(notifAccessInit&&na!=lastNotifAccess){Toast.makeText(this,na?"Email ειδοποιήσεις ενεργές ✓":"Email ειδοποιήσεις ανενεργές",Toast.LENGTH_LONG).show();loadAll();}
   lastNotifAccess=na;notifAccessInit=true;
@@ -219,7 +225,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.11",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.12",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -392,10 +398,10 @@ public class MainActivity extends Activity{
   dockView=row();dockView.setPadding(dp(10),dp(8),dp(10),dp(8));dockView.setBackground(glass(false));
   dockScroll.addView(dockView);
   renderDock(-1);
-  FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
+  FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.11 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.12 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -406,6 +412,7 @@ public class MainActivity extends Activity{
   setContentView(root);
   tickOnce();
   dockScroll.postDelayed(()->{if(dockView.getChildCount()>0)dockView.getChildAt(0).requestFocus();},300);
+  lastKeyAt=System.currentTimeMillis();startDockAuto();
  }
 
  TextView widget(LinearLayout parent,String id,String glyph,String title,int accent,String body,View.OnClickListener cb){
@@ -525,7 +532,10 @@ public class MainActivity extends Activity{
    else if(id.equals("weather"))wWeather=widget(widgetRow,id,"☁","ΚΑΙΡΟΣ",Color.rgb(96,200,255),firstLines(fullWeather,2),v->showText("Καιρός",fullWeather));
    else if(id.equals("remind"))wRemind=widget(widgetRow,id,"⏰","ΥΠΕΝΘΥΜΙΣΕΙΣ",Color.rgb(245,176,65),remindBody(),v->showReminders());
    else if(id.equals("spaces"))widget(widgetRow,id,"🇬🇷","ΕΛΛΗΝΙΚΑ SPACES",Color.rgb(56,189,248),spacesWidgetBody(),v->showSpacesPanel());
-   else if(id.equals("podcast"))widget(widgetRow,id,"🎙️","ΕΛΛΗΝΙΚΑ PODCAST",Color.rgb(244,114,182),podcastWidgetBody(),v->showPodcastPanel());
+   else if(id.equals("podcast")){
+    if(mmPlaying&&mmKind.equals("pod"))podcastPlayingTile();
+    else widget(widgetRow,id,"🎙️","ΕΛΛΗΝΙΚΑ PODCAST",Color.rgb(244,114,182),podcastWidgetBody(),v->showPodcastPanel());
+   }
   }
   // + tile so a removed widget can always be added back
   LinearLayout addCard=new LinearLayout(this);addCard.setOrientation(LinearLayout.VERTICAL);
@@ -579,52 +589,112 @@ public class MainActivity extends Activity{
  // v4.3: wide 16:9 TV-banner tiles. Use the app's real Android TV
  // banner when it provides one (full-bleed, label overlaid); else a
  // wide brand-colour tile with large icon left + name right.
+ String dockInfo(String label,String pkg){
+  String l=label.toLowerCase(Locale.ROOT);
+  if(l.contains("magenta"))return "Κανάλια · σειρές · αθλητικά";
+  if(l.contains("cosmote"))return "Κανάλια · αθλητικά live";
+  if(l.contains("eon")||l.contains("nova"))return "Κανάλια · ταινίες · αθλητικά";
+  if(l.contains("netflix"))return "Ταινίες · σειρές";
+  if(l.contains("disney"))return "Ταινίες · σειρές · παιδιά";
+  if(l.contains("ertflix")||l.contains("ερτ"))return "Ελληνικές σειρές · ταινίες";
+  if(l.contains("σπορ")||l.contains("sport"))return "Αθλητικά live";
+  if(l.contains("youtube"))return "Βίντεο · live";
+  if(l.contains("prime"))return "Ταινίες · σειρές";
+  if(l.contains("hbo")||l.contains("max"))return "Ταινίες · σειρές";
+  if(l.contains("apple"))return "Ταινίες · σειρές";
+  if(l.contains("spotify"))return "Μουσική · podcast";
+  if(l.contains("ant1")||l.contains("alpha")||l.contains("star")||l.contains("mega")
+    ||l.contains("skai")||l.contains("open"))return "Κανάλι · σειρές";
+  if(l.contains("προσθήκη"))return "Νέα εφαρμογή στη μπάρα";
+  if(l.contains("εφαρμογές"))return "Όλες οι εφαρμογές";
+  try{
+   if(pkg!=null&&!pkg.isEmpty()&&Build.VERSION.SDK_INT>=26){
+    ApplicationInfo ai=getPackageManager().getApplicationInfo(pkg,0);
+    switch(ai.category){
+     case ApplicationInfo.CATEGORY_VIDEO:return "Βίντεο";
+     case ApplicationInfo.CATEGORY_AUDIO:return "Ήχος · μουσική";
+     case ApplicationInfo.CATEGORY_GAME:return "Παιχνίδι";
+     case ApplicationInfo.CATEGORY_NEWS:return "Ειδήσεις";
+     case ApplicationInfo.CATEGORY_SOCIAL:return "Κοινωνικά";
+     case ApplicationInfo.CATEGORY_MAPS:return "Χάρτες";
+     case ApplicationInfo.CATEGORY_PRODUCTIVITY:return "Εργαλεία";
+    }
+   }
+  }catch(Exception e){}
+  return "Εφαρμογή";
+ }
+ // v7.12 dock redesign (user: big tiles, little info; mockup
+ // approved): smaller tiles, more apps per row, name ONCE and a
+ // small info line under it. Banner apps: banner on top, name+
+ // info on a dark strip below (no duplicate name over banner).
  View dockTile(String label,int color,Drawable icon,Drawable banner,View.OnClickListener cb){
+  return dockTile(label,color,icon,banner,"",cb);
+ }
+ View dockTile(String label,int color,Drawable icon,Drawable banner,String pkg,View.OnClickListener cb){
   FrameLayout b=new FrameLayout(this);
   final int c=color;
+  LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
   if(banner!=null){
    ImageView iv=new ImageView(this);iv.setImageDrawable(banner);
    iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-   b.addView(iv,new FrameLayout.LayoutParams(-1,-1));
-   View shade=new View(this);
-   shade.setBackground(grad(new int[]{Color.argb(0,0,0,0),Color.argb(165,0,0,0)},0));
-   FrameLayout.LayoutParams shp=new FrameLayout.LayoutParams(-1,dp(34));shp.gravity=Gravity.BOTTOM;
-   b.addView(shade,shp);
-   TextView t=tv(label,12,true,Color.WHITE);t.setSingleLine(true);
-   t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-   t.setShadowLayer(5,0,2,Color.argb(180,0,0,0));t.setPadding(dp(10),0,dp(8),dp(5));
-   FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,-2);tp.gravity=Gravity.BOTTOM;
-   b.addView(t,tp);
+   col.addView(iv,new LinearLayout.LayoutParams(-1,dp(40)));
   }else{
-   LinearLayout rowL=row();rowL.setGravity(Gravity.CENTER_VERTICAL);rowL.setPadding(dp(12),dp(6),dp(10),dp(6));
+   LinearLayout rowL=row();rowL.setGravity(Gravity.CENTER_VERTICAL);
+   rowL.setPadding(dp(10),dp(4),dp(8),dp(2));
    if(icon!=null){ImageView iv=new ImageView(this);iv.setImageDrawable(icon);
     iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(46),dp(46));ip.setMargins(0,0,dp(10),0);
-    rowL.addView(iv,ip);}
-   TextView t=tv(label,icon!=null?14:15,true,Color.WHITE);t.setSingleLine(true);
-   t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setShadowLayer(5,0,2,Color.argb(150,0,0,0));
+    LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(34),dp(34));
+    ip.setMargins(0,0,dp(8),0);rowL.addView(iv,ip);}
+   TextView t=tv(label,13,true,Color.WHITE);t.setSingleLine(true);
+   t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+   t.setShadowLayer(5,0,2,Color.argb(150,0,0,0));
    rowL.addView(t,new LinearLayout.LayoutParams(0,-2,1));
-   b.addView(rowL,new FrameLayout.LayoutParams(-1,-1));
+   col.addView(rowL,new LinearLayout.LayoutParams(-1,dp(40)));
   }
-  // Rounded corners + focus ring over the banner.
+  LinearLayout strip=new LinearLayout(this);strip.setOrientation(LinearLayout.VERTICAL);
+  strip.setPadding(dp(9),dp(2),dp(8),dp(4));
+  if(banner!=null){
+   strip.setBackgroundColor(Color.argb(185,6,14,34));
+   TextView t=tv(label,12,true,Color.WHITE);t.setSingleLine(true);
+   t.setEllipsize(android.text.TextUtils.TruncateAt.END);strip.addView(t);
+  }
+  TextView info=tv(dockInfo(label,pkg),10,false,Color.argb(215,205,226,255));
+  info.setSingleLine(true);info.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  strip.addView(info);
+  col.addView(strip,new LinearLayout.LayoutParams(-1,0,1));
+  b.addView(col,new FrameLayout.LayoutParams(-1,-1));
   b.setClipToOutline(true);
   b.setOutlineProvider(new ViewOutlineProvider(){
    public void getOutline(View v,android.graphics.Outline o){
     o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(14));}});
   Runnable bg=()->{
-   if(banner!=null){
-    GradientDrawable g=new GradientDrawable();g.setCornerRadius(dp(14));
-    g.setColor(Color.TRANSPARENT);
-    g.setStroke(b.isFocused()?5:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));
-    b.setForeground(g);
-   }else{
-    GradientDrawable g=grad(new int[]{lighten(c,42),c,darken(c,36)},28);
-    g.setStroke(b.isFocused()?5:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));
-    b.setBackground(g);b.setForeground(null);
-   }};
+   GradientDrawable g=grad(new int[]{lighten(c,42),c,darken(c,36)},28);
+   g.setStroke(b.isFocused()?5:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));
+   b.setBackground(g);b.setForeground(null);};
   bg.run();b.setOnClickListener(cb);focusFx(b,bg);
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(142),dp(80));p.setMargins(dp(5),dp(3),dp(5),dp(3));b.setLayoutParams(p);
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(124),dp(76));
+  p.setMargins(dp(4),dp(3),dp(4),dp(3));b.setLayoutParams(p);
   return b;
+ }
+ void startDockAuto(){
+  if(dockAutoOn)return;dockAutoOn=true;
+  dockAutoH.postDelayed(new Runnable(){public void run(){
+   try{
+    if(dockScroll!=null&&dockView!=null&&moveId==null
+      &&System.currentTimeMillis()-lastKeyAt>15000){
+     boolean dockFocused=false;
+     for(int i=0;i<dockView.getChildCount();i++)
+      if(dockView.getChildAt(i).isFocused())dockFocused=true;
+     int max=Math.max(0,dockView.getWidth()-dockScroll.getWidth());
+     if(!dockFocused&&max>dp(40)){
+      int cur=dockScroll.getScrollX();
+      if(cur>=max-dp(10))dockScroll.smoothScrollTo(0,0);
+      else dockScroll.smoothScrollBy(Math.max(dp(200),dockScroll.getWidth()*55/100),0);
+     }
+    }
+   }catch(Exception e){}
+   dockAutoH.postDelayed(this,7000);
+  }},7000);
  }
  Drawable realBanner(String pkg){
   if(pkg==null||pkg.isEmpty())return null;
@@ -1689,7 +1759,7 @@ public class MainActivity extends Activity{
      if(found!=null){launchPackage=found.activityInfo.packageName;icon=realIcon(found);}
     }
     final String lp=launchPackage;
-    View b=dockTile((moving?"⇄ ":"")+label,color,icon,realBanner(launchPackage),v->{
+    View b=dockTile((moving?"⇄ ":"")+label,color,icon,realBanner(launchPackage),launchPackage,v->{
       if(moveId!=null){moveId=null;renderDock(indexOfDock(id));Toast.makeText(this,"Η σειρά αποθηκεύτηκε",Toast.LENGTH_SHORT).show();return;}
       if(!lp.isEmpty())launchPkg(lp);else openUrl(o.optString("url"));
     });
@@ -1783,7 +1853,21 @@ public class MainActivity extends Activity{
   boolean inGear=t.equals("gear");
   boolean inBc=t.equals("broadcasts");
   boolean inRadio=t.startsWith("radio:");
-  if(!inDock&&!inWidgets&&!inGear&&!inBc&&!inRadio)return false;
+  boolean inPod=t.startsWith("pod:");
+  if(!inDock&&!inWidgets&&!inGear&&!inBc&&!inRadio&&!inPod)return false;
+  if(inPod){
+   if(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT){
+    View other=findTagged(f,t.equals("pod:pause")?"pod:list":"pod:pause");
+    if(other!=null)other.requestFocus();
+    return true;
+   }
+   if(code==KeyEvent.KEYCODE_DPAD_DOWN){
+    focusRowChild(dockView,dockScroll,nearestInRow(dockView,f));return true;}
+   if(code==KeyEvent.KEYCODE_DPAD_UP){
+    View card=findTagged(f,"widget:podcast");
+    if(card!=null)card.requestFocus();return true;}
+   return true;
+  }
   if(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT){
    int dir=code==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;
    if(inRadio){
@@ -1841,6 +1925,7 @@ public class MainActivity extends Activity{
  }
  public boolean dispatchKeyEvent(KeyEvent e){
   int code=e.getKeyCode();
+  if(e.getAction()==KeyEvent.ACTION_DOWN)lastKeyAt=System.currentTimeMillis();
   // v3.4: handle Move keys here, before the HorizontalScrollView
   // swallows DPAD left/right for scrolling. That was why widget
   // Move appeared to do nothing: onKeyDown never got the keys.
@@ -2490,7 +2575,7 @@ public class MainActivity extends Activity{
   }catch(Exception e){}}).start();
  }
  void openLibraryItem(String[] it){
-  stopRadio();
+  stopRadio();if(mmPlaying)mmStop();
   // v7.3 Netflix: on the device both https://.../title/<id> and
   // nflx://.../title/<id> (source as an extra) landed on the
   // Netflix HOME menu (user test 16/12). The form that opens a
@@ -2863,7 +2948,7 @@ public class MainActivity extends Activity{
    :grad(new int[]{Color.argb(235,255,255,255),Color.argb(225,238,246,255)},20);
   eg.setStroke(2,Color.WHITE);e.setBackground(eg);
   root.addView(e,new LinearLayout.LayoutParams(-1,dp(64)));
-  Button save=panelButton("Αποθήκευση",v->{
+  Button save=panelButton(title.contains("Αναζήτηση")?"🔍 Αναζήτηση":"Αποθήκευση",v->{
    String x=e.getText().toString().trim();d.dismiss();pick.onText(x);});
   root.addView(panelFooter(d,save));
   showPanel(d,root);
@@ -3895,9 +3980,12 @@ public class MainActivity extends Activity{
  // (no key/account) + public RSS feeds. Mutual exclusion with
  // radio; auto-stop on app open / leaving home (onPause).
  android.media.MediaPlayer mmPlayer=null; boolean mmPlaying=false,mmPaused=false;
- String mmKind="",mmTitle="",mmUrl=""; int mmGen=0;
+ String mmKind="",mmTitle="",mmUrl="",mmArt=""; int mmGen=0;
+ volatile android.media.AudioTrack mmTrack=null;
+ TextView podTileRemain=null; Button podTilePause=null;
+ Runnable mmInfoRefresh=null; android.widget.ProgressBar mmProgress=null;
  List<String[]> mmSpaces=new ArrayList<>(),mmPods=new ArrayList<>(),mmEps=new ArrayList<>();
- String mmScanned="",mmPodFeed="",mmPodName="";
+ String mmScanned="",mmPodFeed="",mmPodName="",mmPodArt="";
  TextView mmInfoView=null; Runnable mmUiRefresh=null;
  Handler mmHandler=new Handler(Looper.getMainLooper()); Runnable mmTick=null;
  Map<String,Bitmap> mmImgCache=new HashMap<>();
@@ -3907,7 +3995,7 @@ public class MainActivity extends Activity{
   try{
    HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setConnectTimeout(12000);c.setReadTimeout(20000);
-   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.11");
+   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.12");
    if(headers!=null)for(Map.Entry<String,String> e:headers.entrySet())
     c.setRequestProperty(e.getKey(),e.getValue());
    if(method!=null&&method.equals("POST")){
@@ -4054,12 +4142,31 @@ public class MainActivity extends Activity{
   Toast.makeText(this,removed?"Αφαιρέθηκε από αγαπημένα podcast":"❤️ «"+pod[0]+"» στα αγαπημένα",
    Toast.LENGTH_SHORT).show();
  }
+ // v7.12 podcast categories (balanced for everyone, sports
+ // strong): iTunes GR search terms + Greek genre keywords.
+ // Verified live 16/12: Αθλητικά 19, Ειδήσεις 29, Κωμωδία 10,
+ // Ιστορία 11, True Crime 14, Υγεία 7, Τεχνολογία 3,
+ // Πολιτισμός 38 Greek results with feedUrl.
+ String[][] mmPodCats(){
+  return new String[][]{
+   {"⚽ Αθλητικά","αθλητικά podcast|Pick 'n' Popa|Ζοσιμάρ|Betarades|ποδόσφαιρο podcast|μπάσκετ podcast|The Pub Tales|Calcio Sbagliato","Αθλητ|Ποδόσφαιρο|Μπάσκετ|Φούτμπολ|Sports|Soccer|Basketball"},
+   {"📰 Ειδήσεις","ειδήσεις podcast ελληνικά|Καθημερινή podcast|LIFO podcast","ειδήσεις|Ειδήσεις|Πολιτική|News"},
+   {"😂 Κωμωδία","κωμωδία podcast ελληνικά|χιούμορ podcast","Κωμωδία|Comedy"},
+   {"🏛 Ιστορία","ιστορία podcast ελληνικά","Ιστορία|History"},
+   {"🔪 True Crime","true crime ελληνικά podcast|έγκλημα podcast","εγκλήματα|True Crime"},
+   {"❤️ Υγεία","υγεία podcast ελληνικά|ψυχολογία podcast","Υγεία|Ψυχική|Διατροφή|Health"},
+   {"💻 Τεχνολογία","τεχνολογία podcast ελληνικά","Τεχνολογία|Technology"},
+   {"🎭 Πολιτισμός","πολιτισμός podcast ελληνικά|βιβλίο podcast|κινηματογράφος podcast","Τέχνες|Βιβλία|πολιτισμός|Arts"}};
+ }
  void mmLoadPods(String query,Runnable done){
+  if(query==null||query.trim().isEmpty())
+   mmLoadPodsTerms(new String[]{"ελληνικά podcast","LIFO podcast","Καθημερινή podcast","ιστορία ελληνικά podcast"},"",done);
+  else mmLoadPodsTerms(new String[]{query.trim()},"",done);
+ }
+ void mmLoadPodsTerms(final String[] terms,final String genreKeys,Runnable done){
   new Thread(()->{
    List<String[]> out=new ArrayList<>();Set<String> seen=new HashSet<>();
-   String[] terms=(query==null||query.trim().isEmpty())
-    ?new String[]{"ελληνικά podcast","LIFO podcast","Καθημερινή podcast","ιστορία ελληνικά podcast"}
-    :new String[]{query.trim()};
+   String[] gk=genreKeys.isEmpty()?new String[0]:genreKeys.split("\\|");
    for(String term:terms){
     try{
      String url="https://itunes.apple.com/search?term="+URLEncoder.encode(term,"UTF-8")
@@ -4068,15 +4175,30 @@ public class MainActivity extends Activity{
      JSONArray arr=d.optJSONArray("results");if(arr==null)continue;
      for(int i=0;i<arr.length();i++){JSONObject o=arr.optJSONObject(i);if(o==null)continue;
       String feed=o.optString("feedUrl","");if(feed.isEmpty()||seen.contains(feed))continue;
+      String name=o.optString("collectionName",""),artist=o.optString("artistName","");
+      String genres=o.optString("primaryGenreName","");
+      JSONArray ga=o.optJSONArray("genres");
+      if(ga!=null)for(int j=0;j<ga.length();j++)genres+=" "+ga.optString(j,"");
+      boolean genreOk=gk.length==0;
+      for(String k:gk)if(genres.contains(k))genreOk=true;
+      boolean greek=(name+artist).matches(".*[\\u0370-\\u03FF].*");
+      boolean named=term.length()>3&&(name.toLowerCase(Locale.ROOT)
+       .contains(term.toLowerCase(Locale.ROOT).replace("'",""))
+       ||term.contains("Popa")&&name.contains("Popa")
+       ||term.contains("Ζοσιμάρ")&&name.contains("Ζοσιμάρ")
+       ||term.contains("Betarades")&&name.contains("Betarades")
+       ||term.contains("Pub Tales")&&name.contains("Pub Tales")
+       ||term.contains("Calcio")&&name.contains("Calcio"));
+      if(!genreOk&&!named)continue;
+      if(gk.length>0&&!greek&&!named)continue;
       seen.add(feed);
-      out.add(new String[]{o.optString("collectionName",""),o.optString("artistName",""),
-       feed,o.optString("artworkUrl100","")});}
+      out.add(new String[]{name,artist,feed,o.optString("artworkUrl100",""),
+       o.optString("primaryGenreName","")});}
     }catch(Exception e){}
-    if(terms.length==1)break;
    }
    List<String[]> favs=mmPodFavs();List<String[]> sorted=new ArrayList<>();
    for(String[] f:favs)sorted.add(f);
-   for(String[] p:out)if(!mmIsPodFav(p[2]))sorted.add(p);
+   for(String[] pp:out)if(!mmIsPodFav(pp[2]))sorted.add(pp);
    final List<String[]> fo=sorted;
    runOnUiThread(()->{mmPods=fo;if(done!=null)done.run();});
   }).start();
@@ -4099,19 +4221,33 @@ public class MainActivity extends Activity{
     String xml=mmHttp(pod[2],"GET","",null);
     java.util.regex.Matcher m=java.util.regex.Pattern.compile(
      "<item>(.*?)</item>",java.util.regex.Pattern.DOTALL).matcher(xml);
-    while(m.find()&&out.size()<60){
+    while(m.find()&&out.size()<200){
      String it=m.group(1);
      java.util.regex.Matcher enc=java.util.regex.Pattern.compile(
       "<enclosure[^>]+url=\"([^\"]+)\"").matcher(it);
      if(!enc.find())continue;
      String date=mmTag(it,"pubDate");
+     long epoch=0;
+     try{epoch=new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z",Locale.US)
+       .parse(date.trim()).getTime();}catch(Exception e2){
+      try{epoch=new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz",Locale.US)
+       .parse(date.trim()).getTime();}catch(Exception e3){}}
      if(date.length()>16)date=date.substring(5,16);
      out.add(new String[]{mmTag(it,"title"),date,
-      mmTag(it,"itunes:duration"),enc.group(1).replace("&amp;","&")});
+      mmTag(it,"itunes:duration"),enc.group(1).replace("&amp;","&"),
+      String.valueOf(epoch)});
     }
    }catch(Exception e){}
+   // v7.12 newest episode first, explicitly by date desc
+   Collections.sort(out,(x,y)->{
+    long ex=0,ey=0;
+    try{ex=Long.parseLong(x[4]);}catch(Exception e){}
+    try{ey=Long.parseLong(y[4]);}catch(Exception e){}
+    return Long.compare(ey,ex);});
+   while(out.size()>60)out.remove(out.size()-1);
    final List<String[]> fo=out;
    runOnUiThread(()->{mmEps=fo;mmPodFeed=pod[2];mmPodName=pod[0];
+    mmPodArt=pod.length>3?pod[3]:"";
     if(done!=null)done.run();});
   }).start();
  }
@@ -4133,14 +4269,44 @@ public class MainActivity extends Activity{
   if(mmTick!=null){mmHandler.removeCallbacks(mmTick);mmTick=null;}
   if(mmPlayer!=null){try{mmPlayer.stop();}catch(Exception e){}
    try{mmPlayer.release();}catch(Exception e){}mmPlayer=null;}
-  mmPlaying=false;mmPaused=false;mmKind="";mmTitle="";mmUrl="";
+  if(mmTrack!=null){try{mmTrack.pause();mmTrack.flush();mmTrack.stop();
+   mmTrack.release();}catch(Exception e){}mmTrack=null;}
+  mmPlaying=false;mmPaused=false;mmKind="";mmTitle="";mmUrl="";mmArt="";
   if(mmUiRefresh!=null)mmUiRefresh.run();
+  refreshPodTile();
+ }
+ void refreshPodTile(){
+  runOnUiThread(()->{
+   if(widgetRow==null)return;
+   if(!loadWidgetOrder().contains("podcast")
+     &&!loadWidgetOrder().contains("spaces"))return;
+   View f=getCurrentFocus();String tag=f!=null&&f.getTag() instanceof String
+    ?(String)f.getTag():"";
+   boolean refocus=tag.equals("widget:podcast")||tag.startsWith("pod:");
+   renderWidgets(refocus?"podcast":null,refocus);
+  });
+ }
+ void mmTogglePause(){
+  if(!mmPlaying)return;
+  if(mmKind.equals("space")){
+   mmPaused=!mmPaused;
+   if(mmTrack!=null){try{if(mmPaused)mmTrack.pause();else mmTrack.play();}
+    catch(Exception e){}}
+  }else if(mmPlayer!=null){
+   if(mmPaused){mmPlayer.start();mmPaused=false;}
+   else{mmPlayer.pause();mmPaused=true;mmSavePos();}
+  }else return;
+  if(mmUiRefresh!=null)mmUiRefresh.run();
+  if(mmInfoRefresh!=null)mmInfoRefresh.run();
+  refreshPodTile();
  }
  void mmPlayUrl(String kind,String title,String url,int seekMs){
   if(radioPlaying)stopRadio();
   mmStop();final int gen=++mmGen;
   mmKind=kind;mmTitle=title;mmUrl=url;mmPlaying=true;mmPaused=false;
+  if(kind.equals("pod"))mmArt=mmPodArt;
   if(mmUiRefresh!=null)mmUiRefresh.run();
+  refreshPodTile();
   new Thread(()->{
    try{
     android.media.MediaPlayer mp=new android.media.MediaPlayer();
@@ -4164,18 +4330,31 @@ public class MainActivity extends Activity{
      mmStop();}});
    }
   }).start();
+  startMmTick();
+ }
+ void startMmTick(){
+  if(mmTick!=null)mmHandler.removeCallbacks(mmTick);
   mmTick=new Runnable(){public void run(){
    if(!mmPlaying){mmTick=null;return;}
-   if(mmKind.equals("pod")){mmSavePos();
-    if(mmUiRefresh!=null)mmUiRefresh.run();}
-   mmHandler.postDelayed(this,5000);}};
-  mmHandler.postDelayed(mmTick,5000);
+   if(mmKind.equals("pod")){
+    if(System.currentTimeMillis()%5000<1000)mmSavePos();
+    if(mmInfoRefresh!=null)mmInfoRefresh.run();
+    updatePodTileRemain();
+   }
+   mmHandler.postDelayed(this,1000);}};
+  mmHandler.postDelayed(mmTick,1000);
+ }
+ void updatePodTileRemain(){
+  if(podTileRemain==null||mmPlayer==null||!mmKind.equals("pod"))return;
+  try{int pos=mmPlayer.getCurrentPosition(),dur=mmPlayer.getDuration();
+   podTileRemain.setText((mmPaused?"⏸ ":"🔴 ")+"απομένουν "
+    +mmFmtTime(Math.max(0,dur-pos))+" · "+mmFmtTime(pos)+" / "+mmFmtTime(dur));
+   if(podTilePause!=null)podTilePause.setText(mmPaused?"▶ Συνέχεια":"⏸ Παύση");
+  }catch(Exception e){}
  }
  void mmPlaySpace(String[] s){
   if(mmPlaying&&mmKind.equals("space")&&mmTitle.equals("@"+s[1])){
-   if(mmPaused&&mmPlayer!=null){mmPlayer.start();mmPaused=false;}
-   else if(mmPlayer!=null){mmPlayer.pause();mmPaused=true;}
-   if(mmUiRefresh!=null)mmUiRefresh.run();return;
+   mmTogglePause();return;
   }
   Toast.makeText(this,"⏳ Συνδέεται στο Space @"+s[1]+"…",Toast.LENGTH_SHORT).show();
   new Thread(()->{
@@ -4195,7 +4374,209 @@ public class MainActivity extends Activity{
    runOnUiThread(()->{
     if(fs.isEmpty())Toast.makeText(this,"⚠ Το stream δεν είναι διαθέσιμο",
      Toast.LENGTH_LONG).show();
-    else mmPlayUrl("space","@"+s[1],fs,0);});
+    else mmPlaySpaceStream("@"+s[1],fs);});
+  }).start();
+ }
+ // v7.12 Spaces playback root cause: X Spaces HLS is AAC segments;
+ // Mi Box MediaPlayer started then stopped almost immediately on
+ // all live Spaces (user test 16/12, zapping too) - its HLS
+ // handling reaches the end of the initial segments and
+ // completes. Fix: poll the playlist ourselves, download new
+ // AAC segments and decode ADTS frames with MediaCodec +
+ // AudioTrack (same approach that fixed Sfera). TS-wrapped
+ // segments are demuxed to ADTS first. Pause holds the track;
+ // stop/zap bumps mmGen so the old thread exits.
+ byte[] mmFetchBytes(String url){
+  try{
+   HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+   c.setConnectTimeout(10000);c.setReadTimeout(15000);
+   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android TV)");
+   if(c.getResponseCode()>=400)return null;
+   InputStream in=new BufferedInputStream(c.getInputStream(),65536);
+   java.io.ByteArrayOutputStream bos=new java.io.ByteArrayOutputStream();
+   byte[] buf=new byte[32768];int n;
+   while((n=in.read(buf))>0)bos.write(buf,0,n);
+   in.close();return bos.toByteArray();
+  }catch(Exception e){return null;}
+ }
+ byte[] mmTsToAdts(byte[] ts){
+  java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+  for(int i=0;i+188<=ts.length;i+=188){
+   if(ts[i]!=0x47)continue;
+   int pusi=(ts[i+1]>>6)&1;
+   int afc=(ts[i+3]>>4)&3;
+   int off=i+4;
+   if(afc==2||afc==3){int afl=ts[off]&0xFF;off+=1+afl;}
+   if(afc==0||afc==2||off>=i+188)continue;
+   if(pusi==1){
+    // PES header: 00 00 01 stream_id ...
+    if(off+9<=i+188&&(ts[off]&0xFF)==0&&(ts[off+1]&0xFF)==0
+      &&(ts[off+2]&0xFF)==1){
+     int sid=ts[off+3]&0xFF;
+     if(sid<0xC0||sid>0xDF)continue;
+     int hlen=ts[off+8]&0xFF;
+     off+=9+hlen;
+    }else continue;
+   }
+   if(off<i+188)out.write(ts,off,i+188-off);
+  }
+  return out.toByteArray();
+ }
+ long drainMm(android.media.MediaCodec codec,android.media.AudioTrack track,int gen){
+  long written=0;
+  android.media.MediaCodec.BufferInfo info=new android.media.MediaCodec.BufferInfo();
+  while(true){
+   int outIdx=codec.dequeueOutputBuffer(info,10000);
+   if(outIdx==android.media.MediaCodec.INFO_TRY_AGAIN_LATER)break;
+   if(outIdx==android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED)continue;
+   if(outIdx<0)continue;
+   if(info.size>0&&track!=null&&gen==mmGen&&mmPlaying){
+    java.nio.ByteBuffer ob=codec.getOutputBuffer(outIdx);
+    ob.position(info.offset);ob.limit(info.offset+info.size);
+    byte[] pcm=new byte[info.size];ob.get(pcm);
+    int off=0;
+    while(off<pcm.length&&gen==mmGen&&mmPlaying){
+     while(mmPaused&&gen==mmGen&&mmPlaying){
+      try{Thread.sleep(200);}catch(Exception e){}
+     }
+     int w=track.write(pcm,off,pcm.length-off);
+     if(w<=0)break;off+=w;written+=w;
+    }
+   }
+   codec.releaseOutputBuffer(outIdx,false);
+  }
+  return written;
+ }
+ void mmPlaySpaceStream(String title,String playlistUrl){
+  if(radioPlaying)stopRadio();
+  mmStop();final int gen=++mmGen;
+  mmKind="space";mmTitle=title;mmUrl=playlistUrl;mmPlaying=true;mmPaused=false;
+  if(mmUiRefresh!=null)mmUiRefresh.run();
+  refreshPodTile();startMmTick();
+  final String[] plUrl={playlistUrl};
+  new Thread(()->{
+   android.media.MediaCodec codec=null;android.media.AudioTrack track=null;
+   long pcm=0;long started=System.currentTimeMillis();long ptsUs=0;
+   int[] rates={96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350};
+   Set<String> seen=new HashSet<>();boolean firstPoll=true;
+   int emptyPolls=0;
+   try{
+    while(gen==mmGen&&mmPlaying){
+     if(pcm==0&&System.currentTimeMillis()-started>15000)
+      throw new Exception("no audio 15s");
+     String pl=mmHttp(plUrl[0],"GET","",null);
+     if(pl.isEmpty()){Thread.sleep(1500);continue;}
+     // master playlist? follow first variant
+     if(pl.contains("#EXT-X-STREAM-INF")){
+      for(String line:pl.split("\\r?\\n")){
+       String u=line.trim();
+       if(!u.isEmpty()&&!u.startsWith("#")){
+        plUrl[0]=new URL(new URL(plUrl[0]),u).toString();break;}
+      }
+      continue;
+     }
+     List<String> segs=new ArrayList<>();
+     for(String line:pl.split("\\r?\\n")){
+      String u=line.trim();
+      if(u.isEmpty()||u.startsWith("#"))continue;
+      segs.add(new URL(new URL(plUrl[0]),u).toString());
+     }
+     if(firstPoll){
+      // start near live edge: last 2 segments only
+      for(int i=0;i<Math.max(0,segs.size()-2);i++)seen.add(segs.get(i));
+      firstPoll=false;
+     }
+     boolean gotNew=false;
+     for(String seg:segs){
+      if(gen!=mmGen||!mmPlaying)break;
+      if(seen.contains(seg))continue;
+      seen.add(seg);gotNew=true;
+      byte[] data=mmFetchBytes(seg);
+      if(data==null||data.length==0)continue;
+      if(data.length>=188&&data[0]==0x47)data=mmTsToAdts(data);
+      int pos=0;
+      while(pos+7<=data.length&&gen==mmGen&&mmPlaying){
+       if((data[pos]&0xFF)!=0xFF||(data[pos+1]&0xF6)!=0xF0){pos++;continue;}
+       int profile=((data[pos+2]>>6)&3)+1;
+       int sIdx=(data[pos+2]>>2)&15;
+       int chan=((data[pos+2]&1)<<2)|((data[pos+3]>>6)&3);
+       int frameLen=((data[pos+3]&3)<<11)|((data[pos+4]&0xFF)<<3)
+        |((data[pos+5]>>5)&7);
+       if(sIdx>=rates.length||chan==0||chan>6||frameLen<=7||frameLen>8192
+         ||pos+frameLen>data.length){pos++;continue;}
+       if(codec==null){
+        int rate=rates[sIdx];
+        android.media.MediaFormat fmt=android.media.MediaFormat
+         .createAudioFormat(android.media.MediaFormat.MIMETYPE_AUDIO_AAC,rate,chan);
+        fmt.setInteger(android.media.MediaFormat.KEY_AAC_PROFILE,profile);
+        fmt.setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE,8192);
+        fmt.setInteger("is-adts",1);
+        try{codec=android.media.MediaCodec.createByCodecName("OMX.google.aac.decoder");}
+        catch(Exception e){codec=android.media.MediaCodec
+         .createDecoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC);}
+        codec.configure(fmt,null,null,0);codec.start();
+        int chCfg=chan==1?android.media.AudioFormat.CHANNEL_OUT_MONO
+         :android.media.AudioFormat.CHANNEL_OUT_STEREO;
+        int minBuf=android.media.AudioTrack.getMinBufferSize(rate,chCfg,
+         android.media.AudioFormat.ENCODING_PCM_16BIT);
+        if(Build.VERSION.SDK_INT>=23){
+         track=new android.media.AudioTrack.Builder()
+          .setAudioAttributes(new android.media.AudioAttributes.Builder()
+           .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+           .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+          .setAudioFormat(new android.media.AudioFormat.Builder()
+           .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+           .setSampleRate(rate).setChannelMask(chCfg).build())
+          .setBufferSizeInBytes(Math.max(minBuf,rate*2))
+          .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
+        }else{
+         track=new android.media.AudioTrack(android.media.AudioManager.STREAM_MUSIC,
+          rate,chCfg,android.media.AudioFormat.ENCODING_PCM_16BIT,
+          Math.max(minBuf,rate*2),android.media.AudioTrack.MODE_STREAM);
+        }
+        mmTrack=track;track.setVolume(1.0f);
+        if(!mmPaused)track.play();
+       }
+       boolean queued=false;
+       for(int tries=0;tries<8&&!queued&&gen==mmGen;tries++){
+        int inIdx=codec.dequeueInputBuffer(50000);
+        if(inIdx>=0){
+         java.nio.ByteBuffer ib=codec.getInputBuffer(inIdx);
+         ib.clear();ib.put(data,pos,frameLen);
+         codec.queueInputBuffer(inIdx,0,frameLen,ptsUs,0);
+         ptsUs+=1024L*1000000L/rates[sIdx];queued=true;
+        }else pcm+=drainMm(codec,track,gen);
+       }
+       pcm+=drainMm(codec,track,gen);
+       pos+=frameLen;
+      }
+      if(pcm>0&&gen==mmGen)
+       runOnUiThread(()->{if(mmInfoRefresh!=null)mmInfoRefresh.run();});
+     }
+     if(pl.contains("#EXT-X-ENDLIST"))break;
+     if(!gotNew){
+      emptyPolls++;
+      if(emptyPolls>40&&pcm>0)break; // stream ended / stalled ~60s
+      Thread.sleep(1500);
+     }else emptyPolls=0;
+    }
+   }catch(Exception e){
+    if(gen==mmGen&&mmPlaying&&pcm==0){
+     runOnUiThread(()->{if(gen==mmGen){
+      Toast.makeText(this,"⚠ Το Space δεν έδωσε ήχο — δοκιμάστε ξανά",
+       Toast.LENGTH_LONG).show();mmStop();}});
+     return;
+    }
+   }finally{
+    try{if(codec!=null){codec.stop();codec.release();}}catch(Exception e){}
+    try{if(track!=null){track.pause();track.flush();track.stop();
+     track.release();}}catch(Exception e){}
+    if(mmTrack==track)mmTrack=null;
+   }
+   if(gen==mmGen&&mmPlaying&&pcm>0)
+    runOnUiThread(()->{if(gen==mmGen){
+     Toast.makeText(this,"Το Space τελείωσε",Toast.LENGTH_SHORT).show();
+     mmStop();}});
   }).start();
  }
  String mmFmtTime(int ms){
@@ -4236,6 +4617,12 @@ public class MainActivity extends Activity{
   LinearLayout root=panelRoot(title,subtitle);
   TextView info=tv("",16,true,panelMuted());info.setPadding(dp(8),dp(2),dp(8),dp(4));
   root.addView(info);mmInfoView=info;
+  android.widget.ProgressBar prog=new android.widget.ProgressBar(this,null,
+   android.R.attr.progressBarStyleHorizontal);
+  prog.setMax(1000);prog.setVisibility(View.GONE);
+  LinearLayout.LayoutParams prp=new LinearLayout.LayoutParams(-1,dp(8));
+  prp.setMargins(dp(10),0,dp(10),dp(6));root.addView(prog,prp);
+  mmProgress=prog;
   HorizontalScrollView chipScroll=new HorizontalScrollView(this);
   chipScroll.setHorizontalScrollBarEnabled(false);
   LinearLayout chipRow=row();chipRow.setPadding(dp(4),dp(4),dp(4),dp(6));
@@ -4295,7 +4682,19 @@ public class MainActivity extends Activity{
    paint[0].run();
   };
   mmUiRefresh=()->{if(d.isShowing())rebuild[0].run();};
-  d.setOnDismissListener(x->{if(mmInfoView==info)mmInfoView=null;mmUiRefresh=null;});
+  mmInfoRefresh=()->{
+   if(!d.isShowing())return;
+   info.setText(mmNowLabel());
+   if(mmPlaying&&mmKind.equals("pod")&&mmPlayer!=null){
+    try{int pos=mmPlayer.getCurrentPosition(),dur=mmPlayer.getDuration();
+     prog.setVisibility(View.VISIBLE);
+     prog.setProgress(dur>0?(int)(1000L*pos/dur):0);
+    }catch(Exception e){prog.setVisibility(View.GONE);}
+   }else prog.setVisibility(View.GONE);
+  };
+  mmInfoRefresh.run();
+  d.setOnDismissListener(x->{if(mmInfoView==info)mmInfoView=null;
+   mmUiRefresh=null;mmInfoRefresh=null;mmProgress=null;});
   rebuild[0].run();
   showPanelBig(d,root);
   final boolean[] okDown={false},longFired={false};
@@ -4425,9 +4824,12 @@ public class MainActivity extends Activity{
  void showPodcastPanel(){
   final boolean[] loading={true},epMode={false};
   final String[] query={""};
-  List<String> chips=Arrays.asList("🔍 Αναζήτηση","★ Δημοφιλή","⏪ 30″","⏸/▶","⏩ 30″","■");
+  List<String> chips=new ArrayList<>(Arrays.asList("🔍 Αναζήτηση","★ Δημοφιλή"));
+  for(String[] cat:mmPodCats())chips.add(cat[0]);
+  chips.addAll(Arrays.asList("⏪ 30″","⏸/▶","⏩ 30″","■"));
+  final int catCount=mmPodCats().length;
   mmPanel("🎙️ Ελληνικά Podcast",
-   "ΑΝΑΖΗΤΗΣΗ · ❤️ ΑΓΑΠΗΜΕΝΑ ΠΡΩΤΑ · ΠΑΡΑΤΕΤΑΜΕΝΟ OK: ❤️ · ◀▶ ∓30″ ΣΤΗΝ ΑΚΡΟΑΣΗ",
+   "ΚΑΤΗΓΟΡΙΕΣ · ΑΝΑΖΗΤΗΣΗ · ❤️ ΑΓΑΠΗΜΕΝΑ ΠΡΩΤΑ · ΠΑΡΑΤΕΤΑΜΕΝΟ OK: ❤️ · ◀▶ ∓30″",
    chips,
    ()->{
     List<View> rows=new ArrayList<>();
@@ -4466,19 +4868,21 @@ public class MainActivity extends Activity{
     else if(chip==1){query[0]="";epMode[0]=false;loading[0]=true;
      if(mmUiRefresh!=null)mmUiRefresh.run();
      mmLoadPods("",()->{loading[0]=false;if(mmUiRefresh!=null)mmUiRefresh.run();});}
-    else if(chip==2||chip==4){
+    else if(chip>=2&&chip<2+catCount){
+     String[] cat=mmPodCats()[chip-2];
+     query[0]=cat[0];epMode[0]=false;loading[0]=true;
+     if(mmUiRefresh!=null)mmUiRefresh.run();
+     mmLoadPodsTerms(cat[1].split("\\|"),cat[2],
+      ()->{loading[0]=false;if(mmUiRefresh!=null)mmUiRefresh.run();});}
+    else if(chip==2+catCount||chip==4+catCount){
      if(mmPlayer!=null&&mmKind.equals("pod")){
-      try{int pos=mmPlayer.getCurrentPosition()+(chip==2?-30000:30000);
+      try{int pos=mmPlayer.getCurrentPosition()
+       +(chip==2+catCount?-30000:30000);
        mmPlayer.seekTo(Math.max(0,pos));}catch(Exception e){}
-      if(mmUiRefresh!=null)mmUiRefresh.run();}
+      if(mmInfoRefresh!=null)mmInfoRefresh.run();}
     }
-    else if(chip==3){
-     if(mmPlayer!=null&&mmKind.equals("pod")){
-      if(mmPaused){mmPlayer.start();mmPaused=false;}
-      else{mmPlayer.pause();mmPaused=true;mmSavePos();}
-      if(mmUiRefresh!=null)mmUiRefresh.run();}
-    }
-    else if(chip==5)mmStop();
+    else if(chip==3+catCount)mmTogglePause();
+    else if(chip==5+catCount)mmStop();
    },
    (row,isLong)->{
     if(loading[0])return;
@@ -4486,10 +4890,8 @@ public class MainActivity extends Activity{
      if(row>=mmEps.size())return;
      String[] ep=mmEps.get(row);
      if(isLong)return;
-     if(mmPlaying&&mmKind.equals("pod")&&mmUrl.equals(ep[3])&&mmPlayer!=null){
-      if(mmPaused){mmPlayer.start();mmPaused=false;}
-      else{mmPlayer.pause();mmPaused=true;mmSavePos();}
-      if(mmUiRefresh!=null)mmUiRefresh.run();return;
+     if(mmPlaying&&mmKind.equals("pod")&&mmUrl.equals(ep[3])){
+      mmTogglePause();return;
      }
      mmPlayUrl("pod",ep[0],ep[3],mmSavedPos(ep[3]));
      return;
@@ -4517,6 +4919,47 @@ public class MainActivity extends Activity{
    });
   mmLoadPods("",()->{loading[0]=false;if(mmUiRefresh!=null)mmUiRefresh.run();});
  }
+ // v7.12 podcast tile while playing: channel artwork, episode,
+ // remaining time and pause/resume reachable by D-pad on the
+ // home screen; «Λίστα» opens the panel. Long OK = widget menu.
+ void podcastPlayingTile(){
+  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+  card.setPadding(dp(12),dp(9),dp(12),dp(9));card.setBackground(glass(false));
+  LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);
+  ImageView iv=new ImageView(this);
+  iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+  GradientDrawable ig=grad(new int[]{Color.rgb(244,114,182),Color.rgb(190,60,130)},14);
+  iv.setBackground(ig);
+  LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(44),dp(44));
+  ip.setMargins(0,0,dp(10),0);head.addView(iv,ip);
+  mmLoadImg(iv,mmArt);
+  LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+  TextView t=tv("🎙️ "+mmPodName,12,true,dark?Color.argb(225,235,244,255):fg());
+  t.setSingleLine(true);t.setEllipsize(TextUtils.TruncateAt.END);col.addView(t);
+  TextView ep=tv(mmTitle,13,false,dark?Color.argb(242,248,251,255):fg());
+  ep.setSingleLine(true);ep.setEllipsize(TextUtils.TruncateAt.END);col.addView(ep);
+  head.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+  card.addView(head);
+  podTileRemain=tv("",12,true,Color.rgb(255,209,102));
+  podTileRemain.setPadding(0,dp(5),0,dp(4));card.addView(podTileRemain);
+  LinearLayout btns=row();
+  podTilePause=panelButton(mmPaused?"▶ Συνέχεια":"⏸ Παύση",v->mmTogglePause());
+  podTilePause.setTag("pod:pause");podTilePause.setTextSize(13);
+  btns.addView(podTilePause,new LinearLayout.LayoutParams(0,dp(38),1));
+  Button listBtn=panelButton("Λίστα ›",v->showPodcastPanel());
+  listBtn.setTag("pod:list");listBtn.setTextSize(13);
+  LinearLayout.LayoutParams lbp=new LinearLayout.LayoutParams(0,dp(38),1);
+  lbp.setMargins(dp(8),0,0,0);btns.addView(listBtn,lbp);
+  card.addView(btns);
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(252),dp(104));
+  p.setMargins(dp(6),dp(4),dp(6),dp(4));widgetRow.addView(card,p);
+  card.setTag("widget:podcast");
+  card.setOnClickListener(v->{if(moveWidgetId!=null){stopWidgetMove();return;}
+   mmTogglePause();});
+  card.setOnLongClickListener(v->{widgetMenu("podcast");return true;});
+  focusFx(card,()->card.setBackground(glass(card.isFocused())));
+  updatePodTileRemain();
+ }
  String spacesWidgetBody(){
   if(mmPlaying&&mmKind.equals("space"))return "🔴 "+mmTitle+"\nΠατήστε για λίστα live";
   if(!mmSpaces.isEmpty())return mmSpaces.size()+" live τώρα\n@"+mmSpaces.get(0)[1]
@@ -4524,7 +4967,13 @@ public class MainActivity extends Activity{
   return "Ελληνικά Spaces live\nΠατήστε για σάρωση";
  }
  String podcastWidgetBody(){
-  if(mmPlaying&&mmKind.equals("pod"))return (mmPaused?"⏸ ":"🔴 ")+mmTitle;
+  if(mmPlaying&&mmKind.equals("pod")){
+   String r="";
+   try{if(mmPlayer!=null)r="\nαπομένουν "
+    +mmFmtTime(Math.max(0,mmPlayer.getDuration()-mmPlayer.getCurrentPosition()));
+   }catch(Exception e){}
+   return (mmPaused?"⏸ ":"🔴 ")+mmTitle+r;
+  }
   int favs=mmPodFavs().size();
   return favs>0?favs+" αγαπημένα podcast\nΠατήστε για επεισόδια"
    :"Ελληνικά podcast\nΑναζήτηση · αγαπημένα";
@@ -6795,7 +7244,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','63','--version-name','7.11'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','64','--version-name','7.12'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
