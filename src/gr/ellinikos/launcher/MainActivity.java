@@ -119,7 +119,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v6.8",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v6.9",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -195,7 +195,11 @@ public class MainActivity extends Activity{
   // now-playing line, favourites heart, scroll prev/next,
   // play/stop. Settings ON/OFF, default OFF.
   if(sp.getBoolean("radio66",false)){
-   radioPanel=row();radioPanel.setPadding(dp(12),dp(8),dp(12),dp(8));radioPanel.setBackground(glass(false));
+   // v6.9: vertical panel - logo+FULL station name on top (wraps,
+   // never cut by the buttons), controls in a row BELOW.
+   radioPanel=new LinearLayout(this);radioPanel.setOrientation(LinearLayout.VERTICAL);
+   radioPanel.setPadding(dp(12),dp(8),dp(12),dp(8));radioPanel.setBackground(glass(false));
+   LinearLayout radioTop=row();
    FrameLayout logoWrap=new FrameLayout(this);
    radioInitials=tv("📻",17,true,Color.argb(235,220,235,255));radioInitials.setGravity(Gravity.CENTER);
    GradientDrawable rlg=new GradientDrawable();rlg.setColor(Color.argb(190,24,36,56));rlg.setCornerRadius(dp(10));
@@ -207,18 +211,19 @@ public class MainActivity extends Activity{
     public void getOutline(View v,android.graphics.Outline o){
      o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(10));}});
    logoWrap.addView(radioLogo,new FrameLayout.LayoutParams(-1,-1));
-   radioPanel.addView(logoWrap,new LinearLayout.LayoutParams(dp(46),dp(46)));
+   radioTop.addView(logoWrap,new LinearLayout.LayoutParams(dp(46),dp(46)));
    LinearLayout rtxt=new LinearLayout(this);rtxt.setOrientation(LinearLayout.VERTICAL);
    TextView rlab=tv("📻 ΡΑΔΙΟ",10,true,dark?Color.argb(200,220,235,255):fg());rlab.setLetterSpacing(0.14f);
    rtxt.addView(rlab);
    radioName=tv("Φόρτωση σταθμών…",16,true,dark?Color.argb(245,248,251,255):fg());
-   radioName.setSingleLine(true);radioName.setEllipsize(TextUtils.TruncateAt.END);
+   radioName.setSingleLine(false);radioName.setMaxLines(2);radioName.setEllipsize(TextUtils.TruncateAt.END);
    rtxt.addView(radioName);
    radioNow=tv("",12,false,dark?Color.argb(215,190,220,250):fg());
    radioNow.setSingleLine(true);radioNow.setEllipsize(TextUtils.TruncateAt.END);
    rtxt.addView(radioNow);
    LinearLayout.LayoutParams rtp=new LinearLayout.LayoutParams(0,-2,1);rtp.setMargins(dp(10),0,dp(8),0);
-   radioPanel.addView(rtxt,rtp);
+   radioTop.addView(rtxt,rtp);
+   radioPanel.addView(radioTop);
    Button rPrev=radioBtn("◀","radio:prev",v->stepStation(-1));
    radioFavBtn=radioBtn("♡","radio:fav",v->toggleFav());
    radioPlayBtn=radioBtn(radioPlaying?"⏹":"▶","radio:play",v->toggleRadio());
@@ -226,21 +231,24 @@ public class MainActivity extends Activity{
    Button rList=radioBtn("☰","radio:list",v->showStationList());
    radioSleepBtn=radioBtn(sleepLabel(),"radio:sleep",v->showSleepMenu());
    radioSleepBtn.setTextSize(13);
-   radioPanel.addView(rPrev,new LinearLayout.LayoutParams(dp(38),dp(46)));
-   LinearLayout.LayoutParams rfp=new LinearLayout.LayoutParams(dp(38),dp(46));rfp.setMargins(dp(4),0,0,0);
-   radioPanel.addView(radioFavBtn,rfp);
-   LinearLayout.LayoutParams rpp=new LinearLayout.LayoutParams(dp(46),dp(46));rpp.setMargins(dp(4),0,dp(4),0);
-   radioPanel.addView(radioPlayBtn,rpp);
-   radioPanel.addView(rNext,new LinearLayout.LayoutParams(dp(38),dp(46)));
-   LinearLayout.LayoutParams rlp=new LinearLayout.LayoutParams(dp(38),dp(46));rlp.setMargins(dp(4),0,0,0);
-   radioPanel.addView(rList,rlp);
-   LinearLayout.LayoutParams rsp=new LinearLayout.LayoutParams(dp(48),dp(46));rsp.setMargins(dp(4),0,0,0);
-   radioPanel.addView(radioSleepBtn,rsp);
+   LinearLayout radioCtl=row();radioCtl.setGravity(Gravity.CENTER);
+   LinearLayout.LayoutParams ctlp=new LinearLayout.LayoutParams(-1,-2);ctlp.setMargins(0,dp(6),0,0);
+   radioPanel.addView(radioCtl,ctlp);
+   radioCtl.addView(rPrev,new LinearLayout.LayoutParams(dp(44),dp(42)));
+   LinearLayout.LayoutParams rfp=new LinearLayout.LayoutParams(dp(44),dp(42));rfp.setMargins(dp(6),0,0,0);
+   radioCtl.addView(radioFavBtn,rfp);
+   LinearLayout.LayoutParams rpp=new LinearLayout.LayoutParams(dp(52),dp(42));rpp.setMargins(dp(6),0,dp(6),0);
+   radioCtl.addView(radioPlayBtn,rpp);
+   radioCtl.addView(rNext,new LinearLayout.LayoutParams(dp(44),dp(42)));
+   LinearLayout.LayoutParams rlp=new LinearLayout.LayoutParams(dp(44),dp(42));rlp.setMargins(dp(6),0,0,0);
+   radioCtl.addView(rList,rlp);
+   LinearLayout.LayoutParams rsp=new LinearLayout.LayoutParams(dp(54),dp(42));rsp.setMargins(dp(6),0,0,0);
+   radioCtl.addView(radioSleepBtn,rsp);
    // v6.8: width adapts to screen so radio never overlaps broadcasts (420dp right)
    int swDp=getResources().getDisplayMetrics().widthPixels/Math.max(1,dp(1));
    int radioW=Math.max(dp(400),Math.min(dp(500),dp(swDp-420-60)));
-   FrameLayout.LayoutParams rdp=new FrameLayout.LayoutParams(radioW,dp(70));
-   rdp.gravity=Gravity.TOP|Gravity.LEFT;rdp.setMargins(dp(24),dp(158),0,0);
+   FrameLayout.LayoutParams rdp=new FrameLayout.LayoutParams(radioW,dp(126));
+   rdp.gravity=Gravity.TOP|Gravity.LEFT;rdp.setMargins(dp(24),dp(150),0,0);
    root.addView(radioPanel,rdp);
   }else radioPanel=null;
 
@@ -248,6 +256,7 @@ public class MainActivity extends Activity{
   widgetScroll=new HorizontalScrollView(this);widgetScroll.setHorizontalScrollBarEnabled(false);widgetScroll.setClipToPadding(false);
   widgetRow=row();widgetRow.setPadding(dp(6),dp(6),dp(6),dp(6));widgetScroll.addView(widgetRow);
   renderWidgets(null,false);
+  widgetScroll.post(()->widgetScroll.scrollTo(0,0));
   FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-1,dp(122));hp.gravity=Gravity.BOTTOM;hp.setMargins(dp(18),0,dp(18),dp(132));
   root.addView(widgetScroll,hp);
 
@@ -259,7 +268,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v6.8 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v6.9 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -296,7 +305,7 @@ public class MainActivity extends Activity{
   focusFx(card,()->{if(id.equals(moveWidgetId)){GradientDrawable mg=glass(true);mg.setStroke(5,Color.rgb(52,211,153));card.setBackground(mg);}else card.setBackground(glass(card.isFocused()));});
   return b;
  }
- String[] defaultWidgetOrder(){return new String[]{"news","library","sportnews","score","cal","remind","weather","note","mem"};}
+ String[] defaultWidgetOrder(){return new String[]{"library","news","sportnews","score","cal","remind","weather","note","mem"};}
  List<String> loadWidgetOrder(){
   // v3.2: a saved order is exact — a widget missing from it was
   // removed by the user (Remove) and stays removed until added back.
@@ -315,6 +324,12 @@ public class MainActivity extends Activity{
   if(!sp.getBoolean("libWidget68",false)){
    if(sp.getBoolean("library66",true)){out.remove("library");out.add(Math.min(1,out.size()),"library");saveWidgetOrder(out);}
    sp.edit().putBoolean("libWidget68",true).apply();
+  }
+  // v6.9: library FIRST card in the bar. As 2nd it sat off-screen
+  // whenever the bar was scrolled; first + scroll reset = visible.
+  if(!sp.getBoolean("libWidget69",false)){
+   if(sp.getBoolean("library66",true)){out.remove("library");out.add(0,"library");saveWidgetOrder(out);}
+   sp.edit().putBoolean("libWidget69",true).apply();
   }
   return out;
  }
@@ -353,7 +368,7 @@ public class MainActivity extends Activity{
   showList("Προσθήκη widget",names,w->{
    List<String> o=loadWidgetOrder();String id=cand.get(w);
    if(id.equals("library")){sp.edit().putBoolean("library66",true).apply();
-    o.remove(id);o.add(Math.min(1,o.size()),id);}
+    o.remove(id);o.add(0,id);}
    else if(!o.contains(id))o.add(id);
    saveWidgetOrder(o);renderWidgets(id,true);
    Toast.makeText(this,"Το widget προστέθηκε — παρατεταμένο OK για Move/Remove",Toast.LENGTH_LONG).show();
@@ -2240,7 +2255,8 @@ public class MainActivity extends Activity{
   if(radioPanel==null||stations.isEmpty())return;
   String[] st=stations.get(stationIdx);
   boolean fav=radioFavs().contains(st[0]);
-  if(radioName!=null)radioName.setText((radioPlaying?"🔴 ":"")+(fav?"❤️ ":"")+st[0]+"  ("+(stationIdx+1)+"/"+stations.size()+")");
+  if(radioName!=null){String rn=(radioPlaying?"🔴 ":"")+(fav?"❤️ ":"")+st[0]+"  ("+(stationIdx+1)+"/"+stations.size()+")";
+   radioName.setTextSize(rn.length()>34?13f:16f);radioName.setText(rn);}
   if(radioNow!=null)radioNow.setText(radioNowTitle.isEmpty()?"":"♪ "+radioNowTitle);
   if(radioPlayBtn!=null)radioPlayBtn.setText(radioPlaying?"⏹":"▶");
   if(radioFavBtn!=null)radioFavBtn.setText(fav?"❤️":"♡");
