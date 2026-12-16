@@ -134,7 +134,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.13",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.14",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -183,26 +183,26 @@ public class MainActivity extends Activity{
   LinearLayout bcPanel=new LinearLayout(this);bcPanel.setOrientation(LinearLayout.VERTICAL);
   bcPanel.setPadding(dp(16),dp(12),dp(16),dp(12));bcPanel.setBackground(glass(false));
   LinearLayout bcHead=row();
-  TextView bcBadge=tv("📺",14,true,Color.WHITE);bcBadge.setGravity(Gravity.CENTER);
+  TextView bcBadge=tv("📺",17,true,Color.WHITE);bcBadge.setGravity(Gravity.CENTER);
   GradientDrawable bcBg=grad(new int[]{lighten(accent(),24),accent(),darken(accent(),48)},18);
   bcBg.setStroke(1,Color.argb(110,255,255,255));bcBadge.setBackground(bcBg);
-  bcHead.addView(bcBadge,new LinearLayout.LayoutParams(dp(30),dp(30)));
-  TextView bcTitle=tv("ΕΠΟΜΕΝΕΣ ΜΕΤΑΔΟΣΕΙΣ",11,true,dark?Color.argb(225,235,244,255):fg());
+  bcHead.addView(bcBadge,new LinearLayout.LayoutParams(dp(36),dp(36)));
+  TextView bcTitle=tv("ΕΠΟΜΕΝΕΣ ΜΕΤΑΔΟΣΕΙΣ",14,true,dark?Color.argb(225,235,244,255):fg());
   bcTitle.setLetterSpacing(0.14f);
   LinearLayout.LayoutParams btp=new LinearLayout.LayoutParams(0,-2,1);btp.setMargins(dp(9),0,0,0);bcHead.addView(bcTitle,btp);
-  TextView bcChev=tv("›",20,false,dark?Color.argb(150,220,235,255):fg());bcHead.addView(bcChev);
+  TextView bcChev=tv("›",24,false,dark?Color.argb(150,220,235,255):fg());bcHead.addView(bcChev);
   bcPanel.addView(bcHead);
   View bcRule=new View(this);bcRule.setBackgroundColor(dark?Color.argb(52,255,255,255):Color.argb(55,20,60,110));
   LinearLayout.LayoutParams brp=new LinearLayout.LayoutParams(-1,1);brp.setMargins(0,dp(8),0,dp(7));bcPanel.addView(bcRule,brp);
-  wBroadcasts=tv(bcPlain(firstLines(fullBroadcasts,6)),11,false,dark?Color.argb(242,248,251,255):fg());
-  wBroadcasts.setText(bcColored(firstLines(fullBroadcasts,6)));wBroadcasts.setLineSpacing(2f,1.12f);wBroadcasts.setMaxLines(6);
+  wBroadcasts=tv(bcPlain(firstLines(fullBroadcasts,5)),15,false,dark?Color.argb(242,248,251,255):fg());
+  wBroadcasts.setText(bcColored(firstLines(fullBroadcasts,5)));wBroadcasts.setLineSpacing(3f,1.15f);wBroadcasts.setMaxLines(5);
   wBroadcasts.setEllipsize(android.text.TextUtils.TruncateAt.END);
   bcPanel.addView(wBroadcasts);
   bcPanel.setTag("broadcasts");
   bcPanel.setOnClickListener(v->showBroadcasts());
   focusFx(bcPanel,()->bcPanel.setBackground(glass(bcPanel.isFocused())),1.025f);
-  int bcTop=hDp<420?dp(66):dp(72);
-  FrameLayout.LayoutParams bcp=new FrameLayout.LayoutParams(dp(420),dp(164));
+  int bcTop=hDp<420?dp(88):dp(100); // v7.14: panel lower (user)
+  FrameLayout.LayoutParams bcp=new FrameLayout.LayoutParams(dp(440),dp(186));
   bcp.gravity=Gravity.TOP|Gravity.RIGHT;bcp.setMargins(0,bcTop,dp(24),0);
   root.addView(bcPanel,bcp);
 
@@ -310,7 +310,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.13 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.14 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -476,6 +476,46 @@ public class MainActivity extends Activity{
   View f=getCurrentFocus();
   return f!=null&&("widget:"+id).equals(f.getTag());
  }
+ // v7.14 (user): LIVE matches at the VERY TOP of the broadcasts
+ // panel, upcoming below. If many do not fit, the upcoming ones
+ // cycle periodically in the slots under the pinned live lines.
+ String bcWindow(){
+  String[] a=fullBroadcasts.split("\n");
+  java.util.List<String> live=new java.util.ArrayList<>();
+  java.util.List<String> up=new java.util.ArrayList<>();
+  for(String l:a){
+   if(l.trim().isEmpty())continue;
+   if(l.contains("🔴 LIVE"))live.add(l);else up.add(l);
+  }
+  if(live.size()+up.size()<=5)return firstLines(fullBroadcasts,5);
+  StringBuilder sb=new StringBuilder();
+  if(live.size()>=5){
+   // more live than fit: cycle live first, upcoming after
+   java.util.List<String> all=new java.util.ArrayList<>(live);
+   all.addAll(up);
+   int pages=(all.size()+4)/5;
+   int page=Math.floorMod(cardTick/2,pages);
+   for(int i=page*5;i<Math.min(all.size(),page*5+5);i++){
+    if(sb.length()>0)sb.append("\n");
+    sb.append(all.get(i));
+   }
+   return sb.toString();
+  }
+  for(String l:live){
+   if(sb.length()>0)sb.append("\n");
+   sb.append(l);
+  }
+  int slots=5-live.size();
+  if(!up.isEmpty()){
+   int pages=(up.size()+slots-1)/slots;
+   int page=pages<=1?0:Math.floorMod(cardTick/2,pages);
+   for(int i=page*slots;i<Math.min(up.size(),page*slots+slots);i++){
+    if(sb.length()>0)sb.append("\n");
+    sb.append(up.get(i));
+   }
+  }
+  return sb.toString();
+ }
  void startCardRotation(){
   if(cardRotOn)return;cardRotOn=true;
   cardHandler.postDelayed(new Runnable(){public void run(){
@@ -500,6 +540,13 @@ public class MainActivity extends Activity{
      if(wPodCard!=null&&!cardFocused("podcast")
        &&!(mmPlaying&&mmKind.equals("pod")))
       wPodCard.setText(bcColored(podcastWidgetBody()));
+    }
+    // v7.14: cycle broadcasts pages when they do not all fit;
+    // pause while the broadcasts panel itself is focused
+    if(wBroadcasts!=null){
+     View f=getCurrentFocus();
+     if(f==null||!"broadcasts".equals(f.getTag()))
+      wBroadcasts.setText(bcColored(bcWindow()));
     }
    }catch(Exception e){}
    cardHandler.postDelayed(this,6000);
@@ -3971,7 +4018,7 @@ public class MainActivity extends Activity{
   try{
    HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
    c.setConnectTimeout(12000);c.setReadTimeout(20000);
-   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.13");
+   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.14");
    if(headers!=null)for(Map.Entry<String,String> e:headers.entrySet())
     c.setRequestProperty(e.getKey(),e.getValue());
    if(method!=null&&method.equals("POST")){
@@ -4308,7 +4355,7 @@ public class MainActivity extends Activity{
     try{mp.setWakeMode(getApplicationContext(),
      PowerManager.PARTIAL_WAKE_LOCK);}catch(Exception e){}
     Map<String,String> ph=new HashMap<>();
-    ph.put("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.13");
+    ph.put("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.14");
     mp.setDataSource(this,Uri.parse(url),ph);
     mp.setOnErrorListener((m,w,e)->{runOnUiThread(()->{
      if(gen==mmGen){Toast.makeText(this,"⚠ Δεν έπαιξε — δοκιμάστε ξανά",
@@ -4990,7 +5037,7 @@ public class MainActivity extends Activity{
    if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache",bc).apply();
    runOnUiThread(()->{
     if(wScore!=null)wScore.setText(bcColored(firstLines(sc,3)));
-    if(wBroadcasts!=null)wBroadcasts.setText(bcColored(firstLines(bc,6)));});
+    if(wBroadcasts!=null)wBroadcasts.setText(bcColored(bcWindow()));});
   }catch(Exception e){}finally{liveRefreshing=false;}}).start();
  }
  void loadAll(){loadLibrary();loadStations();new Thread(()->{String w=weatherText(),n=newsText(),sc=scoresText(),g=googleText(),sn=sportNewsText(),bc=broadcastsText();
@@ -5002,7 +5049,7 @@ public class MainActivity extends Activity{
    if(wScore!=null)wScore.setText(bcColored(firstLines(sc,3)));
    if(wSportNews!=null)wSportNews.setText(firstLines(sn,2));
    if(wCal!=null)wCal.setText(firstLines(g,3));
-   if(wBroadcasts!=null)wBroadcasts.setText(bcColored(firstLines(bc,6)));
+   if(wBroadcasts!=null)wBroadcasts.setText(bcColored(bcWindow()));
    tickOnce();});}).start();}
  String firstLines(String s,int max){String[] a=s.split("\n");StringBuilder o=new StringBuilder();for(int i=0;i<Math.min(max,a.length);i++){if(i>0)o.append("\n");o.append(a[i]);}return o.toString();}
  String fetch(String u){try{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent",GN_UA);c.setRequestProperty("Accept","application/rss+xml,application/xml,text/xml,text/html,*/*");c.setRequestProperty("Accept-Language","el-GR,el;q=0.9");BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String l;while((l=br.readLine())!=null&&sb.length()<3000000)sb.append(l).append('\n');return sb.toString();}catch(Exception e){return "";}}
