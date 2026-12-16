@@ -123,7 +123,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.1",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.2",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -274,7 +274,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.1 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.2 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -1922,22 +1922,59 @@ public class MainActivity extends Activity{
    {"YouTube","com.google.android.youtube.tv,com.google.android.youtube","ytr"},
   };
  }
+ // v7.2 strict match for Greek services: label must BE the service
+ // (exact/starts-with) or the package must contain its specific TV
+ // token. Loose contains matched COSMOTE->Magenta app (same package,
+ // duplicate card + wrong icon) and Alpha->file manager whose
+ // package contains "alpha" (user photos 16/12).
+ ResolveInfo findProviderApp(String label){
+  String[] labelKeys,pkgKeys;
+  if(label.equals("ERTFLIX")){labelKeys=new String[]{"ertflix","ερτφλιξ"};pkgKeys=new String[]{"ertflix"};}
+  else if(label.equals("Magenta TV")){labelKeys=new String[]{"magentatv","magenta"};pkgKeys=new String[]{"magentatv"};}
+  else if(label.equals("COSMOTE TV")){labelKeys=new String[]{"cosmotetv"};pkgKeys=new String[]{"cosmotetv"};}
+  else if(label.equals("EON")){labelKeys=new String[]{"eon","eonnova","nova"};pkgKeys=new String[]{"eontv","novatv"};}
+  else if(label.equals("ANT1+")){labelKeys=new String[]{"ant1","αντ1"};pkgKeys=new String[]{"ant1"};}
+  else if(label.equals("MEGA Play")){labelKeys=new String[]{"megaplay","mega"};pkgKeys=new String[]{"megaplay","megatv"};}
+  else if(label.equals("Alpha")){labelKeys=new String[]{"alphatv","alpha"};pkgKeys=new String[]{"alphatv"};}
+  else if(label.equals("STAR")){labelKeys=new String[]{"startv","star"};pkgKeys=new String[]{"startv"};}
+  else if(label.equals("ΣΚΑΪ")){labelKeys=new String[]{"skai","σκαϊ","σκαι"};pkgKeys=new String[]{"skaitv"};}
+  else if(label.equals("OPEN")){labelKeys=new String[]{"opentv","open"};pkgKeys=new String[]{"opentv"};}
+  else return null;
+  for(ResolveInfo ri:installedApps()){
+   String n=normApp(ri.loadLabel(getPackageManager()).toString());
+   String pk=normApp(ri.activityInfo.packageName);
+   for(String k:labelKeys)if(n.equals(k))return ri;
+   for(String k:pkgKeys)if(pk.contains(k))return ri;
+  }
+  // second pass: label starts with the service name (e.g. "Alpha TV")
+  for(ResolveInfo ri:installedApps()){
+   String n=normApp(ri.loadLabel(getPackageManager()).toString());
+   for(String k:labelKeys)if(k.length()>=4&&n.startsWith(k))return ri;
+  }
+  return null;
+ }
  // returns rows {providerLabel, packageName, jwShorts} for INSTALLED only
  List<String[]> installedProviders(){
-  List<String[]> out=new ArrayList<>();
+  List<String[]> out=new ArrayList<>();Set<String> seenPkg=new HashSet<>();
   for(String[] pr:providers()){
    String foundPkg=null;
    // known package actually present (even without leanback entry)
    if(!pr[1].isEmpty())for(String pk:pr[1].split(",")){
     try{getPackageManager().getPackageInfo(pk,0);foundPkg=pk;break;}catch(Exception e){}
    }
-   if(foundPkg==null){
+   if(foundPkg==null&&pr[2].isEmpty()){
+    ResolveInfo ri=findProviderApp(pr[0]);
+    if(ri!=null)foundPkg=ri.activityInfo.packageName;
+   }
+   if(foundPkg==null&&!pr[2].isEmpty()){
     String dockLabel=pr[0].equals("Netflix")?"NETFLIX":pr[0].equals("Max")?"HBO max"
-      :pr[0].equals("Prime Video")?"prime video":pr[0].equals("EON")?"EON / Nova":pr[0];
+      :pr[0].equals("Prime Video")?"prime video":pr[0];
     ResolveInfo ri=findInstalledFor(dockLabel);
     if(ri!=null)foundPkg=ri.activityInfo.packageName;
    }
-   if(foundPkg!=null)out.add(new String[]{pr[0],foundPkg,pr[2]});
+   // one card per installed app: Magenta TV and COSMOTE TV are the
+   // same app/package on the box - keep the first, drop the twin
+   if(foundPkg!=null&&seenPkg.add(foundPkg))out.add(new String[]{pr[0],foundPkg,pr[2]});
   }
   return out;
  }
@@ -1952,24 +1989,68 @@ public class MainActivity extends Activity{
   return sb.toString();
  }
  boolean libLoading=false;
- void loadLibrary(){
-  if(libLoading||!sp.getBoolean("library66",true))return;libLoading=true;
+ boolean libHasTitles(List<String[]> items){
+  if(items==null)return false;
+  for(String[] it:items)if(it.length>6&&!it[6].equals("APP"))return true;
+  return false;
+ }
+ void saveLibCache(List<String[]> items){
+  try{JSONArray a=new JSONArray();
+   for(String[] it:items){JSONArray r=new JSONArray();for(String x:it)r.put(x==null?"":x);a.put(r);}
+   sp.edit().putString("libCache72",a.toString())
+     .putLong("libCache72At",System.currentTimeMillis()).apply();
+  }catch(Exception e){}
+ }
+ List<String[]> loadLibCache(){
+  List<String[]> out=new ArrayList<>();
+  try{JSONArray a=new JSONArray(sp.getString("libCache72","[]"));
+   for(int i=0;i<a.length();i++){JSONArray r=a.getJSONArray(i);
+    String[] it=new String[Math.max(9,r.length())];
+    for(int j=0;j<it.length;j++)it[j]=j<r.length()?r.optString(j,""):"";
+    out.add(it);}
+  }catch(Exception e){}
+  return out;
+ }
+ void loadLibrary(){loadLibrary(false);}
+ void loadLibrary(boolean force){
+  if(libLoading||!sp.getBoolean("library66",true))return;
+  // v7.2: titles are cached 3h. Reloading on every loadAll hit
+  // JustWatch rate limits (429 seen live) and the empty reply then
+  // overwrote good Netflix titles with APP-only cards (user photos:
+  // only ERTFLIX/Magenta/COSMOTE/Alpha generic cards, no Netflix).
+  if(!force&&libHasTitles(libItems)
+     &&System.currentTimeMillis()-sp.getLong("libCache72At",0)<3L*3600*1000)return;
+  libLoading=true;
+  if(!libHasTitles(libItems)){List<String[]> c=loadLibCache();if(libHasTitles(c))libItems=c;}
   new Thread(()->{
    List<String[]> provs=installedProviders();
-   List<String[]> items=new ArrayList<>(); // title,year,provider,pkg,url,poster,type,desc,score
+   List<String[]> titles=new ArrayList<>();
    List<String> shorts=new ArrayList<>();
    Map<String,String[]> byShort=new HashMap<>();
    StringBuilder pn=new StringBuilder();
    for(String[] pr:provs){if(pn.length()>0)pn.append(", ");pn.append(pr[0]);
     if(!pr[2].isEmpty())for(String sh:pr[2].split(",")){shorts.add(sh);byShort.put(sh,pr);}}
    if(!shorts.isEmpty()){
-    try{items.addAll(justWatchTitles(shorts,byShort));}catch(Exception e){}
+    for(int attempt=0;attempt<3&&titles.isEmpty();attempt++){
+     try{titles=justWatchTitles(shorts,byShort);}catch(Exception e){}
+     if(titles.isEmpty()&&attempt<2)try{Thread.sleep(2500L*(attempt+1));}catch(Exception e){}
+    }
    }
+   // source failed: keep previous/cached titles, never downgrade
+   if(titles.isEmpty()&&libHasTitles(libItems))titles=new ArrayList<>(libItems);
+   if(titles.isEmpty()){List<String[]> c=loadLibCache();if(libHasTitles(c))titles=c;}
+   // keep only title rows here; APP cards are rebuilt fresh below so
+   // stale/wrong provider cards from an old cache cannot survive
+   List<String[]> items=new ArrayList<>();
+   Set<String> provNames=new HashSet<>();for(String[] pr:provs)provNames.add(pr[0]);
+   for(String[] it:titles)if(it.length>6&&!it[6].equals("APP")&&provNames.contains(it[2]))items.add(it);
+   boolean freshTitles=!items.isEmpty();
    // Greek/local services without a JustWatch catalogue: one card
    // each, opens the installed app itself. Still installed-only.
    for(String[] pr:provs)if(pr[2].isEmpty())
     items.add(new String[]{"Νέες ταινίες & σειρές","",pr[0],pr[1],"","","APP",
      "Ταινίες και σειρές μέσα στο "+pr[0]+". Πατήστε OK για να ανοίξει η εφαρμογή.",""});
+   if(freshTitles)saveLibCache(items);
    final List<String[]> fin=items;final int nprov=provs.size();final String names=pn.toString();
    runOnUiThread(()->{libLoading=false;libItems=fin;libProvCount=nprov;libProvNames=names;
     if(wLibrary!=null)wLibrary.setText(libWidgetBody());});
@@ -1981,7 +2062,7 @@ public class MainActivity extends Activity{
   String query="query GetPopularTitles($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter, $sortBy: PopularTitlesSorting!) { popularTitles(country: $country, first: $first, filter: $filter, sortBy: $sortBy) { edges { node { objectType content(country: $country, language: $language) { title originalReleaseYear posterUrl shortDescription scoring { imdbScore } } offers(country: $country, platform: WEB) { monetizationType standardWebURL package { shortName clearName } } } } } }";
   String[] sorts={"TRENDING","POPULAR"};
   for(String sort:sorts){
-   String body="{\"operationName\":\"GetPopularTitles\",\"variables\":{\"country\":\"GR\",\"language\":\"el\",\"first\":30,"
+   String body="{\"operationName\":\"GetPopularTitles\",\"variables\":{\"country\":\"GR\",\"language\":\"el\",\"first\":24,"
     +"\"filter\":{\"packages\":["+pk+"],\"monetizationTypes\":[\"FLATRATE\",\"FREE\",\"ADS\"]},"
     +"\"sortBy\":\""+sort+"\"},\"query\":"+JSONObject.quote(query)+"}";
    String resp=httpPostJson("https://apis.justwatch.com/graphql",body);
@@ -2024,6 +2105,8 @@ public class MainActivity extends Activity{
    c.setRequestProperty("Content-Type","application/json");
    c.setRequestProperty("User-Agent","Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36");
    c.setRequestProperty("Accept-Language","el-GR,el;q=0.9");
+   c.setRequestProperty("Origin","https://www.justwatch.com");
+   c.setRequestProperty("Referer","https://www.justwatch.com/gr");
    OutputStream os=c.getOutputStream();os.write(body.getBytes("UTF-8"));os.close();
    InputStream in=c.getResponseCode()>=400?c.getErrorStream():c.getInputStream();
    if(in==null)return "";
@@ -2034,6 +2117,7 @@ public class MainActivity extends Activity{
   }catch(Exception e){return "";}
  }
  void showLibraryPanel(){
+  if(!libHasTitles(libItems))loadLibrary(true);
   Dialog d=glassDialog();
   LinearLayout root=panelRoot("🎬 Βιβλιοθήκη",
    "ΝΕΕΣ ΤΑΙΝΙΕΣ/ΣΕΙΡΕΣ ΜΟΝΟ ΑΠΟ ΕΓΚΑΤΕΣΤΗΜΕΝΕΣ ΕΦΑΡΜΟΓΕΣ · ▲▼ ΕΠΙΛΟΓΗ · OK ΑΝΟΙΓΜΑ ΣΤΗΝ ΕΦΑΡΜΟΓΗ");
@@ -2048,7 +2132,7 @@ public class MainActivity extends Activity{
   if(libItems==null||libItems.isEmpty()){
    TextView t=tv(libProvCount==0
      ?"Δεν βρέθηκε εγκατεστημένη εφαρμογή ταινιών/σειρών (Netflix, Disney+, ERTFLIX, Magenta TV κ.λπ.)."
-     :"Η πηγή τίτλων δεν απάντησε τώρα. Κλείστε και ξανανοίξτε σε λίγο, ή ανοίξτε την εφαρμογή από τη μπάρα.",
+     :"Φόρτωση τίτλων… Κλείστε και ξανανοίξτε σε λίγα δευτερόλεπτα.",
      19,false,panelFg());
    t.setPadding(8,16,8,16);list.addView(t);
   }else{
@@ -2413,10 +2497,19 @@ public class MainActivity extends Activity{
  }
  void radioFailed(String[] st){
   // v6.8: dead station -> drop it from the list, auto-try next (max 3)
+  // v7.2: pinned Sfera 102.2 + 80s are never dropped (stream verified
+  // live 16/12: 200 audio/aac 128k, icy-name Sfera 102.2); a transient
+  // failure retries the same station once instead of deleting it.
   stopRadioPlayerOnly();
+  boolean pinned=st[0].equals("Sfera 102.2")||st[0].startsWith("80s ·");
+  if(pinned&&radioFailStreak==0&&radioPlaying){
+   radioFailStreak++;
+   Toast.makeText(this,"«"+st[0]+"» — ξανά προσπάθεια…",Toast.LENGTH_SHORT).show();
+   playRadio();return;
+  }
   int idx=-1;
   for(int i=0;i<stations.size();i++)if(stations.get(i)[0].equals(st[0])){idx=i;break;}
-  if(idx>=0&&stations.size()>1)stations.remove(idx);
+  if(!pinned&&idx>=0&&stations.size()>1)stations.remove(idx);
   if(stationIdx>=stations.size())stationIdx=0;
   radioNowTitle="";
   radioFailStreak++;
