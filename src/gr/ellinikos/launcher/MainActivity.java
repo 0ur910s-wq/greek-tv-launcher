@@ -11,7 +11,7 @@ public class MainActivity extends Activity{
  String[] teams={"Όλες","Παναθηναϊκός","Ολυμπιακός","ΑΕΚ","ΠΑΟΚ","Άρης","ΟΦΗ","Ατρόμητος","Αστέρας Τρίπολης"};
  String[] sports={"Όλα","Ποδόσφαιρο","Μπάσκετ","Βόλεϊ"};
  LinearLayout radioPanel; TextView radioName,radioNow,radioInitials,wLibrary; ImageView radioLogo; Button radioPlayBtn,radioFavBtn,radioSleepBtn; long sleepUntilMs=0; int radioFailStreak=0; boolean nowLoop=false; Handler sleepHandler=new Handler(Looper.getMainLooper()); Runnable sleepRun=null;
- String radioNowTitle=""; int radioGen=0,libProvCount=0; String libProvNames="";
+ String radioNowTitle=""; int radioGen=0,radioPlayGen=0,libProvCount=0; String libProvNames="";
  android.media.MediaPlayer radioPlayer=null; boolean radioPlaying=false; int stationIdx=0;
  List<String[]> stations=new ArrayList<>(),libItems=new ArrayList<>();
  LinearLayout dockView; HorizontalScrollView dockScroll; String moveId=null; long suppressLaunchUntil=0; List<ResolveInfo> appsCache=null;
@@ -59,6 +59,10 @@ public class MainActivity extends Activity{
   if(!sp.getBoolean("theme52",false)){SharedPreferences.Editor e=sp.edit();if(sp.contains("wallpaper"))e.putInt("wallpaper",Math.min(11,sp.getInt("wallpaper",0)+1));if(sp.contains("theme"))e.putInt("theme",Math.min(11,sp.getInt("theme",0)+1));e.putBoolean("theme52",true).apply();}if(!sp.getBoolean("widgets53",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:new String[]{"remind"})if(!cur.contains(x))o.add(x);for(String x:cur.split(","))if(!x.isEmpty()&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().putBoolean("widgets53",true).apply();}if(!sp.getBoolean("notvhub60",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:cur.split(","))if(!x.isEmpty()&&!x.equals("tvhub")&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().remove("tvhub_url").remove("tvhub_title").remove("tvhub_pos").remove("tvhub_dur").remove("tvhub_history").putBoolean("notvhub60",true).apply();}if(!sp.getBoolean("noradio61",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:cur.split(","))if(!x.isEmpty()&&!x.equals("radio")&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().remove("radio_last").putBoolean("noradio61",true).apply();}
   fullBroadcasts=sp.getString("broadcastcache","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();}
  boolean lastNotifAccess=false;boolean notifAccessInit=false;
+ // v7.0: radio is a home-screen player - opening any app (or
+ // leaving home) stops it automatically. Internal dialogs do
+ // not pause the activity, so menus/panels keep it playing.
+ protected void onPause(){super.onPause();if(radioPlaying)stopRadio();}
  protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);if(clock!=null)tickOnce();
   boolean na=notifAccessEnabled();
   if(notifAccessInit&&na!=lastNotifAccess){Toast.makeText(this,na?"Email ειδοποιήσεις ενεργές ✓":"Email ειδοποιήσεις ανενεργές",Toast.LENGTH_LONG).show();loadAll();}
@@ -119,7 +123,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v6.9",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.0",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -268,7 +272,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v6.9 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.0 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -310,27 +314,23 @@ public class MainActivity extends Activity{
   // v3.2: a saved order is exact — a widget missing from it was
   // removed by the user (Remove) and stays removed until added back.
   List<String> known=Arrays.asList(defaultWidgetOrder());List<String> out=new ArrayList<>();
-  if(!sp.contains("widgetorder")){out.addAll(known);return out;}
-  String raw=sp.getString("widgetorder","");
-  if(raw!=null&&!raw.isEmpty())for(String id:raw.split(","))if(known.contains(id)&&!out.contains(id))out.add(id);
-  // v6.7 one-time: library joins the bar (after news) unless the
-  // user later removes it like any widget.
-  if(!sp.getBoolean("libWidget67",false)){
-   if(sp.getBoolean("library66",true)&&!out.contains("library"))out.add(Math.min(1,out.size()),"library");
-   sp.edit().putBoolean("libWidget67",true).apply();saveWidgetOrder(out);
+  if(!sp.contains("widgetorder"))out.addAll(known);
+  else{
+   String raw=sp.getString("widgetorder","");
+   if(raw!=null&&!raw.isEmpty())for(String id:raw.split(","))if(known.contains(id)&&!out.contains(id))out.add(id);
+   if(out.isEmpty())out.addAll(known);
   }
-  // v6.8: library was added at the far end of the bar (off-screen).
-  // One-time: move it to 2nd place so it is visible in the bar.
-  if(!sp.getBoolean("libWidget68",false)){
-   if(sp.getBoolean("library66",true)){out.remove("library");out.add(Math.min(1,out.size()),"library");saveWidgetOrder(out);}
-   sp.edit().putBoolean("libWidget68",true).apply();
-  }
-  // v6.9: library FIRST card in the bar. As 2nd it sat off-screen
-  // whenever the bar was scrolled; first + scroll reset = visible.
-  if(!sp.getBoolean("libWidget69",false)){
-   if(sp.getBoolean("library66",true)){out.remove("library");out.add(0,"library");saveWidgetOrder(out);}
-   sp.edit().putBoolean("libWidget69",true).apply();
-  }
+  // v7.0: library TRULY first + visible. The v6.7-v6.9 one-time
+  // flags could already be set while library66 was OFF or library
+  // was missing from the saved order, so it never appeared (user
+  // screenshot v6.9: weather first, no library). Force ON once,
+  // then pin it first on EVERY load while ON - no flag, no saved
+  // order and no scroll position can hide it. Removing the widget
+  // or Settings OFF still hides it (removeWidget sets library66
+  // false), and Add/Settings ON brings it back first.
+  if(!sp.getBoolean("libWidget70",false))
+   sp.edit().putBoolean("library66",true).putBoolean("libWidget70",true).apply();
+  if(sp.getBoolean("library66",true)){out.remove("library");out.add(0,"library");}
   return out;
  }
  String widgetName(String id){
@@ -353,6 +353,7 @@ public class MainActivity extends Activity{
   });
  }
  void removeWidget(String id){
+  if(id.equals("library"))sp.edit().putBoolean("library66",false).apply();
   List<String> order=loadWidgetOrder();int i=order.indexOf(id);
   order.remove(id);saveWidgetOrder(order);
   if(id.equals(moveWidgetId))moveWidgetId=null;
@@ -403,6 +404,7 @@ public class MainActivity extends Activity{
   addCard.setOnClickListener(v->{if(moveWidgetId!=null){stopWidgetMove();return;}addWidgetDialog();});
   addCard.setOnLongClickListener(v->{addWidgetDialog();return true;});
   focusFx(addCard,()->addCard.setBackground(glass(addCard.isFocused())));
+  if(focusId==null&&widgetScroll!=null)widgetScroll.post(()->widgetScroll.scrollTo(0,0));
   if(focus&&focusId!=null){
    for(int i=0;i<widgetRow.getChildCount();i++){
     final View f=widgetRow.getChildAt(i);
@@ -1443,7 +1445,7 @@ public class MainActivity extends Activity{
  String memText(){try{ActivityManager am=(ActivityManager)getSystemService(ACTIVITY_SERVICE);ActivityManager.MemoryInfo mi=new ActivityManager.MemoryInfo();am.getMemoryInfo(mi);
   long used=mi.totalMem-mi.availMem;int pct=(int)(used*100/Math.max(1,mi.totalMem));
   return pct+"%  •  "+(used/1048576)+" MB / "+(mi.totalMem/1048576)+" MB";}catch(Exception e){return "—";}}
- void openUrl(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(this,"Δεν βρέθηκε browser για άνοιγμα",Toast.LENGTH_LONG).show();}}
+ void openUrl(String url){stopRadio();try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(this,"Δεν βρέθηκε browser για άνοιγμα",Toast.LENGTH_LONG).show();}}
  String cityName(){return cities[sp.getInt("city",0)][0];} String team(){return sp.getString("team","Όλες");} String sport(){return sp.getString("sport","Όλα");}
 
  JSONArray defaultDock(){
@@ -1519,7 +1521,7 @@ public class MainActivity extends Activity{
   // right after the add dialog closes is ignored for 2 seconds.
   if(System.currentTimeMillis()<suppressLaunchUntil)return;
   Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(p);if(i==null)i=getPackageManager().getLaunchIntentForPackage(p);
-  if(i!=null)startActivity(i);else Toast.makeText(this,"Η εφαρμογή δεν ανοίγει",Toast.LENGTH_SHORT).show();}
+  if(i!=null){stopRadio();startActivity(i);}else Toast.makeText(this,"Η εφαρμογή δεν ανοίγει",Toast.LENGTH_SHORT).show();}
  void renderDock(final int focusIdx){
   if(dockView==null)return;
   dockView.removeAllViews();
@@ -2091,6 +2093,7 @@ public class MainActivity extends Activity{
   }catch(Exception e){}}).start();
  }
  void openLibraryItem(String[] it){
+  stopRadio();
   // deep link straight to the title inside its own app
   if(it[4]!=null&&!it[4].isEmpty()){
    try{
@@ -2340,7 +2343,7 @@ public class MainActivity extends Activity{
   stopRadioPlayerOnly();
   final String[] st=stations.get(stationIdx);
   sp.edit().putString("radioLast",st[0]).apply();
-  radioPlaying=true;updateRadioUi();fetchNowPlaying(st);
+  radioPlaying=true;final int playGen=++radioPlayGen;updateRadioUi();fetchNowPlaying(st);
   Toast.makeText(this,"📻 "+st[0],Toast.LENGTH_SHORT).show();
   new Thread(()->{
    try{
@@ -2349,7 +2352,7 @@ public class MainActivity extends Activity{
     mp.setDataSource(st[1]);
     mp.setOnErrorListener((m,w,e)->{runOnUiThread(()->radioFailed(st));return true;});
     mp.prepare();mp.start();radioFailStreak=0;
-    synchronized(this){if(radioPlaying)radioPlayer=mp;else{try{mp.release();}catch(Exception e){}}}
+    synchronized(this){if(radioPlaying&&playGen==radioPlayGen)radioPlayer=mp;else{try{mp.stop();}catch(Exception e){}try{mp.release();}catch(Exception e){}}}
    }catch(Exception e){
     runOnUiThread(()->radioFailed(st));
    }
@@ -2378,7 +2381,7 @@ public class MainActivity extends Activity{
    Toast.makeText(this,"Ο σταθμός δεν απάντησε — δοκιμάστε επόμενο ▶|",Toast.LENGTH_LONG).show();
   }
  }
- void stopRadio(){radioPlaying=false;stopRadioPlayerOnly();
+ void stopRadio(){radioPlaying=false;radioPlayGen++;stopRadioPlayerOnly();
   if(sleepRun!=null&&sleepUntilMs>0&&System.currentTimeMillis()<sleepUntilMs){
    // manual stop cancels a pending sleep timer
    sleepHandler.removeCallbacks(sleepRun);sleepRun=null;sleepUntilMs=0;}
