@@ -4,7 +4,7 @@ import java.io.*;import java.net.*;import java.text.*;import java.util.*;import 
 public class MainActivity extends Activity{
  SharedPreferences sp; boolean dark=true;
  TextView clock,clockSec,clockWeather,topLine,topClock,wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wRemind;
- LinearLayout bcLines; TextView[] bcLineViews=new TextView[5]; // v7.19 one marquee line per match
+ LinearLayout bcLines; LinearLayout[] bcRowViews=new LinearLayout[5]; TextView[] bcIconViews=new TextView[5]; TextView[] bcTeamViews=new TextView[5]; TextView[] bcRestViews=new TextView[5]; // v7.20 small TV icon + fixed teams + marquee rest
  List<NewsItem> newsList=new ArrayList<>(),sportList=new ArrayList<>(),scoreList=new ArrayList<>();
  List<BcItem> bcList=new ArrayList<>();
  String fullNews="Φόρτωση…",fullScores="Φόρτωση…",fullGoogle="Φόρτωση…",fullWeather="Φόρτωση…",fullSportNews="Φόρτωση…",fullBroadcasts="Φόρτωση μεταδόσεων…";
@@ -135,7 +135,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.19",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.20",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(22);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -195,15 +195,27 @@ public class MainActivity extends Activity{
   bcPanel.addView(bcHead);
   View bcRule=new View(this);bcRule.setBackgroundColor(dark?Color.argb(52,255,255,255):Color.argb(55,20,60,110));
   LinearLayout.LayoutParams brp=new LinearLayout.LayoutParams(-1,1);brp.setMargins(0,dp(8),0,dp(7));bcPanel.addView(bcRule,brp);
-  // v7.19 (user): each match on ONE line; if the line is long
-  // it marquee-scrolls horizontally instead of wrapping.
+  // v7.20 (user): each match on ONE line - very small TV icon
+  // for live (no red dot / LIVE word), TEAMS first and FIXED,
+  // the rest (minute/score/channel, or time/channel) in the
+  // remaining space, marquee-scrolling only if it does not fit.
   bcLines=new LinearLayout(this);bcLines.setOrientation(LinearLayout.VERTICAL);
-  for(int i=0;i<bcLineViews.length;i++){
-   TextView bl=tv("",15,false,dark?Color.argb(242,248,251,255):fg());
-   bl.setGravity(Gravity.CENTER_VERTICAL);
-   makeMarquee(bl); // singleLine + MARQUEE + repeat -1 + selected
-   bcLineViews[i]=bl;
-   bcLines.addView(bl,new LinearLayout.LayoutParams(-1,dp(22)));
+  for(int i=0;i<bcRowViews.length;i++){
+   LinearLayout brow=row();brow.setGravity(Gravity.CENTER_VERTICAL);
+   TextView bic=tv("",11,false,Color.WHITE);bic.setGravity(Gravity.CENTER);
+   bic.setSingleLine(true);
+   brow.addView(bic,new LinearLayout.LayoutParams(dp(20),dp(22)));
+   TextView bt=tv("",15,true,dark?Color.argb(242,248,251,255):fg());
+   bt.setGravity(Gravity.CENTER_VERTICAL);bt.setSingleLine(true);
+   bt.setEllipsize(TextUtils.TruncateAt.END);bt.setMaxWidth(dp(262));
+   LinearLayout.LayoutParams btp2=new LinearLayout.LayoutParams(-2,dp(22));
+   btp2.setMargins(0,0,dp(7),0);brow.addView(bt,btp2);
+   TextView br=tv("",13,false,dark?Color.argb(205,220,235,255):fg());
+   br.setGravity(Gravity.CENTER_VERTICAL);
+   makeMarquee(br); // singleLine + MARQUEE + repeat -1 + selected
+   brow.addView(br,new LinearLayout.LayoutParams(0,dp(22),1));
+   bcIconViews[i]=bic;bcTeamViews[i]=bt;bcRestViews[i]=br;bcRowViews[i]=brow;
+   bcLines.addView(brow,new LinearLayout.LayoutParams(-1,dp(22)));
   }
   bcPanel.addView(bcLines);
   updateBcPanel();
@@ -319,7 +331,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.19 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.20 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -574,20 +586,31 @@ public class MainActivity extends Activity{
   return sb.length()>0?sb.toString():(fullBroadcasts.startsWith("Φόρτωση")?firstLines(fullBroadcasts,5):"Κανένας αγώνας τώρα");
  }
  void updateBcPanel(){
-  if(bcLineViews==null||bcLineViews[0]==null)return;
+  if(bcRowViews==null||bcRowViews[0]==null)return;
   String[] a=bcWindow().split("\n");
-  for(int i=0;i<bcLineViews.length;i++){
-   TextView bl=bcLineViews[i];if(bl==null)continue;
+  for(int i=0;i<bcRowViews.length;i++){
+   LinearLayout brow=bcRowViews[i];if(brow==null)continue;
    if(i<a.length&&!a[i].trim().isEmpty()){
-    bl.setVisibility(View.VISIBLE);
-    bl.setText(bcColored(a[i]));
-    bl.setSelected(true); // (re)start marquee for long lines
+    brow.setVisibility(View.VISIBLE);
+    String line=a[i];
+    boolean live=line.contains("🔴 LIVE")||line.contains("🔴 LIVE");
+    int sep=line.lastIndexOf(" \u00b7 ");
+    String teams=sep>=0?line.substring(sep+3).trim():bcPlain(line).trim();
+    String rest=sep>=0?line.substring(0,sep).trim():"";
+    // v7.20: no red dot / LIVE word on the panel - small TV icon
+    rest=rest.replace("🔴 LIVE","").replace("🔴","").trim();
+    if(bcIconViews[i]!=null)bcIconViews[i].setText(live?"📺":"");
+    if(bcTeamViews[i]!=null)bcTeamViews[i].setText(teams);
+    if(bcRestViews[i]!=null){bcRestViews[i].setText(bcColored(rest));bcRestViews[i].setSelected(true);}
    }else{
-    bl.setText("");bl.setVisibility(View.GONE);
+    if(bcIconViews[i]!=null)bcIconViews[i].setText("");
+    if(bcTeamViews[i]!=null)bcTeamViews[i].setText("");
+    if(bcRestViews[i]!=null)bcRestViews[i].setText("");
+    brow.setVisibility(View.GONE);
    }
   }
   if(bcLines!=null)bcLines.post(()->{
-   for(TextView bl:bcLineViews)if(bl!=null&&bl.getVisibility()==View.VISIBLE)bl.setSelected(true);});
+   for(TextView br:bcRestViews)if(br!=null)br.setSelected(true);});
  }
  void startCardRotation(){
   if(cardRotOn)return;cardRotOn=true;
