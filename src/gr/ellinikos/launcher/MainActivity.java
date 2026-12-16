@@ -11,7 +11,8 @@ public class MainActivity extends Activity{
  String[] teams={"Όλες","Παναθηναϊκός","Ολυμπιακός","ΑΕΚ","ΠΑΟΚ","Άρης","ΟΦΗ","Ατρόμητος","Αστέρας Τρίπολης"};
  String[] sports={"Όλα","Ποδόσφαιρο","Μπάσκετ","Βόλεϊ"};
  LinearLayout radioPanel; TextView radioName,radioNow,radioDiagView,radioInitials,wLibrary; ImageView radioLogo; Button radioPlayBtn,radioFavBtn,radioSleepBtn; long sleepUntilMs=0; int radioFailStreak=0; boolean nowLoop=false; Handler sleepHandler=new Handler(Looper.getMainLooper()); Runnable sleepRun=null;
- String radioNowTitle="",radioDiag=""; int radioGen=0,radioPlayGen=0,libProvCount=0; String libProvNames=""; List<String[]> libProviders=new ArrayList<>();
+ String radioNowTitle="",radioDiag=""; int radioGen=0,radioPlayGen=0,libProvCount=0;
+ Handler radioPulseHandler=new Handler(Looper.getMainLooper()); Runnable radioPulseRun=null; boolean radioPulseDim=false; String libProvNames=""; List<String[]> libProviders=new ArrayList<>();
  android.media.MediaPlayer radioPlayer=null; boolean radioPlaying=false; int stationIdx=0;
  volatile ServerSocket proxyServer=null; volatile Socket proxyClient=null; volatile HttpURLConnection proxyUp=null;
  volatile boolean aacStop=false; volatile HttpURLConnection aacConn=null; volatile android.media.AudioTrack aacTrack=null;
@@ -125,7 +126,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.6",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.7",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -226,8 +227,12 @@ public class MainActivity extends Activity{
    radioName=tv("Φόρτωση σταθμών…",16,true,dark?Color.argb(245,248,251,255):fg());
    radioName.setSingleLine(false);radioName.setMaxLines(2);radioName.setEllipsize(TextUtils.TruncateAt.END);
    rtxt.addView(radioName);
-   radioNow=tv("",12,false,dark?Color.argb(215,190,220,250):fg());
-   radioNow.setSingleLine(true);radioNow.setEllipsize(TextUtils.TruncateAt.END);
+   // v7.7: song title BOLD + LARGER + gentle pulse (user 16/12).
+   // 2 lines always reserved so the panel never jumps when a
+   // title appears/changes; long titles wrap then ellipsize.
+   radioNow=tv("",15,true,dark?Color.argb(238,208,232,255):fg());
+   radioNow.setSingleLine(false);radioNow.setMinLines(2);radioNow.setMaxLines(2);
+   radioNow.setEllipsize(TextUtils.TruncateAt.END);
    rtxt.addView(radioNow);
    // v7.6: diagnostics on their OWN tiny line - they must never
    // replace the now-playing song title (user priority 16/12).
@@ -282,7 +287,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.6 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.7 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -3158,6 +3163,30 @@ public class MainActivity extends Activity{
   }
   return sb.length()==0?"📻":sb.toString();
  }
+ // v7.7 gentle blink: soft alpha pulse 1.0 <-> 0.55 over ~1s
+ // each way (eye-friendly, no harsh flashing). Runs only while
+ // a title is shown AND radio is playing; stops and resets to
+ // full alpha when the title empties, station changes (title
+ // cleared) or radio stops.
+ void updateRadioNowPulse(){
+  if(radioNow==null)return;
+  if(Looper.myLooper()!=Looper.getMainLooper()){radioNow.post(()->updateRadioNowPulse());return;}
+  boolean want=radioPlaying&&!radioNowTitle.isEmpty();
+  if(want&&radioPulseRun==null){
+   radioPulseDim=false;radioNow.setAlpha(1f);
+   radioPulseRun=new Runnable(){public void run(){
+    if(radioNow==null||!radioPlaying||radioNowTitle.isEmpty()){radioPulseRun=null;return;}
+    radioPulseDim=!radioPulseDim;
+    radioNow.animate().alpha(radioPulseDim?0.55f:1f).setDuration(950)
+     .setInterpolator(new DecelerateInterpolator()).start();
+    radioPulseHandler.postDelayed(this,1050);
+   }};
+   radioPulseHandler.postDelayed(radioPulseRun,350);
+  }else if(!want&&radioPulseRun!=null){
+   radioPulseHandler.removeCallbacks(radioPulseRun);radioPulseRun=null;
+   radioNow.animate().cancel();radioNow.setAlpha(1f);
+  }
+ }
  void updateRadioUi(){
   if(radioPanel==null||stations.isEmpty())return;
   String[] st=stations.get(stationIdx);
@@ -3166,6 +3195,7 @@ public class MainActivity extends Activity{
    radioName.setTextSize(rn.length()>34?13f:16f);radioName.setText(rn);}
   if(radioNow!=null)radioNow.setText(radioNowTitle.isEmpty()?""
    :(radioNowTitle.startsWith("🔴")?radioNowTitle:"♪ "+radioNowTitle));
+  updateRadioNowPulse();
   if(radioDiagView!=null){
    // hide the "παίζει" confirmation once a song title is shown
    String dg=radioDiag;
