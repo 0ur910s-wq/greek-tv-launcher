@@ -126,7 +126,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.9",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.10",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -237,10 +237,15 @@ public class MainActivity extends Activity{
    // in both white and black phases; letters bigger (18sp, user
    // could not see them well). Long titles wrap to 2 lines and the
    // pill grows with them; 2 lines reserved, no panel jump.
-   radioNow=tv("",18,true,Color.WHITE);
-   radioNow.setSingleLine(false);radioNow.setMinLines(2);radioNow.setMaxLines(2);
-   radioNow.setEllipsize(TextUtils.TruncateAt.END);
-   radioNow.setPadding(dp(12),dp(5),dp(12),dp(5));
+   // v7.10: shorter pill, title centred vertically, 20sp single
+   // line; long titles marquee-scroll instead of shrinking/cutting
+   radioNow=tv("",20,true,Color.WHITE);
+   radioNow.setSingleLine(true);radioNow.setMinLines(1);radioNow.setMaxLines(1);
+   radioNow.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+   radioNow.setMarqueeRepeatLimit(-1);
+   radioNow.setGravity(Gravity.CENTER_VERTICAL);
+   radioNow.setIncludeFontPadding(false);
+   radioNow.setPadding(dp(12),dp(3),dp(12),dp(3));
    radioNow.setShadowLayer(4f,0f,0f,Color.argb(210,235,245,255));
    rtxt.addView(radioNow,new LinearLayout.LayoutParams(-2,-2));
    // v7.6: diagnostics on their OWN tiny line - they must never
@@ -275,6 +280,7 @@ public class MainActivity extends Activity{
    // v6.8: width adapts to screen so radio never overlaps broadcasts (420dp right)
    int swDp=getResources().getDisplayMetrics().widthPixels/Math.max(1,dp(1));
    int radioW=Math.max(dp(400),Math.min(dp(500),dp(swDp-420-60)));
+   if(radioNow!=null)radioNow.setMaxWidth(Math.max(dp(220),radioW-dp(96)));
    FrameLayout.LayoutParams rdp=new FrameLayout.LayoutParams(radioW,dp(142));
    rdp.gravity=Gravity.TOP|Gravity.LEFT;rdp.setMargins(dp(24),dp(150),0,0);
    root.addView(radioPanel,rdp);
@@ -296,7 +302,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.9 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.10 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -3298,7 +3304,8 @@ public class MainActivity extends Activity{
   boolean fav=radioFavs().contains(st[0]);
   if(radioName!=null){String rn=(radioPlaying?"🔴 ":"")+(fav?"❤️ ":"")+st[0]+"  ("+(stationIdx+1)+"/"+stations.size()+")";
    radioName.setTextSize(rn.length()>34?13f:16f);radioName.setText(rn);}
-  if(radioNow!=null){radioNow.setText(radioNowTitle.isEmpty()?""
+  if(radioNow!=null){radioNow.setSelected(!radioNowTitle.isEmpty());
+   radioNow.setText(radioNowTitle.isEmpty()?""
    :(radioNowTitle.startsWith("🔴")?radioNowTitle:"♪ "+radioNowTitle));
    // v7.9 dark pill behind title, sized to the title itself;
    // light stroke + text shadow keep black phase distinct
