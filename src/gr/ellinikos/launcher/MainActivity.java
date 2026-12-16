@@ -134,7 +134,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.15",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.16",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -194,8 +194,8 @@ public class MainActivity extends Activity{
   bcPanel.addView(bcHead);
   View bcRule=new View(this);bcRule.setBackgroundColor(dark?Color.argb(52,255,255,255):Color.argb(55,20,60,110));
   LinearLayout.LayoutParams brp=new LinearLayout.LayoutParams(-1,1);brp.setMargins(0,dp(8),0,dp(7));bcPanel.addView(bcRule,brp);
-  wBroadcasts=tv(bcPlain(firstLines(fullBroadcasts,5)),15,false,dark?Color.argb(242,248,251,255):fg());
-  wBroadcasts.setText(bcColored(firstLines(fullBroadcasts,5)));wBroadcasts.setLineSpacing(3f,1.15f);wBroadcasts.setMaxLines(5);
+  wBroadcasts=tv(bcPlain(bcWindow()),15,false,dark?Color.argb(242,248,251,255):fg());
+  wBroadcasts.setText(bcColored(bcWindow()));wBroadcasts.setLineSpacing(3f,1.15f);wBroadcasts.setMaxLines(5);
   wBroadcasts.setEllipsize(android.text.TextUtils.TruncateAt.END);
   bcPanel.addView(wBroadcasts);
   bcPanel.setTag("broadcasts");
@@ -310,7 +310,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.15 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.16 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -480,41 +480,31 @@ public class MainActivity extends Activity{
  // panel, upcoming below. If many do not fit, the upcoming ones
  // cycle periodically in the slots under the pinned live lines.
  String bcWindow(){
+  // v7.16 (user): broadcasts STATIC - no auto-scroll/cycling.
+  // Live on top, upcoming below, finished never shown; the
+  // full list opens inside the panel with OK.
   String[] a=fullBroadcasts.split("\n");
   java.util.List<String> live=new java.util.ArrayList<>();
   java.util.List<String> up=new java.util.ArrayList<>();
   for(String l:a){
    if(l.trim().isEmpty())continue;
+   if(l.contains("Τελικό"))continue; // finished: excluded
    if(l.contains("🔴 LIVE"))live.add(l);else up.add(l);
   }
-  if(live.size()+up.size()<=5)return firstLines(fullBroadcasts,5);
   StringBuilder sb=new StringBuilder();
-  if(live.size()>=5){
-   // more live than fit: cycle live first, upcoming after
-   java.util.List<String> all=new java.util.ArrayList<>(live);
-   all.addAll(up);
-   int pages=(all.size()+4)/5;
-   int page=Math.floorMod(cardTick/2,pages);
-   for(int i=page*5;i<Math.min(all.size(),page*5+5);i++){
-    if(sb.length()>0)sb.append("\n");
-    sb.append(all.get(i));
-   }
-   return sb.toString();
-  }
+  int lc=0;
   for(String l:live){
+   if(lc>=5)break;lc++;
    if(sb.length()>0)sb.append("\n");
    sb.append(l);
   }
-  int slots=5-live.size();
-  if(!up.isEmpty()){
-   int pages=(up.size()+slots-1)/slots;
-   int page=pages<=1?0:Math.floorMod(cardTick/2,pages);
-   for(int i=page*slots;i<Math.min(up.size(),page*slots+slots);i++){
-    if(sb.length()>0)sb.append("\n");
-    sb.append(up.get(i));
-   }
+  int shown=live.size()>=5?5:live.size();
+  for(String l:up){
+   if(shown>=5)break;
+   if(sb.length()>0)sb.append("\n");
+   sb.append(l);shown++;
   }
-  return sb.toString();
+  return sb.length()>0?sb.toString():firstLines(fullBroadcasts,5);
  }
  void startCardRotation(){
   if(cardRotOn)return;cardRotOn=true;
@@ -542,13 +532,7 @@ public class MainActivity extends Activity{
        &&!(mmPlaying&&mmKind.equals("pod")))
       wPodCard.setText(bcColored(podcastWidgetBody()));
     }
-    // v7.14: cycle broadcasts pages when they do not all fit;
-    // pause while the broadcasts panel itself is focused
-    if(wBroadcasts!=null){
-     View f=getCurrentFocus();
-     if(f==null||!"broadcasts".equals(f.getTag()))
-      wBroadcasts.setText(bcColored(bcWindow()));
-    }
+    // v7.16: broadcasts panel is static, never cycles.
    }catch(Exception e){}
    cardHandler.postDelayed(this,6000);
   }},6000);
@@ -4490,27 +4474,14 @@ public class MainActivity extends Activity{
   refreshPodTile();
   new Thread(()->{
    try{
-    // v7.13 clean podcast path (user: sound muffles as the
-    // episode progresses, same after pause): proper media audio
-    // attributes + audio focus, no aux effects, full volume,
-    // wake mode, browser UA so hosts serve the full-bitrate file.
+    // v7.16: podcast path reverted EXACTLY to v7.12, which
+    // played fine on the Mi Box. The v7.13 "clean audio" change
+    // (audio attributes/focus/aux/wake + setDataSource with UA
+    // headers) broke playback entirely (user 16/12: toast
+    // «Δεν έπαιξε — δοκιμάστε ξανά» on Pick 'n' Popa).
     android.media.MediaPlayer mp=new android.media.MediaPlayer();
-    try{mp.setAudioAttributes(new android.media.AudioAttributes.Builder()
-     .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
-     .build());}catch(Exception e){}
-    try{android.media.AudioManager am=(android.media.AudioManager)
-     getSystemService(AUDIO_SERVICE);
-     if(am!=null)am.requestAudioFocus(null,
-      android.media.AudioManager.STREAM_MUSIC,
-      android.media.AudioManager.AUDIOFOCUS_GAIN);}catch(Exception e){}
-    try{mp.setAuxEffectSendLevel(0f);}catch(Exception e){}
-    try{mp.setVolume(1f,1f);}catch(Exception e){}
-    try{mp.setWakeMode(getApplicationContext(),
-     PowerManager.PARTIAL_WAKE_LOCK);}catch(Exception e){}
-    Map<String,String> ph=new HashMap<>();
-    ph.put("User-Agent","Mozilla/5.0 (Linux; Android TV) GreekTVLauncher/7.15");
-    mp.setDataSource(this,Uri.parse(url),ph);
+    mp.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
+    mp.setDataSource(url);
     mp.setOnErrorListener((m,w,e)->{runOnUiThread(()->{
      if(gen==mmGen){Toast.makeText(this,"⚠ Δεν έπαιξε — δοκιμάστε ξανά",
       Toast.LENGTH_LONG).show();mmStop();}});return true;});
@@ -6255,6 +6226,8 @@ public class MainActivity extends Activity{
   // ΣΠΟΡ FM TV), favourite team first, then Greek teams, then time.
   // Compact rows only: time · sport icon · channel · teams.
   attachLiveScores(items); // v4.8 live score+minute right panel
+  // v7.16 (user): finished broadcasts are never shown
+  items.removeIf(bi->bi.minute!=null&&bi.minute.contains("Τελικό"));
   try{StringBuilder bt=new StringBuilder();for(BcItem bi:items)bt.append(bi.title).append("\n");sp.edit().putString("bctitles",bt.toString()).putLong("bctitles_at",System.currentTimeMillis()).apply();}catch(Exception e){}
   // v4.8 chronological: LIVE first (by start), then upcoming by
   // start time. Favourite/Greek only tie-break same start time
