@@ -11,7 +11,7 @@ public class MainActivity extends Activity{
  String[] teams={"Όλες","Παναθηναϊκός","Ολυμπιακός","ΑΕΚ","ΠΑΟΚ","Άρης","ΟΦΗ","Ατρόμητος","Αστέρας Τρίπολης"};
  String[] sports={"Όλα","Ποδόσφαιρο","Μπάσκετ","Βόλεϊ"};
  LinearLayout radioPanel; TextView radioName,radioNow,radioInitials,wLibrary; ImageView radioLogo; Button radioPlayBtn,radioFavBtn,radioSleepBtn; long sleepUntilMs=0; int radioFailStreak=0; boolean nowLoop=false; Handler sleepHandler=new Handler(Looper.getMainLooper()); Runnable sleepRun=null;
- String radioNowTitle=""; int radioGen=0,radioPlayGen=0,libProvCount=0; String libProvNames="";
+ String radioNowTitle="",radioDiag=""; int radioGen=0,radioPlayGen=0,libProvCount=0; String libProvNames=""; List<String[]> libProviders=new ArrayList<>();
  android.media.MediaPlayer radioPlayer=null; boolean radioPlaying=false; int stationIdx=0;
  volatile boolean aacStop=false; volatile HttpURLConnection aacConn=null; volatile android.media.AudioTrack aacTrack=null;
  List<String[]> stations=new ArrayList<>(),libItems=new ArrayList<>();
@@ -124,7 +124,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.4",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.5",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -275,7 +275,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.4 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.5 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -2002,19 +2002,39 @@ public class MainActivity extends Activity{
  void saveLibCache(List<String[]> items){
   try{JSONArray a=new JSONArray();
    for(String[] it:items){JSONArray r=new JSONArray();for(String x:it)r.put(x==null?"":x);a.put(r);}
-   sp.edit().putString("libCache72",a.toString())
-     .putLong("libCache72At",System.currentTimeMillis()).apply();
+   sp.edit().putString("libCache75",a.toString())
+     .putLong("libCache75At",System.currentTimeMillis()).apply();
   }catch(Exception e){}
  }
  List<String[]> loadLibCache(){
   List<String[]> out=new ArrayList<>();
-  try{JSONArray a=new JSONArray(sp.getString("libCache72","[]"));
+  try{JSONArray a=new JSONArray(sp.getString("libCache75",sp.getString("libCache72","[]")));
    for(int i=0;i<a.length();i++){JSONArray r=a.getJSONArray(i);
     String[] it=new String[Math.max(9,r.length())];
     for(int j=0;j<it.length;j++)it[j]=j<r.length()?r.optString(j,""):"";
     out.add(it);}
   }catch(Exception e){}
   return out;
+ }
+
+ // v7.5 accent-insensitive normalisation for search/dedupe
+ String normText(String x){
+  if(x==null)return "";
+  String n=java.text.Normalizer.normalize(x,java.text.Normalizer.Form.NFD)
+   .replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);
+  return n.replace("ς","σ").trim();
+ }
+ Button filterChip(String label,boolean selected,boolean cursor){
+  Button b=new Button(this);b.setText(label);b.setTextSize(17);b.setAllCaps(false);
+  b.setTextColor(panelFg());b.setPadding(dp(14),dp(6),dp(14),dp(6));
+  b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);
+  b.setFocusable(false);b.setFocusableInTouchMode(false);
+  GradientDrawable g=selected
+   ?grad(new int[]{alpha(darken(accent(),8),235),alpha(darken(accent(),64),225)},22)
+   :grad(new int[]{Color.argb(105,40,64,110),Color.argb(90,22,40,78)},22);
+  g.setStroke(cursor?4:(selected?2:1),cursor?Color.WHITE:Color.argb(150,255,255,255));
+  b.setBackground(g);b.setScaleX(cursor?1.06f:1f);b.setScaleY(cursor?1.06f:1f);
+  return b;
  }
  void loadLibrary(){loadLibrary(false);}
  void loadLibrary(boolean force){
@@ -2024,7 +2044,7 @@ public class MainActivity extends Activity{
   // overwrote good Netflix titles with APP-only cards (user photos:
   // only ERTFLIX/Magenta/COSMOTE/Alpha generic cards, no Netflix).
   if(!force&&libHasTitles(libItems)
-     &&System.currentTimeMillis()-sp.getLong("libCache72At",0)<3L*3600*1000)return;
+     &&System.currentTimeMillis()-sp.getLong("libCache75At",0)<3L*3600*1000)return;
   libLoading=true;
   if(!libHasTitles(libItems)){List<String[]> c=loadLibCache();if(libHasTitles(c))libItems=c;}
   new Thread(()->{
@@ -2056,52 +2076,64 @@ public class MainActivity extends Activity{
     items.add(new String[]{"Νέες ταινίες & σειρές","",pr[0],pr[1],"","","APP",
      "Ταινίες και σειρές μέσα στο "+pr[0]+". Πατήστε OK για να ανοίξει η εφαρμογή.",""});
    if(freshTitles)saveLibCache(items);
-   final List<String[]> fin=items;final int nprov=provs.size();final String names=pn.toString();
-   runOnUiThread(()->{libLoading=false;libItems=fin;libProvCount=nprov;libProvNames=names;
+   final List<String[]> fin=items;final int nprov=provs.size();final String names=pn.toString();final List<String[]> fprovs=provs;
+   runOnUiThread(()->{libLoading=false;libItems=fin;libProvCount=nprov;libProvNames=names;libProviders=fprovs;
     if(wLibrary!=null)wLibrary.setText(libWidgetBody());});
   }).start();
  }
  List<String[]> justWatchTitles(List<String> shorts,Map<String,String[]> byShort)throws Exception{
+  // v7.5: separate MOVIE and SHOW queries (combined trending was
+  // almost all series: 23/24 shows live-checked 16/12), 30 each,
+  // and one row per installed provider offering the title, so the
+  // provider-icon filter never hides a title that is also on the
+  // selected app. Cache (3h) keeps this to 2 queries per refresh.
   StringBuilder pk=new StringBuilder();
   for(String sh:shorts){if(pk.length()>0)pk.append(",");pk.append(JSONObject.quote(sh));}
   String query="query GetPopularTitles($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter, $sortBy: PopularTitlesSorting!) { popularTitles(country: $country, first: $first, filter: $filter, sortBy: $sortBy) { edges { node { objectType content(country: $country, language: $language) { title originalReleaseYear posterUrl shortDescription scoring { imdbScore } } offers(country: $country, platform: WEB) { monetizationType standardWebURL package { shortName clearName } } } } } }";
-  String[] sorts={"TRENDING","POPULAR"};
-  for(String sort:sorts){
-   String body="{\"operationName\":\"GetPopularTitles\",\"variables\":{\"country\":\"GR\",\"language\":\"el\",\"first\":24,"
-    +"\"filter\":{\"packages\":["+pk+"],\"monetizationTypes\":[\"FLATRATE\",\"FREE\",\"ADS\"]},"
-    +"\"sortBy\":\""+sort+"\"},\"query\":"+JSONObject.quote(query)+"}";
-   String resp=httpPostJson("https://apis.justwatch.com/graphql",body);
-   if(resp==null||resp.isEmpty())continue;
-   JSONObject root=new JSONObject(resp);
-   if(root.has("errors"))continue;
-   JSONArray edges=root.getJSONObject("data").getJSONObject("popularTitles").getJSONArray("edges");
-   List<String[]> out=new ArrayList<>();Set<String> seen=new HashSet<>();
-   for(int i=0;i<edges.length()&&out.size()<24;i++){
-    JSONObject node=edges.getJSONObject(i).getJSONObject("node");
-    JSONObject content=node.optJSONObject("content");if(content==null)continue;
-    String title=content.optString("title","");if(title.isEmpty()||seen.contains(title))continue;
-    JSONArray offers=node.optJSONArray("offers");if(offers==null)continue;
-    String[] chosen=null;String url="";
-    for(int j=0;j<offers.length();j++){
-     JSONObject o=offers.getJSONObject(j);
-     JSONObject pack=o.optJSONObject("package");if(pack==null)continue;
-     String sh=pack.optString("shortName","");
-     if(byShort.containsKey(sh)){chosen=byShort.get(sh);url=o.optString("standardWebURL","");break;}
+  List<String[]> out=new ArrayList<>();Set<String> seen=new HashSet<>();
+  String[] types={"MOVIE","SHOW"};
+  for(String type:types){
+   boolean got=false;
+   String[] sorts={"TRENDING","POPULAR"};
+   for(String sort:sorts){
+    if(got)break;
+    String body="{\"operationName\":\"GetPopularTitles\",\"variables\":{\"country\":\"GR\",\"language\":\"el\",\"first\":30,"
+     +"\"filter\":{\"packages\":["+pk+"],\"monetizationTypes\":[\"FLATRATE\",\"FREE\",\"ADS\"],\"objectTypes\":[\""+type+"\"]},"
+     +"\"sortBy\":\""+sort+"\"},\"query\":"+JSONObject.quote(query)+"}";
+    String resp=httpPostJson("https://apis.justwatch.com/graphql",body);
+    if(resp==null||resp.isEmpty())continue;
+    JSONObject root=new JSONObject(resp);
+    if(root.has("errors"))continue;
+    JSONArray edges=root.getJSONObject("data").getJSONObject("popularTitles").getJSONArray("edges");
+    for(int i=0;i<edges.length();i++){
+     JSONObject node=edges.getJSONObject(i).getJSONObject("node");
+     JSONObject content=node.optJSONObject("content");if(content==null)continue;
+     String title=content.optString("title","");if(title.isEmpty())continue;
+     JSONArray offers=node.optJSONArray("offers");if(offers==null)continue;
+     String poster=content.optString("posterUrl","");
+     if(poster.startsWith("/"))poster="https://images.justwatch.com"+poster;
+     poster=poster.replace("{profile}","s166").replace("{format}","jpg").replace("/s718/","/s166/");
+     JSONObject scoring=content.optJSONObject("scoring");
+     double imdb=scoring==null?0:scoring.optDouble("imdbScore",0);
+     Set<String> provDone=new HashSet<>();
+     for(int j=0;j<offers.length();j++){
+      JSONObject o=offers.getJSONObject(j);
+      JSONObject pack=o.optJSONObject("package");if(pack==null)continue;
+      String sh=pack.optString("shortName","");
+      if(!byShort.containsKey(sh)||provDone.contains(sh))continue;
+      provDone.add(sh);
+      String[] chosen=byShort.get(sh);
+      String key=normText(title)+"|"+chosen[0];
+      if(seen.contains(key))continue;seen.add(key);got=true;
+      out.add(new String[]{title,String.valueOf(content.optInt("originalReleaseYear",0)).replace("0",""),
+       chosen[0],chosen[1],o.optString("standardWebURL",""),poster,
+       "SHOW".equals(node.optString("objectType",""))?"Σειρά":"Ταινία",
+       content.optString("shortDescription",""),imdb>0?String.format(Locale.US,"%.1f",imdb):""});
+     }
     }
-    if(chosen==null)continue;
-    seen.add(title);
-    String poster=content.optString("posterUrl","");
-    if(poster.startsWith("/"))poster="https://images.justwatch.com"+poster;
-    poster=poster.replace("{profile}","s166").replace("{format}","jpg").replace("/s718/","/s166/");
-    JSONObject scoring=content.optJSONObject("scoring");
-    double imdb=scoring==null?0:scoring.optDouble("imdbScore",0);
-    out.add(new String[]{title,String.valueOf(content.optInt("originalReleaseYear",0)).replace("0",""),
-     chosen[0],chosen[1],url,poster,"SHOW".equals(node.optString("objectType",""))?"Σειρά":"Ταινία",
-     content.optString("shortDescription",""),imdb>0?String.format(Locale.US,"%.1f",imdb):""});
    }
-   if(!out.isEmpty())return out;
   }
-  return new ArrayList<>();
+  return out;
  }
  String httpPostJson(String url,String body){
   try{
@@ -2125,32 +2157,120 @@ public class MainActivity extends Activity{
   if(!libHasTitles(libItems))loadLibrary(true);
   Dialog d=glassDialog();
   LinearLayout root=panelRoot("🎬 Βιβλιοθήκη",
-   "ΝΕΕΣ ΤΑΙΝΙΕΣ/ΣΕΙΡΕΣ ΜΟΝΟ ΑΠΟ ΕΓΚΑΤΕΣΤΗΜΕΝΕΣ ΕΦΑΡΜΟΓΕΣ · ▲▼ ΕΠΙΛΟΓΗ · OK ΑΝΟΙΓΜΑ ΣΤΗΝ ΕΦΑΡΜΟΓΗ");
+   "ΜΟΝΟ ΑΠΟ ΕΓΚΑΤΕΣΤΗΜΕΝΕΣ ΕΦΑΡΜΟΓΕΣ · ◀▶ ΦΙΛΤΡΑ · ▲▼ ΕΠΙΛΟΓΗ · OK ΑΝΟΙΓΜΑ");
+  // providers: installed list if known, else distinct from items
+  List<String[]> provs=new ArrayList<>();
+  if(libProviders!=null&&!libProviders.isEmpty())provs.addAll(libProviders);
+  else{Set<String> seenP=new HashSet<>();
+   for(String[] it:libItems)if(seenP.add(it[2]))provs.add(new String[]{it[2],it[3],""});}
+  final String[] typeNames={"Όλα","Ταινίες","Σειρές"};
+  final int[] selType={Math.max(0,Math.min(2,sp.getInt("libType75",0)))};
+  final String[] selProv={sp.getString("libProv75","")};
+  boolean provOk=selProv[0].isEmpty();
+  for(String[] pr:provs)if(pr[0].equals(selProv[0]))provOk=true;
+  if(!provOk)selProv[0]="";
+  final int[] zone={2},typeCur={selType[0]},provCur={0},rowCur={0};
+  for(int i=0;i<provs.size();i++)if(provs.get(i)[0].equals(selProv[0]))provCur[0]=i+1;
+  LinearLayout typeRow=row();typeRow.setPadding(dp(4),dp(6),dp(4),dp(2));
+  root.addView(typeRow);
+  HorizontalScrollView provScroll=new HorizontalScrollView(this);
+  provScroll.setHorizontalScrollBarEnabled(false);
+  LinearLayout provRow=row();provRow.setPadding(dp(4),dp(4),dp(4),dp(6));
+  provScroll.addView(provRow);root.addView(provScroll);
+  TextView info=tv("",16,true,panelMuted());info.setPadding(dp(8),dp(2),dp(8),dp(6));
+  root.addView(info);
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
   LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
-  list.setPadding(2,10,2,10);
-  List<View> selRows=new ArrayList<>();List<String[]> rows=new ArrayList<>();
-  if(libProvCount>0){
-   TextView info=tv("Εγκατεστημένες: "+libProvNames,16,false,panelMuted());
-   info.setPadding(8,6,8,14);list.addView(info);
-  }
-  if(libItems==null||libItems.isEmpty()){
-   TextView t=tv(libProvCount==0
-     ?"Δεν βρέθηκε εγκατεστημένη εφαρμογή ταινιών/σειρών (Netflix, Disney+, ERTFLIX, Magenta TV κ.λπ.)."
-     :"Φόρτωση τίτλων… Κλείστε και ξανανοίξτε σε λίγα δευτερόλεπτα.",
-     19,false,panelFg());
-   t.setPadding(8,16,8,16);list.addView(t);
-  }else{
-   for(final String[] it:libItems){
-    LinearLayout card=row();card.setGravity(Gravity.TOP);
-    card.setPadding(14,12,14,12);
+  list.setPadding(2,6,2,10);sv.addView(list);
+  root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout foot=panelFooter(d,null);root.addView(foot);
+  Button closeBtn=null;
+  for(int i=0;i<foot.getChildCount();i++)if(foot.getChildAt(i) instanceof Button)closeBtn=(Button)foot.getChildAt(i);
+  if(closeBtn!=null)closeBtn.setFocusable(false);
+  final Button fClose=closeBtn;
+  final List<View> rowViews=new ArrayList<>();final List<String[]> rows=new ArrayList<>();
+  final Runnable[] rebuild=new Runnable[1];final Runnable[] paint=new Runnable[1];
+  paint[0]=()->{
+   // type chips
+   typeRow.removeAllViews();
+   for(int i=0;i<3;i++){
+    Button c=filterChip((i==0?"🎬 ":"")+typeNames[i],selType[0]==i,zone[0]==0&&typeCur[0]==i);
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(44));
+    cp.setMargins(0,0,dp(10),0);typeRow.addView(c,cp);
+   }
+   // provider icons (small, real app icons - no text labels)
+   provRow.removeAllViews();
+   for(int i=0;i<=provs.size();i++){
+    boolean all=i==0;String pname=all?"":provs.get(i-1)[0];
+    boolean selected=all?selProv[0].isEmpty():selProv[0].equals(pname);
+    boolean cursor=zone[0]==1&&provCur[0]==i;
+    LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+    box.setGravity(Gravity.CENTER);box.setContentDescription(all?"Όλες οι εφαρμογές":pname);
+    GradientDrawable g=selected
+     ?grad(new int[]{alpha(darken(accent(),8),235),alpha(darken(accent(),64),225)},20)
+     :grad(new int[]{Color.argb(105,40,64,110),Color.argb(90,22,40,78)},20);
+    g.setStroke(cursor?4:(selected?2:1),cursor?Color.WHITE:Color.argb(150,255,255,255));
+    box.setBackground(g);box.setScaleX(cursor?1.08f:1f);box.setScaleY(cursor?1.08f:1f);
+    if(all){TextView t=tv("🎬",24,false,panelFg());t.setGravity(Gravity.CENTER);box.addView(t);}
+    else{
+     ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+     try{iv.setImageDrawable(getPackageManager().getApplicationIcon(provs.get(i-1)[1]));}
+     catch(Exception e){iv.setImageDrawable(null);}
+     box.addView(iv,new LinearLayout.LayoutParams(dp(42),dp(42)));
+    }
+    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(62),dp(58));
+    bp.setMargins(0,0,dp(10),0);provRow.addView(box,bp);
+    if(cursor){final View fb=box;provScroll.post(()->provScroll.smoothScrollTo(Math.max(0,fb.getLeft()-dp(30)),0));}
+   }
+   for(int i=0;i<rowViews.size();i++){
+    View r=rowViews.get(i);boolean on=zone[0]==2&&i==rowCur[0];
+    GradientDrawable g=on?(dark?grad(new int[]{alpha(darken(accent(),16),230),alpha(darken(accent(),74),220)},24)
+     :grad(new int[]{Color.argb(250,255,255,255),Color.argb(240,214,234,255)},24))
+     :grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
+    g.setStroke(on?3:0,Color.WHITE);r.setBackground(g);
+    r.setScaleX(on?1.015f:1f);r.setScaleY(on?1.015f:1f);
+    if(on){final View fr=r;sv.post(()->sv.smoothScrollTo(0,Math.max(0,fr.getTop()-dp(10))));}
+   }
+   if(fClose!=null){
+    boolean on=zone[0]==3;
+    GradientDrawable g=dark?grad(new int[]{on?alpha(darken(accent(),16),230):Color.argb(120,52,84,140),
+     on?Color.argb(220,38,88,170):Color.argb(105,24,48,92)},24)
+     :grad(new int[]{Color.argb(235,255,255,255),Color.argb(220,224,238,255)},24);
+    g.setStroke(on?3:1,on?Color.WHITE:Color.argb(95,255,255,255));fClose.setBackground(g);
+   }
+  };
+  rebuild[0]=()->{
+   rows.clear();rowViews.clear();list.removeAllViews();
+   Set<String> seenTitle=new HashSet<>();
+   for(String[] it:libItems){
+    boolean isApp=it[6].equals("APP");
+    // APP cards (Greek services, no catalogue): only under Όλα type
+    if(selType[0]==1&&!it[6].equals("Ταινία"))continue;
+    if(selType[0]==2&&!it[6].equals("Σειρά"))continue;
+    if(!selProv[0].isEmpty()&&!it[2].equals(selProv[0]))continue;
+    if(selProv[0].isEmpty()&&!isApp&&!seenTitle.add(normText(it[0])+"|"+it[6]))continue;
+    rows.add(it);
+   }
+   if(rowCur[0]>=rows.size())rowCur[0]=Math.max(0,rows.size()-1);
+   info.setText((selProv[0].isEmpty()?"Όλες οι εφαρμογές":selProv[0])+" · "+typeNames[selType[0]]
+    +" · "+rows.size()+" τίτλοι"
+    +(libProvCount>0?"  ·  Εγκατεστημένες: "+libProvNames:""));
+   if(rows.isEmpty()){
+    TextView t=tv(libItems.isEmpty()
+      ?(libProvCount==0?"Δεν βρέθηκε εγκατεστημένη εφαρμογή ταινιών/σειρών (Netflix, Disney+, ERTFLIX, Magenta TV κ.λπ.)."
+                       :"Φόρτωση τίτλων… Κλείστε και ξανανοίξτε σε λίγα δευτερόλεπτα.")
+      :"Κανένας τίτλος με αυτά τα φίλτρα. Δοκιμάστε «Όλα» ή άλλη εφαρμογή.",19,false,panelFg());
+    t.setPadding(8,16,8,16);list.addView(t);
+   }
+   for(final String[] it:rows){
+    LinearLayout card=row();card.setGravity(Gravity.TOP);card.setPadding(14,10,14,10);
     ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
     GradientDrawable pg=new GradientDrawable();pg.setColor(Color.argb(170,18,26,40));pg.setCornerRadius(dp(10));
     poster.setBackground(pg);poster.setClipToOutline(true);
-    card.addView(poster,new LinearLayout.LayoutParams(dp(74),dp(104)));
+    card.addView(poster,new LinearLayout.LayoutParams(dp(66),dp(94)));
     LinearLayout txt=new LinearLayout(this);txt.setOrientation(LinearLayout.VERTICAL);
     LinearLayout.LayoutParams txp=new LinearLayout.LayoutParams(0,-2,1);txp.setMargins(dp(16),0,0,0);
-    TextView tt=tv(it[0],23,true,panelFg());tt.setMaxLines(2);tt.setEllipsize(TextUtils.TruncateAt.END);
+    TextView tt=tv(it[0],22,true,panelFg());tt.setMaxLines(2);tt.setEllipsize(TextUtils.TruncateAt.END);
     txt.addView(tt);
     String sub=it[2]+(it[6].equals("APP")?"":" · "+it[6])+(it[1].isEmpty()?"":" · "+it[1])
       +(it.length>8&&!it[8].isEmpty()?" · ★ IMDb "+it[8]:"");
@@ -2158,21 +2278,58 @@ public class MainActivity extends Activity{
     LinearLayout.LayoutParams stp=new LinearLayout.LayoutParams(-1,-2);stp.setMargins(0,dp(3),0,dp(5));
     txt.addView(st,stp);
     if(it.length>7&&!it[7].isEmpty()){
-     TextView desc=tv(it[7],16,false,panelMuted());
-     desc.setMaxLines(3);desc.setEllipsize(TextUtils.TruncateAt.END);desc.setLineSpacing(3f,1.16f);
+     TextView desc=tv(it[7],15,false,panelMuted());
+     desc.setMaxLines(2);desc.setEllipsize(TextUtils.TruncateAt.END);desc.setLineSpacing(3f,1.16f);
      txt.addView(desc);
     }
     card.addView(txt,txp);
-    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,dp(4),0,dp(4));
-    list.addView(card,cp);selRows.add(card);rows.add(it);
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,dp(3),0,dp(3));
+    list.addView(card,cp);rowViews.add(card);
     if(!it[5].isEmpty())loadPoster(poster,it[5]);
     else{try{poster.setImageDrawable(getPackageManager().getApplicationIcon(it[3]));
      poster.setScaleType(ImageView.ScaleType.FIT_CENTER);}catch(Exception e){}}
    }
-  }
-  sv.addView(list);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout foot=panelFooter(d,null);root.addView(foot);showPanel(d,root);
-  if(!selRows.isEmpty())attachSelectable(d,sv,selRows,foot,idx->{d.dismiss();openLibraryItem(rows.get(idx));});
+   paint[0].run();
+  };
+  rebuild[0].run();
+  showPanel(d,root);
+  final boolean[] okDown={false};
+  d.setOnKeyListener((dialog,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN){
+    if(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT){
+     int dir=code==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1;
+     if(zone[0]==0)typeCur[0]=Math.max(0,Math.min(2,typeCur[0]+dir));
+     else if(zone[0]==1)provCur[0]=Math.max(0,Math.min(provs.size(),provCur[0]+dir));
+     paint[0].run();return true;
+    }
+    if(code==KeyEvent.KEYCODE_DPAD_DOWN){
+     if(zone[0]<2)zone[0]++;
+     else if(zone[0]==2){if(rowCur[0]<rows.size()-1)rowCur[0]++;else zone[0]=3;}
+     paint[0].run();return true;
+    }
+    if(code==KeyEvent.KEYCODE_DPAD_UP){
+     if(zone[0]==3)zone[0]=rows.isEmpty()?1:2;
+     else if(zone[0]==2){if(rowCur[0]>0)rowCur[0]--;else zone[0]=1;}
+     else if(zone[0]==1)zone[0]=0;
+     paint[0].run();return true;
+    }
+    if(code==KeyEvent.KEYCODE_BACK){d.dismiss();return true;}
+    if(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER){
+     if(ev.getRepeatCount()==0)okDown[0]=true;return true;
+    }
+   }
+   if(ev.getAction()==KeyEvent.ACTION_UP
+      &&(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER)&&okDown[0]){
+    okDown[0]=false;
+    if(zone[0]==0){selType[0]=typeCur[0];sp.edit().putInt("libType75",selType[0]).apply();rowCur[0]=0;rebuild[0].run();}
+    else if(zone[0]==1){selProv[0]=provCur[0]==0?"":provs.get(provCur[0]-1)[0];
+     sp.edit().putString("libProv75",selProv[0]).apply();rowCur[0]=0;rebuild[0].run();}
+    else if(zone[0]==2&&!rows.isEmpty()){String[] it=rows.get(rowCur[0]);d.dismiss();openLibraryItem(it);}
+    else if(zone[0]==3)d.dismiss();
+    return true;
+   }
+   return false;
+  });
  }
  void loadPoster(final ImageView iv,final String url){
   new Thread(()->{try{
@@ -2238,6 +2395,35 @@ public class MainActivity extends Activity{
   Toast.makeText(this,"Δεν άνοιξε το "+it[2],Toast.LENGTH_SHORT).show();
  }
  // ---- radio ----
+ // v7.5 radio categories from radio-browser tags + name keywords.
+ // Tags are community data and imperfect, so keyword rules for the
+ // well-known Greek talk/sport stations come first; the rest fall
+ // back to Μουσική. Field [5]="1" marks a local (non-Attica) station.
+ String stationCategory(String name,String tags){
+  String n=normText(name),t=normText(tags==null?"":tags);
+  String all=n+" "+t;
+  if(all.contains("80s")||all.contains("80's")||all.contains("eighties"))return "80s";
+  if(t.contains("sport")||n.contains("sport")||n.contains("αθλητ")||n.contains("bwin")
+     ||n.contains("erasport")||n.contains("ερασπορ"))return "Αθλητικά";
+  if(t.contains("news")||t.contains("talk")||n.contains("ειδησ")||n.contains("ενημερ")
+     ||n.contains("παραπολιτικ")||n.contains("real fm")||n.contains("σκαι")
+     ||n.contains("skai")||n.contains("αθηνα 9")||n.contains("athina 9")
+     ||n.contains("πρωτο προγραμμα")||n.contains("ert proto")||n.contains("focus fm")
+     ||n.contains("talk"))return "Ειδήσεις";
+  return "Μουσική";
+ }
+ String stationCoreKey(String name){
+  // core name without radio/fm/web/live words and punctuation,
+  // keeping any frequency so regional variants stay separate
+  String n=normText(name).replaceAll("[^a-z0-9α-ω. ]"," ");
+  StringBuilder sb=new StringBuilder();
+  for(String w:n.split("\\s+")){
+   if(w.isEmpty()||w.equals("radio")||w.equals("fm")||w.equals("web")
+      ||w.equals("live")||w.equals("ραδιο")||w.equals("ραδιοφωνο"))continue;
+   sb.append(w);
+  }
+  return sb.toString();
+ }
  boolean stationsLoading=false;
  void loadStations(){
   if(radioPanel==null||stationsLoading||!stations.isEmpty()){updateRadioUi();return;}
@@ -2247,7 +2433,13 @@ public class MainActivity extends Activity{
    String j=fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/GR?limit=1000&order=clickcount&reverse=true&hidebroken=true");
    try{
     JSONArray a=new JSONArray(j);
-    Set<String> seenName=new HashSet<>(),seenUrl=new HashSet<>();
+    // v7.5 robust dedupe: exact normalised name, same stream
+    // host+path, same non-generic mount path on another host
+    // (e.g. sfera.live24.gr/sfera4132 vs netradio.live24.gr/sfera4132),
+    // and same core name+frequency ("Radio Sfera" vs "Sfera 102.2"
+    // only merges when the frequency matches or one has none).
+    Set<String> seenName=new HashSet<>(),seenUrl=new HashSet<>(),
+      seenMount=new HashSet<>(),seenCore=new HashSet<>();
     for(int i=0;i<a.length()&&out.size()<220;i++){
      JSONObject o=a.getJSONObject(i);
      String name=o.optString("name","").trim();
@@ -2255,21 +2447,41 @@ public class MainActivity extends Activity{
      String fav=o.optString("favicon","").trim();
      String home=o.optString("homepage","").trim();
      String codec=o.optString("codec","").toUpperCase(Locale.ROOT);
+     String tags=o.optString("tags","");
+     String state=o.optString("state","");
      String low=url.toLowerCase(Locale.ROOT);
-     // v6.8 dead-station filter: only codecs MediaPlayer plays,
-     // last check OK, no HLS/FLAC/OGG, no expired radiojar tokens, no dups
      if(name.isEmpty()||!url.startsWith("http"))continue;
      if(o.optInt("lastcheckok",0)!=1||o.optInt("hls",0)!=0)continue;
-     // v7.4: directory stations MP3 only - raw AAC streams do not
-     // play through MediaPlayer on the Mi Box (Sfera is the pinned
-     // exception with its own decoder). Keeps the list playable.
+     // directory stations MP3 only - raw AAC streams do not play
+     // through MediaPlayer on the Mi Box (Sfera pinned exception)
      if(!codec.contains("MP3"))continue;
      if(low.contains(".flac")||low.contains(".ogg")||low.contains(".m3u8")||low.contains(".pls"))continue;
      if(low.contains("rj-tok="))continue;
-     String nk=name.toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
-     if(seenName.contains(nk)||seenUrl.contains(low))continue;
-     seenName.add(nk);seenUrl.add(low);
-     out.add(new String[]{name,url,fav,home});
+     String nk=normText(name).replaceAll("\\s+"," ");
+     String urlKey=low.replaceFirst("^https?://(www\\.)?","").replaceAll("\\?.*$","")
+       .replaceAll("/+$","");
+     String mount="";
+     try{String path=new URL(url).getPath().toLowerCase(Locale.ROOT);
+      if(path.length()>3&&!path.equals("/stream")&&!path.equals("/live")
+         &&!path.endsWith("/radio.mp3")&&!path.endsWith("/stream.mp3"))mount=path;
+     }catch(Exception e){}
+     String core=stationCoreKey(name);
+     java.util.regex.Matcher fm=java.util.regex.Pattern
+       .compile("(\\d{2,3}[.,]\\d)").matcher(name);
+     String freq=fm.find()?fm.group(1).replace(",","."):"";
+     String coreKey=core.length()>=4?core+"|"+freq:"";
+     String coreNoFreq=core.length()>=4?core+"|":"";
+     if(seenName.contains(nk)||seenUrl.contains(urlKey))continue;
+     if(!mount.isEmpty()&&seenMount.contains(mount))continue;
+     if(!coreKey.isEmpty()&&(seenCore.contains(coreKey)
+        ||(!freq.isEmpty()&&seenCore.contains(coreNoFreq))))continue;
+     seenName.add(nk);seenUrl.add(urlKey);
+     if(!mount.isEmpty())seenMount.add(mount);
+     if(!coreKey.isEmpty())seenCore.add(coreKey);
+     String stN=normText(state);
+     boolean local=!stN.isEmpty()&&!stN.contains("attica")&&!stN.contains("αττικ")
+       &&!stN.contains("athens")&&!stN.contains("αθην");
+     out.add(new String[]{name,url,fav,home,stationCategory(name,tags),local?"1":""});
     }
    }catch(Exception e){}
    // v7.1 pinned: Sfera 102.2 (favourite, https AAC verified live)
@@ -2278,17 +2490,22 @@ public class MainActivity extends Activity{
    // directory are dropped. v7.4 total 200 Greek stations (was 80).
    {
     List<String[]> pinned=new ArrayList<>();
-    pinned.add(new String[]{"Sfera 102.2","https://sfera.live24.gr/sfera4132","","https://sfera.gr/"});
-    pinned.add(new String[]{"80s · 1st Greek 80s","https://stream.newageradio.gr/listen/80s/radio.mp3","https://newageradio.gr/80s_1024x1024.png","https://newageradio.gr/"});
-    pinned.add(new String[]{"80s · Blue Space 107.2","https://sp1.19cloudsnetwork.gr/8008/stream","https://bluespaceradio.com/wp-content/uploads/2022/03/LOGO.fw_.png","https://bluespaceradio.com/"});
-    pinned.add(new String[]{"80s · Fun Radio 104.3","https://solid9.streamupsolutions.com/proxy/wpgqrttp?mp=/stream","https://i.postimg.cc/HkLbgCJ6/FUN1043-upload-ready.jpg","https://www.funfm.gr/"});
+    pinned.add(new String[]{"Sfera 102.2","https://sfera.live24.gr/sfera4132","","https://sfera.gr/","Μουσική",""});
+    pinned.add(new String[]{"80s · 1st Greek 80s","https://stream.newageradio.gr/listen/80s/radio.mp3","https://newageradio.gr/80s_1024x1024.png","https://newageradio.gr/","80s",""});
+    pinned.add(new String[]{"80s · Blue Space 107.2","https://sp1.19cloudsnetwork.gr/8008/stream","https://bluespaceradio.com/wp-content/uploads/2022/03/LOGO.fw_.png","https://bluespaceradio.com/","80s",""});
+    pinned.add(new String[]{"80s · Fun Radio 104.3","https://solid9.streamupsolutions.com/proxy/wpgqrttp?mp=/stream","https://i.postimg.cc/HkLbgCJ6/FUN1043-upload-ready.jpg","https://www.funfm.gr/","80s",""});
     Set<String> pinNames=new HashSet<>();
     for(String[] pn:pinned)pinNames.add(pn[0].toLowerCase(Locale.ROOT));
     pinNames.add("sfera 102.2");
     List<String[]> merged=new ArrayList<>(pinned);
+    Set<String> pinMounts=new HashSet<>();
+    for(String[] pn:pinned)try{pinMounts.add(new URL(pn[1]).getPath().toLowerCase(Locale.ROOT));}catch(Exception e){}
     for(String[] st:out){
      String nk=st[0].trim().toLowerCase(Locale.ROOT);
      if(pinNames.contains(nk))continue;
+     // same mount as a pinned station = same station, drop it
+     try{if(pinMounts.contains(new URL(st[1]).getPath().toLowerCase(Locale.ROOT)))continue;}catch(Exception e){}
+     if(stationCoreKey(st[0]).equals("sfera")||stationCoreKey(st[0]).equals("sfera102.2"))continue;
      if(nk.startsWith("80s")&&merged.size()<8)continue;
      merged.add(st);
      if(merged.size()>=200)break;
@@ -2296,10 +2513,10 @@ public class MainActivity extends Activity{
     out=merged;
    }
    if(out.size()<=4){
-    out.add(new String[]{"ΕΡΤ Πρώτο Πρόγραμμα","https://radiostreaming.ert.gr/ert-proto","https://resources.live24.gr/resources/images/stations/d2ce0820-9d07-48a2-80d8-4e15c0448d96.png","https://www.ertecho.gr/"});
-    out.add(new String[]{"ΕΡΤ Δεύτερο Πρόγραμμα","https://radiostreaming.ert.gr/ert-deftero","https://resources.live24.gr/resources/images/stations/d2ce0820-9d07-48a2-80d8-4e15c0448d96.png","https://www.ertecho.gr/"});
-    out.add(new String[]{"Αθήνα 9.84","https://athina984.live24.gr/athina984","https://resources.live24.gr/resources/images/stations/10138d0b-ce3f-4eee-8f8c-11ea5b92500e.jpg","https://athina984.gr/"});
-    out.add(new String[]{"Galaxy 92","https://netradio.live24.gr/galaxy9292","https://resources.live24.gr/resources/images/stations/e0031951-d236-4811-8bf5-d09f0235e9b0.jpg","https://www.galaxy92.gr/"});
+    out.add(new String[]{"ΕΡΤ Πρώτο Πρόγραμμα","https://radiostreaming.ert.gr/ert-proto","https://resources.live24.gr/resources/images/stations/d2ce0820-9d07-48a2-80d8-4e15c0448d96.png","https://www.ertecho.gr/","Ειδήσεις",""});
+    out.add(new String[]{"ΕΡΤ Δεύτερο Πρόγραμμα","https://radiostreaming.ert.gr/ert-deftero","https://resources.live24.gr/resources/images/stations/d2ce0820-9d07-48a2-80d8-4e15c0448d96.png","https://www.ertecho.gr/","Ειδήσεις",""});
+    out.add(new String[]{"Αθήνα 9.84","https://athina984.live24.gr/athina984","https://resources.live24.gr/resources/images/stations/10138d0b-ce3f-4eee-8f8c-11ea5b92500e.jpg","https://athina984.gr/","Ειδήσεις",""});
+    out.add(new String[]{"Galaxy 92","https://netradio.live24.gr/galaxy9292","https://resources.live24.gr/resources/images/stations/e0031951-d236-4811-8bf5-d09f0235e9b0.jpg","https://www.galaxy92.gr/","Μουσική",""});
    }
    final List<String[]> fin=out;
    // favourites first, keeping popularity order inside each group
@@ -2350,16 +2567,174 @@ public class MainActivity extends Activity{
  void showStationList(){
   if(stations.isEmpty()){loadStations();Toast.makeText(this,"Φόρτωση σταθμών…",Toast.LENGTH_SHORT).show();return;}
   resortStations();
-  Set<String> favs=radioFavs();
-  String[] items=new String[stations.size()];
-  for(int i=0;i<stations.size();i++){
-   String n=stations.get(i)[0];
-   items[i]=(i+1)+". "+(favs.contains(n)?"❤️ ":"")+(radioPlaying&&i==stationIdx?"🔴 ":"")+n;
-  }
-  showListAt("📻 Σταθμοί ("+stations.size()+") — ❤️ αγαπημένοι πρώτοι",items,stationIdx,idx->{
-   stationIdx=idx;radioNowTitle="";radioFailStreak=0;
-   sp.edit().putString("radioLast",stations.get(stationIdx)[0]).apply();
-   updateRadioUi();playRadio();
+  Dialog d=glassDialog();
+  LinearLayout root=panelRoot("📻 Σταθμοί ("+stations.size()+")",
+   "ΑΝΑΖΗΤΗΣΗ ΜΕ ΟΝΟΜΑ Ή ΑΡΙΘΜΟ · ΚΑΤΗΓΟΡΙΕΣ · ❤️ ΑΓΑΠΗΜΕΝΟΙ ΠΡΩΤΟΙ");
+  EditText search=new EditText(this);
+  search.setHint("🔍 Όνομα ή αριθμός σταθμού… (OK για πληκτρολόγιο)");
+  search.setTextSize(19);search.setTextColor(panelFg());search.setHintTextColor(panelMuted());
+  search.setSingleLine(true);search.setPadding(dp(16),dp(10),dp(16),dp(10));
+  GradientDrawable sg=dark?grad(new int[]{Color.argb(150,16,30,58),Color.argb(140,10,22,46)},20)
+   :grad(new int[]{Color.argb(235,255,255,255),Color.argb(225,238,246,255)},20);
+  sg.setStroke(1,dark?Color.argb(90,190,220,255):Color.argb(110,120,160,210));
+  search.setBackground(sg);search.setFocusable(false);search.setFocusableInTouchMode(false);
+  LinearLayout.LayoutParams sep=new LinearLayout.LayoutParams(-1,dp(52));
+  sep.setMargins(dp(4),dp(6),dp(4),dp(4));root.addView(search,sep);
+  final String[] cats={"Όλα","❤️ Αγαπημένα","Ειδήσεις","Αθλητικά","Μουσική","80s","Τοπικά"};
+  final int[] selCat={Math.max(0,Math.min(cats.length-1,sp.getInt("radioCat75",0)))};
+  HorizontalScrollView catScroll=new HorizontalScrollView(this);
+  catScroll.setHorizontalScrollBarEnabled(false);
+  LinearLayout catRow=row();catRow.setPadding(dp(4),dp(4),dp(4),dp(6));
+  catScroll.addView(catRow);root.addView(catScroll);
+  TextView info=tv("",15,true,panelMuted());info.setPadding(dp(8),dp(2),dp(8),dp(4));
+  root.addView(info);
+  ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
+  LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
+  list.setPadding(2,4,2,10);sv.addView(list);
+  root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout foot=panelFooter(d,null);root.addView(foot);
+  Button closeBtn=null;
+  for(int i=0;i<foot.getChildCount();i++)if(foot.getChildAt(i) instanceof Button)closeBtn=(Button)foot.getChildAt(i);
+  if(closeBtn!=null)closeBtn.setFocusable(false);
+  final Button fClose=closeBtn;
+  final int[] zone={2},catCur={selCat[0]},rowCur={0};
+  for(int i=0;i<stations.size();i++)if(i==stationIdx)rowCur[0]=i;
+  final List<View> rowViews=new ArrayList<>();final List<Integer> rows=new ArrayList<>();
+  final Runnable[] rebuild=new Runnable[1];final Runnable[] paint=new Runnable[1];
+  paint[0]=()->{
+   sg.setStroke(zone[0]==0?4:1,zone[0]==0?Color.WHITE
+     :(dark?Color.argb(90,190,220,255):Color.argb(110,120,160,210)));
+   search.setBackground(sg);
+   catRow.removeAllViews();
+   for(int i=0;i<cats.length;i++){
+    Button c=filterChip(cats[i],selCat[0]==i,zone[0]==1&&catCur[0]==i);
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(44));
+    cp.setMargins(0,0,dp(10),0);catRow.addView(c,cp);
+    if(zone[0]==1&&catCur[0]==i){final View fc=c;
+     catScroll.post(()->catScroll.smoothScrollTo(Math.max(0,fc.getLeft()-dp(30)),0));}
+   }
+   for(int i=0;i<rowViews.size();i++){
+    View r=rowViews.get(i);boolean on=zone[0]==2&&i==rowCur[0];
+    GradientDrawable g=on?(dark?grad(new int[]{alpha(darken(accent(),16),230),alpha(darken(accent(),74),220)},20)
+     :grad(new int[]{Color.argb(250,255,255,255),Color.argb(240,214,234,255)},20))
+     :grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},20);
+    g.setStroke(on?3:0,Color.WHITE);r.setBackground(g);
+    if(on){final View fr=r;sv.post(()->sv.smoothScrollTo(0,Math.max(0,fr.getTop()-dp(8))));}
+   }
+   if(fClose!=null){
+    boolean on=zone[0]==3;
+    GradientDrawable g=dark?grad(new int[]{on?alpha(darken(accent(),16),230):Color.argb(120,52,84,140),
+     on?Color.argb(220,38,88,170):Color.argb(105,24,48,92)},24)
+     :grad(new int[]{Color.argb(235,255,255,255),Color.argb(220,224,238,255)},24);
+    g.setStroke(on?3:1,on?Color.WHITE:Color.argb(95,255,255,255));fClose.setBackground(g);
+   }
+  };
+  rebuild[0]=()->{
+   rows.clear();rowViews.clear();list.removeAllViews();
+   Set<String> favs=radioFavs();
+   String q=normText(search.getText().toString());
+   boolean digits=!q.isEmpty()&&q.matches("\\d+");
+   List<Integer> exact=new ArrayList<>(),rest=new ArrayList<>();
+   for(int i=0;i<stations.size();i++){
+    String[] st=stations.get(i);
+    String cat=st.length>4?st[4]:"Μουσική";
+    boolean local=st.length>5&&st[5].equals("1");
+    if(selCat[0]==1&&!favs.contains(st[0]))continue;
+    if(selCat[0]==6&&!local)continue;
+    if(selCat[0]>=2&&selCat[0]<=5&&!cat.equals(cats[selCat[0]]))continue;
+    if(!q.isEmpty()){
+     boolean numMatch=String.valueOf(i+1).startsWith(q);
+     boolean nameMatch=normText(st[0]).contains(q);
+     if(digits){if(String.valueOf(i+1).equals(q))exact.add(i);
+       else if(numMatch||nameMatch)rest.add(i);}
+     else if(nameMatch)rest.add(i);
+     continue;
+    }
+    rest.add(i);
+   }
+   rows.addAll(exact);rows.addAll(rest);
+   if(rowCur[0]>=rows.size())rowCur[0]=Math.max(0,rows.size()-1);
+   info.setText(cats[selCat[0]]+" · "+rows.size()+" σταθμοί"
+     +(q.isEmpty()?"":" · αναζήτηση «"+search.getText().toString().trim()+"»"));
+   if(rows.isEmpty()){
+    TextView t=tv("Κανένας σταθμός με αυτά τα κριτήρια.",19,false,panelFg());
+    t.setPadding(8,16,8,16);list.addView(t);
+   }
+   for(int ri=0;ri<rows.size();ri++){
+    int i=rows.get(ri);String[] st=stations.get(i);
+    LinearLayout card=row();card.setPadding(dp(14),dp(9),dp(14),dp(9));
+    String label=(i+1)+". "+(favs.contains(st[0])?"❤️ ":"")
+      +(radioPlaying&&i==stationIdx?"🔴 ":"")+st[0];
+    TextView nm=tv(label,20,i==stationIdx,panelFg());
+    nm.setMaxLines(1);nm.setEllipsize(TextUtils.TruncateAt.END);
+    card.addView(nm,new LinearLayout.LayoutParams(0,-2,1));
+    TextView ct=tv(st.length>4?st[4]:"",14,false,panelMuted());
+    card.addView(ct);
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
+    cp.setMargins(0,dp(2),0,dp(2));list.addView(card,cp);rowViews.add(card);
+   }
+   paint[0].run();
+  };
+  search.addTextChangedListener(new TextWatcher(){
+   public void beforeTextChanged(CharSequence a,int b,int c,int dd){}
+   public void onTextChanged(CharSequence a,int b,int c,int dd){}
+   public void afterTextChanged(Editable e){rowCur[0]=0;rebuild[0].run();}
+  });
+  // start cursor on the currently playing/selected station row
+  rebuild[0].run();
+  for(int i=0;i<rows.size();i++)if(rows.get(i)==stationIdx)rowCur[0]=i;
+  paint[0].run();
+  showPanel(d,root);
+  final boolean[] okDown={false};
+  d.setOnKeyListener((dialog,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN){
+    if(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT){
+     if(zone[0]==1){int dir=code==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1;
+      catCur[0]=Math.max(0,Math.min(cats.length-1,catCur[0]+dir));paint[0].run();return true;}
+     if(zone[0]==0)return false; // cursor movement in search text
+     return true;
+    }
+    if(code==KeyEvent.KEYCODE_DPAD_DOWN){
+     if(zone[0]==0){zone[0]=1;search.setFocusable(false);
+      try{android.view.inputmethod.InputMethodManager imm=
+       (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+       imm.hideSoftInputFromWindow(search.getWindowToken(),0);}catch(Exception e){}}
+     else if(zone[0]==1)zone[0]=2;
+     else if(zone[0]==2){if(rowCur[0]<rows.size()-1)rowCur[0]++;else zone[0]=3;}
+     paint[0].run();return true;
+    }
+    if(code==KeyEvent.KEYCODE_DPAD_UP){
+     if(zone[0]==3)zone[0]=rows.isEmpty()?1:2;
+     else if(zone[0]==2){if(rowCur[0]>0)rowCur[0]--;else zone[0]=1;}
+     else if(zone[0]==1)zone[0]=0;
+     paint[0].run();return true;
+    }
+    if(code==KeyEvent.KEYCODE_BACK){d.dismiss();return true;}
+    if(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER){
+     if(ev.getRepeatCount()==0)okDown[0]=true;return true;
+    }
+   }
+   if(ev.getAction()==KeyEvent.ACTION_UP
+      &&(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER)&&okDown[0]){
+    okDown[0]=false;
+    if(zone[0]==0){
+     search.setFocusable(true);search.setFocusableInTouchMode(true);search.requestFocus();
+     search.postDelayed(()->{try{android.view.inputmethod.InputMethodManager imm=
+      (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+      imm.showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+      }catch(Exception e){}},120);
+    }
+    else if(zone[0]==1){selCat[0]=catCur[0];
+     sp.edit().putInt("radioCat75",selCat[0]).apply();rowCur[0]=0;rebuild[0].run();}
+    else if(zone[0]==2&&!rows.isEmpty()){
+     stationIdx=rows.get(rowCur[0]);radioNowTitle="";radioDiag="";radioFailStreak=0;
+     sp.edit().putString("radioLast",stations.get(stationIdx)[0]).apply();
+     d.dismiss();updateRadioUi();playRadio();
+    }
+    else if(zone[0]==3)d.dismiss();
+    return true;
+   }
+   return false;
   });
  }
  String sleepLabel(){
@@ -2410,7 +2785,7 @@ public class MainActivity extends Activity{
   boolean fav=radioFavs().contains(st[0]);
   if(radioName!=null){String rn=(radioPlaying?"🔴 ":"")+(fav?"❤️ ":"")+st[0]+"  ("+(stationIdx+1)+"/"+stations.size()+")";
    radioName.setTextSize(rn.length()>34?13f:16f);radioName.setText(rn);}
-  if(radioNow!=null)radioNow.setText(radioNowTitle.isEmpty()?"":"♪ "+radioNowTitle);
+  if(radioNow!=null)radioNow.setText(!radioDiag.isEmpty()?radioDiag:(radioNowTitle.isEmpty()?"":"♪ "+radioNowTitle));
   if(radioPlayBtn!=null)radioPlayBtn.setText(radioPlaying?"⏹":"▶");
   if(radioFavBtn!=null)radioFavBtn.setText(fav?"❤️":"♡");
   if(radioSleepBtn!=null)radioSleepBtn.setText(sleepLabel());
@@ -2444,7 +2819,7 @@ public class MainActivity extends Activity{
  void stepStation(int dir){
   if(stations.isEmpty()){loadStations();return;}
   stationIdx=(stationIdx+dir+stations.size())%stations.size();
-  radioNowTitle="";
+  radioNowTitle="";radioDiag="";
   sp.edit().putString("radioLast",stations.get(stationIdx)[0]).apply();
   updateRadioUi();
   if(radioPlaying)playRadio();else fetchNowPlaying(stations.get(stationIdx));
@@ -2527,131 +2902,231 @@ public class MainActivity extends Activity{
     try{radioPlayer.release();}catch(Exception e){}radioPlayer=null;}
   }
  }
- // v7.4 built-in AAC radio v2: parse ADTS frames and decode with
- // MediaCodec to an AudioTrack (Sfera 102.2 raw AAC; MediaPlayer
- // refuses it on the Mi Box). v7.3 stayed silent on device, so:
- // no parallel now-playing connection (live24 single-connection),
- // AudioTrack.Builder with media AudioAttributes + full volume,
- // proper codec input retry / output offset / timestamps, and an
- // http fallback URL if https yields no audio.
- void playAacRadio(final String[] st,final int playGen){
-  aacStop=false;
-  new Thread(()->{
-   String[] urls={st[1],st[1].replace("https://","http://")};
-   for(int attempt=0;attempt<urls.length;attempt++){
-    if(aacStop||!radioPlaying||playGen!=radioPlayGen)return;
-    HttpURLConnection c=null;android.media.MediaCodec codec=null;
-    android.media.AudioTrack track=null;long pcmBytes=0;long ptsUs=0;
-    try{
-     c=(HttpURLConnection)new URL(urls[attempt]).openConnection();
-     aacConn=c;
-     c.setConnectTimeout(10000);c.setReadTimeout(15000);
-     c.setRequestProperty("User-Agent","Mozilla/5.0");
-     c.setRequestProperty("Icy-MetaData","0");
-     c.setRequestProperty("Accept","audio/aac,*/*");
-     if(c.getResponseCode()>=400)throw new Exception("http "+c.getResponseCode());
-     InputStream in=new BufferedInputStream(c.getInputStream(),65536);
-     int[] rates={96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350};
-     byte[] hdr=new byte[9];
-     while(!aacStop&&radioPlaying&&playGen==radioPlayGen){
-      int b0=in.read();if(b0<0)break;
-      if(b0!=0xFF)continue;
-      int b1=in.read();if(b1<0)break;
-      if((b1&0xF6)!=0xF0)continue;
-      hdr[0]=(byte)b0;hdr[1]=(byte)b1;
-      int got=0;while(got<5){int n=in.read(hdr,2+got,5-got);if(n<0)break;got+=n;}
-      if(got<5)break;
-      int profile=((hdr[2]>>6)&3)+1;
-      int sIdx=(hdr[2]>>2)&15;
-      int chan=((hdr[2]&1)<<2)|((hdr[3]>>6)&3);
-      int frameLen=((hdr[3]&3)<<11)|((hdr[4]&0xFF)<<3)|((hdr[5]>>5)&7);
-      boolean crc=(hdr[1]&1)==0;
-      int headLen=crc?9:7;
-      if(sIdx>=rates.length||chan==0||chan>6||frameLen<=headLen||frameLen>8192)continue;
-      if(crc){int g2=0;while(g2<2){int n=in.read(hdr,7+g2,2-g2);if(n<0)break;g2+=n;}if(g2<2)break;}
-      byte[] frame=new byte[frameLen-headLen];
-      got=0;while(got<frame.length){int n=in.read(frame,got,frame.length-got);if(n<0)break;got+=n;}
-      if(got<frame.length)break;
-      if(codec==null){
-       int rate=rates[sIdx];
-       android.media.MediaFormat fmt=android.media.MediaFormat.createAudioFormat(
-        android.media.MediaFormat.MIMETYPE_AUDIO_AAC,rate,chan);
-       fmt.setInteger(android.media.MediaFormat.KEY_AAC_PROFILE,profile);
-       fmt.setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE,8192);
-       int asc=((profile-1)<<11)|(sIdx<<7)|(chan<<3);
-       fmt.setByteBuffer("csd-0",java.nio.ByteBuffer.wrap(new byte[]{(byte)(asc>>8),(byte)asc}));
-       codec=android.media.MediaCodec.createDecoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC);
-       codec.configure(fmt,null,null,0);codec.start();
-       int chCfg=chan==1?android.media.AudioFormat.CHANNEL_OUT_MONO
-        :android.media.AudioFormat.CHANNEL_OUT_STEREO;
-       int minBuf=android.media.AudioTrack.getMinBufferSize(rate,chCfg,
-        android.media.AudioFormat.ENCODING_PCM_16BIT);
-       int bufSize=Math.max(minBuf,rate*2);
-       if(Build.VERSION.SDK_INT>=23){
-        track=new android.media.AudioTrack.Builder()
-         .setAudioAttributes(new android.media.AudioAttributes.Builder()
-          .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-          .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-         .setAudioFormat(new android.media.AudioFormat.Builder()
-          .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
-          .setSampleRate(rate).setChannelMask(chCfg).build())
-         .setBufferSizeInBytes(bufSize)
-         .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
-       }else{
-        track=new android.media.AudioTrack(android.media.AudioManager.STREAM_MUSIC,
-         rate,chCfg,android.media.AudioFormat.ENCODING_PCM_16BIT,
-         bufSize,android.media.AudioTrack.MODE_STREAM);
-       }
-       aacTrack=track;track.setVolume(1.0f);track.play();
-      }
-      // queue frame, retrying after draining output if codec is full
-      boolean queued=false;
-      for(int tries=0;tries<4&&!queued;tries++){
-       int inIdx=codec.dequeueInputBuffer(50000);
-       if(inIdx>=0){
-        java.nio.ByteBuffer ib=codec.getInputBuffer(inIdx);
-        ib.clear();ib.put(frame);
-        codec.queueInputBuffer(inIdx,0,frame.length,ptsUs,0);
-        ptsUs+=1024L*1000000L/rates[sIdx];
-        queued=true;
-       }else{
-        pcmBytes+=drainAac(codec,track);
-       }
-      }
-      pcmBytes+=drainAac(codec,track);
-      if(pcmBytes>0)radioFailStreak=0;
-     }
-    }catch(Exception e){
-    }finally{
-     try{if(codec!=null){codec.stop();codec.release();}}catch(Exception e){}
-     try{if(track!=null){track.pause();track.flush();track.stop();track.release();}}catch(Exception e){}
-     if(aacTrack==track)aacTrack=null;
-     try{if(c!=null)c.disconnect();}catch(Exception e){}
-     if(aacConn==c)aacConn=null;
-    }
-    if(aacStop||!radioPlaying||playGen!=radioPlayGen)return;
-    if(pcmBytes>0)break; // played, then stream ended -> failure path below
-    // no audio at all on this URL -> try next (http fallback)
-   }
-   if(!aacStop&&radioPlaying&&playGen==radioPlayGen)
-    runOnUiThread(()->{if(radioPlaying&&playGen==radioPlayGen)radioFailed(st);});
-  }).start();
+ // v7.5 Sfera AAC v3. Stream verified live 16/12: AAC-LC
+ // 44.1kHz stereo 128k, ADTS, icy-metaint only when requested
+ // (we send Icy-MetaData: 0), MP3 alternative in radio-browser
+ // (securestreams3.autopo.st) is dead. v7.3/v7.4 manual raw-AAC
+ // decode stayed silent on the Mi Box with no error shown, so
+ // now three strategies in order, each with a 7s no-audio
+ // watchdog (previously a silent codec looped forever):
+ //  1) MediaExtractor (system ADTS parser) + MediaCodec
+ //  2) manual ADTS frames WITH header, is-adts, software decoder
+ //  3) manual raw AAC frames, software decoder
+ // Plain diagnostics are shown in the radio UI (radioDiag).
+ void setRadioDiag(final String msg){
+  radioDiag=msg;runOnUiThread(()->updateRadioUi());
  }
- long drainAac(android.media.MediaCodec codec,android.media.AudioTrack track){
+ android.media.AudioTrack makeRadioTrack(int rate,int chan){
+  int chCfg=chan==1?android.media.AudioFormat.CHANNEL_OUT_MONO
+   :android.media.AudioFormat.CHANNEL_OUT_STEREO;
+  int minBuf=android.media.AudioTrack.getMinBufferSize(rate,chCfg,
+   android.media.AudioFormat.ENCODING_PCM_16BIT);
+  int bufSize=Math.max(minBuf,rate*2);
+  android.media.AudioTrack track;
+  if(Build.VERSION.SDK_INT>=23){
+   track=new android.media.AudioTrack.Builder()
+    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+     .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+    .setAudioFormat(new android.media.AudioFormat.Builder()
+     .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+     .setSampleRate(rate).setChannelMask(chCfg).build())
+    .setBufferSizeInBytes(bufSize)
+    .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
+  }else{
+   track=new android.media.AudioTrack(android.media.AudioManager.STREAM_MUSIC,
+    rate,chCfg,android.media.AudioFormat.ENCODING_PCM_16BIT,
+    bufSize,android.media.AudioTrack.MODE_STREAM);
+  }
+  aacTrack=track;track.setVolume(1.0f);track.play();
+  return track;
+ }
+ long drainAac(android.media.MediaCodec codec,android.media.AudioTrack track,int playGen){
   long written=0;
   android.media.MediaCodec.BufferInfo info=new android.media.MediaCodec.BufferInfo();
-  int outIdx;
-  while((outIdx=codec.dequeueOutputBuffer(info,10000))>=0){
-   if(info.size>0&&track!=null&&!aacStop){
+  while(true){
+   int outIdx=codec.dequeueOutputBuffer(info,10000);
+   if(outIdx==android.media.MediaCodec.INFO_TRY_AGAIN_LATER)break;
+   if(outIdx==android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED)continue;
+   if(outIdx<0)continue;
+   if(info.size>0&&track!=null&&!aacStop&&playGen==radioPlayGen){
     java.nio.ByteBuffer ob=codec.getOutputBuffer(outIdx);
     ob.position(info.offset);ob.limit(info.offset+info.size);
     byte[] pcm=new byte[info.size];ob.get(pcm);
-    int w=track.write(pcm,0,pcm.length);
-    if(w>0)written+=w;
+    int off=0;
+    while(off<pcm.length&&!aacStop&&playGen==radioPlayGen){
+     int w=track.write(pcm,off,pcm.length-off);
+     if(w<=0)break;off+=w;written+=w;
+    }
    }
    codec.releaseOutputBuffer(outIdx,false);
   }
   return written;
+ }
+ // returns PCM bytes written; throws/returns 0 when no audio
+ long aacViaExtractor(String url,int playGen)throws Exception{
+  android.media.MediaExtractor ex=new android.media.MediaExtractor();
+  android.media.MediaCodec codec=null;android.media.AudioTrack track=null;
+  long pcm=0;long started=System.currentTimeMillis();
+  try{
+   Map<String,String> hdr=new HashMap<>();
+   hdr.put("User-Agent","Mozilla/5.0");hdr.put("Icy-MetaData","0");
+   ex.setDataSource(url,hdr);
+   int trackIdx=-1;android.media.MediaFormat fmt=null;
+   for(int i=0;i<ex.getTrackCount();i++){
+    android.media.MediaFormat f=ex.getTrackFormat(i);
+    String mime=f.getString(android.media.MediaFormat.KEY_MIME);
+    if(mime!=null&&mime.startsWith("audio/")){trackIdx=i;fmt=f;break;}
+   }
+   if(trackIdx<0)throw new Exception("no audio track");
+   ex.selectTrack(trackIdx);
+   int rate=fmt.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE);
+   int chan=fmt.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT);
+   setRadioDiag("Σφαίρα: σύνδεση OK ("+rate+"Hz), αποκωδικοποίηση…");
+   codec=android.media.MediaCodec.createDecoderByType(
+    fmt.getString(android.media.MediaFormat.KEY_MIME));
+   codec.configure(fmt,null,null,0);codec.start();
+   track=makeRadioTrack(rate,chan);
+   long ptsUs=0;
+   while(!aacStop&&radioPlaying&&playGen==radioPlayGen){
+    if(pcm==0&&System.currentTimeMillis()-started>7000)
+     throw new Exception("no audio in 7s (extractor)");
+    int inIdx=codec.dequeueInputBuffer(50000);
+    if(inIdx>=0){
+     java.nio.ByteBuffer ib=codec.getInputBuffer(inIdx);ib.clear();
+     int n=ex.readSampleData(ib,0);
+     if(n<0){codec.queueInputBuffer(inIdx,0,0,ptsUs,
+       android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM);break;}
+     long t=ex.getSampleTime();if(t>=0)ptsUs=t;
+     codec.queueInputBuffer(inIdx,0,n,ptsUs,0);
+     ex.advance();
+    }
+    pcm+=drainAac(codec,track,playGen);
+    if(pcm>0&&radioDiag.startsWith("Σφαίρα: σύνδεση"))
+     setRadioDiag("♪ Σφαίρα 102.2 παίζει");
+   }
+   pcm+=drainAac(codec,track,playGen);
+   return pcm;
+  }finally{
+   try{if(codec!=null){codec.stop();codec.release();}}catch(Exception e){}
+   try{if(track!=null){track.pause();track.flush();track.stop();track.release();}}catch(Exception e){}
+   if(aacTrack==track)aacTrack=null;
+   try{ex.release();}catch(Exception e){}
+  }
+ }
+ long aacManual(String url,int playGen,boolean withHeader)throws Exception{
+  HttpURLConnection c=null;android.media.MediaCodec codec=null;
+  android.media.AudioTrack track=null;long pcm=0;long ptsUs=0;
+  long started=System.currentTimeMillis();
+  try{
+   c=(HttpURLConnection)new URL(url).openConnection();aacConn=c;
+   c.setConnectTimeout(10000);c.setReadTimeout(8000);
+   c.setRequestProperty("User-Agent","Mozilla/5.0");
+   c.setRequestProperty("Icy-MetaData","0");
+   c.setRequestProperty("Accept","audio/aac,*/*");
+   if(c.getResponseCode()>=400)throw new Exception("http "+c.getResponseCode());
+   InputStream in=new BufferedInputStream(c.getInputStream(),65536);
+   int[] rates={96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350};
+   byte[] hdr=new byte[9];
+   while(!aacStop&&radioPlaying&&playGen==radioPlayGen){
+    if(pcm==0&&System.currentTimeMillis()-started>7000)
+     throw new Exception("no audio in 7s (manual"+(withHeader?" adts":" raw")+")");
+    int b0=in.read();if(b0<0)break;
+    if(b0!=0xFF)continue;
+    int b1=in.read();if(b1<0)break;
+    if((b1&0xF6)!=0xF0)continue;
+    hdr[0]=(byte)b0;hdr[1]=(byte)b1;
+    int got=0;while(got<5){int n=in.read(hdr,2+got,5-got);if(n<0)break;got+=n;}
+    if(got<5)break;
+    int profile=((hdr[2]>>6)&3)+1;
+    int sIdx=(hdr[2]>>2)&15;
+    int chan=((hdr[2]&1)<<2)|((hdr[3]>>6)&3);
+    int frameLen=((hdr[3]&3)<<11)|((hdr[4]&0xFF)<<3)|((hdr[5]>>5)&7);
+    boolean crc=(hdr[1]&1)==0;
+    int headLen=crc?9:7;
+    if(sIdx>=rates.length||chan==0||chan>6||frameLen<=headLen||frameLen>8192)continue;
+    if(crc){int g2=0;while(g2<2){int n=in.read(hdr,7+g2,2-g2);if(n<0)break;g2+=n;}if(g2<2)break;}
+    byte[] payload=new byte[frameLen-headLen];
+    got=0;while(got<payload.length){int n=in.read(payload,got,payload.length-got);if(n<0)break;got+=n;}
+    if(got<payload.length)break;
+    byte[] frame;
+    if(withHeader){
+     frame=new byte[frameLen];
+     System.arraycopy(hdr,0,frame,0,headLen);
+     System.arraycopy(payload,0,frame,headLen,payload.length);
+    }else frame=payload;
+    if(codec==null){
+     int rate=rates[sIdx];
+     android.media.MediaFormat fmt=android.media.MediaFormat.createAudioFormat(
+      android.media.MediaFormat.MIMETYPE_AUDIO_AAC,rate,chan);
+     fmt.setInteger(android.media.MediaFormat.KEY_AAC_PROFILE,profile);
+     fmt.setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE,8192);
+     if(withHeader)fmt.setInteger("is-adts",1);
+     else{
+      int asc=((profile-1)<<11)|(sIdx<<7)|(chan<<3);
+      fmt.setByteBuffer("csd-0",java.nio.ByteBuffer.wrap(new byte[]{(byte)(asc>>8),(byte)asc}));
+     }
+     try{codec=android.media.MediaCodec.createByCodecName("OMX.google.aac.decoder");}
+     catch(Exception e){codec=android.media.MediaCodec.createDecoderByType(
+      android.media.MediaFormat.MIMETYPE_AUDIO_AAC);}
+     codec.configure(fmt,null,null,0);codec.start();
+     track=makeRadioTrack(rate,chan);
+     setRadioDiag("Σφαίρα: σύνδεση OK ("+rate+"Hz), αποκωδικοποίηση…");
+    }
+    boolean queued=false;
+    for(int tries=0;tries<6&&!queued;tries++){
+     int inIdx=codec.dequeueInputBuffer(50000);
+     if(inIdx>=0){
+      java.nio.ByteBuffer ib=codec.getInputBuffer(inIdx);
+      ib.clear();ib.put(frame);
+      codec.queueInputBuffer(inIdx,0,frame.length,ptsUs,0);
+      ptsUs+=1024L*1000000L/rates[sIdx];
+      queued=true;
+     }else pcm+=drainAac(codec,track,playGen);
+    }
+    pcm+=drainAac(codec,track,playGen);
+    if(pcm>0&&radioDiag.startsWith("Σφαίρα: σύνδεση"))
+     setRadioDiag("♪ Σφαίρα 102.2 παίζει");
+   }
+   return pcm;
+  }finally{
+   try{if(codec!=null){codec.stop();codec.release();}}catch(Exception e){}
+   try{if(track!=null){track.pause();track.flush();track.stop();track.release();}}catch(Exception e){}
+   if(aacTrack==track)aacTrack=null;
+   try{if(c!=null)c.disconnect();}catch(Exception e){}
+   if(aacConn==c)aacConn=null;
+  }
+ }
+ void playAacRadio(final String[] st,final int playGen){
+  aacStop=false;
+  setRadioDiag("Σφαίρα: σύνδεση…");
+  new Thread(()->{
+   String https=st[1],http=st[1].replace("https://","http://");
+   String[] names={"τρόπος 1 (σύστημα)","τρόπος 2 (ADTS)","τρόπος 3 (raw)"};
+   long pcm=0;String lastErr="";
+   for(int attempt=0;attempt<3;attempt++){
+    if(aacStop||!radioPlaying||playGen!=radioPlayGen)return;
+    try{
+     if(attempt==0)pcm=aacViaExtractor(https,playGen);
+     else if(attempt==1)pcm=aacManual(https,playGen,true);
+     else pcm=aacManual(http,playGen,false);
+    }catch(Exception e){
+     lastErr=e.getMessage()==null?e.toString():e.getMessage();
+     pcm=0;
+    }
+    if(aacStop||!radioPlaying||playGen!=radioPlayGen)return;
+    if(pcm>0)break;
+    if(attempt<2)setRadioDiag("Σφαίρα: "+names[attempt]+" δεν έδωσε ήχο, δοκιμή "+names[attempt+1]+"…");
+   }
+   if(aacStop||!radioPlaying||playGen!=radioPlayGen)return;
+   if(pcm>0){
+    // played, then the stream ended
+    setRadioDiag("Σφαίρα: η ροή σταμάτησε");
+   }else{
+    setRadioDiag("Σφαίρα δεν έδωσε ήχο ("+lastErr+")");
+   }
+   runOnUiThread(()->{if(radioPlaying&&playGen==radioPlayGen)radioFailed(st);});
+  }).start();
  }
  void radioFailed(String[] st){
   // v6.8: dead station -> drop it from the list, auto-try next (max 3)
