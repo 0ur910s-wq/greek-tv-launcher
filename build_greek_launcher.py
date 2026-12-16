@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v7.0 Library pinned FIRST in bar on every load + forced ON once (v6.9 one-time flag could leave it absent/OFF); radio auto-stops when opening any app (launchPkg/library deep-link/openUrl/onPause); v6.9 Radio full station name (wraps, no cut) + controls row BELOW name; library FIRST card in bar + bar scroll reset to start so it is visible; v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v7.1 Discreet transparent clock (small, see-through pill, shadow text) home+overlay so app menus show behind; Netflix deep-link via nflx://www.netflix.com/title/<id> (https opened app home); pinned radio Sfera 102.2 (https AAC) + 3 verified Greek 80s stations at front (after favourites); v7.0 Library pinned FIRST in bar on every load + forced ON once (v6.9 one-time flag could leave it absent/OFF); radio auto-stops when opening any app (launchPkg/library deep-link/openUrl/onPause); v6.9 Radio full station name (wraps, no cut) + controls row BELOW name; library FIRST card in bar + bar scroll reset to start so it is visible; v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,7 +72,7 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="52" android:versionName="7.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="53" android:versionName="7.1">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -216,7 +216,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.0",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.1",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -230,16 +230,18 @@ public class MainActivity extends Activity{
   // with discreet VPN beside it only while VPN is active. This is
   // in-activity, so it shows even before the overlay permission
   // (needed only inside other apps) is granted. Not focusable.
-  topClock=tv("",18,true,Color.argb(242,232,240,250));
+  topClock=tv("",15,true,Color.argb(235,240,246,252));
   topClock.setGravity(Gravity.CENTER);topClock.setSingleLine(true);
-  topClock.setPadding(dp(16),dp(6),dp(16),dp(6));
+  topClock.setPadding(dp(11),dp(3),dp(11),dp(3));
+  topClock.setShadowLayer(4f,0f,1f,Color.argb(200,0,0,0));
   topClock.setFocusable(false);topClock.setClickable(false);
   GradientDrawable tcg=new GradientDrawable();
-  tcg.setColor(Color.argb(200,13,17,23));tcg.setCornerRadius(dp(16));
-  tcg.setStroke(dp(1),Color.argb(130,148,184,220));
+  // v7.1: mostly transparent so menus behind stay readable
+  tcg.setColor(Color.argb(64,10,14,20));tcg.setCornerRadius(dp(14));
+  tcg.setStroke(dp(1),Color.argb(45,180,205,235));
   topClock.setBackground(tcg);topClock.setElevation(70f);
   FrameLayout.LayoutParams tcp=new FrameLayout.LayoutParams(-2,-2);
-  tcp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;tcp.setMargins(0,dp(10),0,0);
+  tcp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;tcp.setMargins(0,dp(6),0,0);
   root.addView(topClock,tcp);
 
   // v3.5: clock + weather anchored top-LEFT (gear stays alone top-right)
@@ -365,7 +367,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.0 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.1 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -2187,6 +2189,28 @@ public class MainActivity extends Activity{
  }
  void openLibraryItem(String[] it){
   stopRadio();
+  // v7.1 Netflix: https://www.netflix.com/title/<id> opened the app
+  // HOME on Android TV (user photo/test). The TV app registers
+  // nflx://www.netflix.com/... - use that scheme, exact title id,
+  // no query string. Fallbacks: https in package, generic, app.
+  if(it[2].equals("Netflix")&&it[4]!=null&&!it[4].isEmpty()){
+   String id="";
+   java.util.regex.Matcher m=java.util.regex.Pattern.compile("/(?:title|watch)/(\\d+)").matcher(it[4]);
+   if(m.find())id=m.group(1);
+   if(!id.isEmpty()){
+    String[] urls={"nflx://www.netflix.com/title/"+id,
+                   "https://www.netflix.com/title/"+id};
+    for(String u:urls){
+     try{
+      Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(u));
+      i.setPackage(it[3]);i.addCategory(Intent.CATEGORY_DEFAULT);
+      i.putExtra("source","30");
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      startActivity(i);return;
+     }catch(Exception e){}
+    }
+   }
+  }
   // deep link straight to the title inside its own app
   if(it[4]!=null&&!it[4].isEmpty()){
    try{
@@ -2238,7 +2262,30 @@ public class MainActivity extends Activity{
      out.add(new String[]{name,url,fav,home});
     }
    }catch(Exception e){}
-   if(out.isEmpty()){
+   // v7.1 pinned: Sfera 102.2 (favourite, https AAC verified live)
+   // + 3 good Greek 80s stations (streams verified live 16/12).
+   // They sit at the front (after favourites); duplicates from the
+   // directory are dropped. Total stays 80.
+   {
+    List<String[]> pinned=new ArrayList<>();
+    pinned.add(new String[]{"Sfera 102.2","https://sfera.live24.gr/sfera4132","","https://sfera.gr/"});
+    pinned.add(new String[]{"80s · 1st Greek 80s","https://stream.newageradio.gr/listen/80s/radio.mp3","https://newageradio.gr/80s_1024x1024.png","https://newageradio.gr/"});
+    pinned.add(new String[]{"80s · Blue Space 107.2","https://sp1.19cloudsnetwork.gr/8008/stream","https://bluespaceradio.com/wp-content/uploads/2022/03/LOGO.fw_.png","https://bluespaceradio.com/"});
+    pinned.add(new String[]{"80s · Fun Radio 104.3","https://solid9.streamupsolutions.com/proxy/wpgqrttp?mp=/stream","https://i.postimg.cc/HkLbgCJ6/FUN1043-upload-ready.jpg","https://www.funfm.gr/"});
+    Set<String> pinNames=new HashSet<>();
+    for(String[] pn:pinned)pinNames.add(pn[0].toLowerCase(Locale.ROOT));
+    pinNames.add("sfera 102.2");
+    List<String[]> merged=new ArrayList<>(pinned);
+    for(String[] st:out){
+     String nk=st[0].trim().toLowerCase(Locale.ROOT);
+     if(pinNames.contains(nk))continue;
+     if(nk.startsWith("80s")&&merged.size()<8)continue;
+     merged.add(st);
+     if(merged.size()>=80)break;
+    }
+    out=merged;
+   }
+   if(out.size()<=4){
     out.add(new String[]{"ΕΡΤ Πρώτο Πρόγραμμα","https://radiostreaming.ert.gr/ert-proto","https://resources.live24.gr/resources/images/stations/d2ce0820-9d07-48a2-80d8-4e15c0448d96.png","https://www.ertecho.gr/"});
     out.add(new String[]{"ΕΡΤ Δεύτερο Πρόγραμμα","https://radiostreaming.ert.gr/ert-deftero","https://resources.live24.gr/resources/images/stations/d2ce0820-9d07-48a2-80d8-4e15c0448d96.png","https://www.ertecho.gr/"});
     out.add(new String[]{"Αθήνα 9.84","https://athina984.live24.gr/athina984","https://resources.live24.gr/resources/images/stations/10138d0b-ce3f-4eee-8f8c-11ea5b92500e.jpg","https://athina984.gr/"});
@@ -4462,15 +4509,17 @@ public class MainActivity extends Activity{
      +(vpnActive()?"  🔒 VPN":"");
    if(clockView==null){
     TextView t=new TextView(this);
-    t.setTextSize(18);t.setTextColor(Color.argb(245,232,240,250));
+    // v7.1: discreet + see-through - app menus behind remain visible
+    t.setTextSize(15);t.setTextColor(Color.argb(235,240,246,252));
     t.setTypeface(Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER);
-    t.setPadding(dp(16),dp(6),dp(16),dp(6));
+    t.setPadding(dp(11),dp(3),dp(11),dp(3));
+    t.setShadowLayer(4f,0f,1f,Color.argb(200,0,0,0));
     GradientDrawable g=new GradientDrawable();
-    g.setColor(Color.argb(200,13,17,23));g.setCornerRadius(dp(16));
-    g.setStroke(dp(1),Color.argb(130,148,184,220));
+    g.setColor(Color.argb(64,10,14,20));g.setCornerRadius(dp(14));
+    g.setStroke(dp(1),Color.argb(45,180,205,235));
     t.setBackground(g);t.setElevation(dp(8));
     t.setText(txt);
-    try{wm.addView(t,overlayLp(Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(10)));}
+    try{wm.addView(t,overlayLp(Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(6)));}
     catch(Exception e){clockView=null;return;}
     clockView=t;
    }else{
@@ -4741,7 +4790,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','52','--version-name','7.0'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','53','--version-name','7.1'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
