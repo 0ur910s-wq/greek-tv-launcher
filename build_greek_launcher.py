@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v7.3 Sfera 102.2 plays via built-in AAC (ADTS) decoder MediaCodec+AudioTrack (Mi Box MediaPlayer would not play its raw AAC stream though verified live; no MP3 alternative exists) + Netflix deep-link fixed to https://www.netflix.com/title/<id>?source=30 explicit MainActivity/LEANBACK (source as extra / nflx scheme landed on Netflix home on device 16/12); v7.2 Library fixes: strict provider matching + dedupe by package (COSMOTE/Magenta twin + Alpha file-manager false positive gone, icons match), JustWatch titles cached 3h + retry, never overwrite Netflix titles with APP-only cards on 429/empty; pinned Sfera 102.2/80s never dropped, retry once (Sfera stream verified live 16/12 AAC 128k); v7.1 Discreet transparent clock (small, see-through pill, shadow text) home+overlay so app menus show behind; Netflix deep-link via nflx://www.netflix.com/title/<id> (https opened app home); pinned radio Sfera 102.2 (https AAC) + 3 verified Greek 80s stations at front (after favourites); v7.0 Library pinned FIRST in bar on every load + forced ON once (v6.9 one-time flag could leave it absent/OFF); radio auto-stops when opening any app (launchPkg/library deep-link/openUrl/onPause); v6.9 Radio full station name (wraps, no cut) + controls row BELOW name; library FIRST card in bar + bar scroll reset to start so it is visible; v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v7.4 Sfera decoder v2 (no parallel now-playing connection while playing - live24 single-connection, AudioTrack.Builder+media attrs, http fallback, proper codec drain/offset/timestamps) + radio 200 Greek stations (was 80; MP3-only directory filter so they play on Mi Box, lastcheckok, dedupe; Sfera AAC pinned) + Library widget movable (unpinned: saved order respected, long-press Move works, Add appends) ; v7.3 Sfera 102.2 plays via built-in AAC (ADTS) decoder MediaCodec+AudioTrack (Mi Box MediaPlayer would not play its raw AAC stream though verified live; no MP3 alternative exists) + Netflix deep-link fixed to https://www.netflix.com/title/<id>?source=30 explicit MainActivity/LEANBACK (source as extra / nflx scheme landed on Netflix home on device 16/12); v7.2 Library fixes: strict provider matching + dedupe by package (COSMOTE/Magenta twin + Alpha file-manager false positive gone, icons match), JustWatch titles cached 3h + retry, never overwrite Netflix titles with APP-only cards on 429/empty; pinned Sfera 102.2/80s never dropped, retry once (Sfera stream verified live 16/12 AAC 128k); v7.1 Discreet transparent clock (small, see-through pill, shadow text) home+overlay so app menus show behind; Netflix deep-link via nflx://www.netflix.com/title/<id> (https opened app home); pinned radio Sfera 102.2 (https AAC) + 3 verified Greek 80s stations at front (after favourites); v7.0 Library pinned FIRST in bar on every load + forced ON once (v6.9 one-time flag could leave it absent/OFF); radio auto-stops when opening any app (launchPkg/library deep-link/openUrl/onPause); v6.9 Radio full station name (wraps, no cut) + controls row BELOW name; library FIRST card in bar + bar scroll reset to start so it is visible; v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,7 +72,7 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="55" android:versionName="7.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="56" android:versionName="7.4">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -217,7 +217,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.3",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.4",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -368,7 +368,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.3 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.4 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -426,7 +426,11 @@ public class MainActivity extends Activity{
   // false), and Add/Settings ON brings it back first.
   if(!sp.getBoolean("libWidget70",false))
    sp.edit().putBoolean("library66",true).putBoolean("libWidget70",true).apply();
-  if(sp.getBoolean("library66",true)){out.remove("library");out.add(0,"library");}
+  // v7.4: library is MOVABLE like every widget (user 16/12: it was
+  // pinned first, Move did nothing). Respect the saved order; only
+  // if it is ON but missing from the order, put it first so it is
+  // visible. Once moved, the saved position sticks.
+  if(sp.getBoolean("library66",true)&&!out.contains("library"))out.add(0,"library");
   return out;
  }
  String widgetName(String id){
@@ -465,7 +469,7 @@ public class MainActivity extends Activity{
   showList("Προσθήκη widget",names,w->{
    List<String> o=loadWidgetOrder();String id=cand.get(w);
    if(id.equals("library")){sp.edit().putBoolean("library66",true).apply();
-    o.remove(id);o.add(0,id);}
+    if(!o.contains(id))o.add(id);}
    else if(!o.contains(id))o.add(id);
    saveWidgetOrder(o);renderWidgets(id,true);
    Toast.makeText(this,"Το widget προστέθηκε — παρατεταμένο OK για Move/Remove",Toast.LENGTH_LONG).show();
@@ -2333,11 +2337,11 @@ public class MainActivity extends Activity{
   stationsLoading=true;
   new Thread(()->{
    List<String[]> out=new ArrayList<>();
-   String j=fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/GR?limit=250&order=clickcount&reverse=true&hidebroken=true");
+   String j=fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/GR?limit=1000&order=clickcount&reverse=true&hidebroken=true");
    try{
     JSONArray a=new JSONArray(j);
     Set<String> seenName=new HashSet<>(),seenUrl=new HashSet<>();
-    for(int i=0;i<a.length()&&out.size()<80;i++){
+    for(int i=0;i<a.length()&&out.size()<220;i++){
      JSONObject o=a.getJSONObject(i);
      String name=o.optString("name","").trim();
      String url=o.optString("url_resolved",o.optString("url","")).trim();
@@ -2349,7 +2353,10 @@ public class MainActivity extends Activity{
      // last check OK, no HLS/FLAC/OGG, no expired radiojar tokens, no dups
      if(name.isEmpty()||!url.startsWith("http"))continue;
      if(o.optInt("lastcheckok",0)!=1||o.optInt("hls",0)!=0)continue;
-     if(!(codec.contains("MP3")||codec.contains("AAC")))continue;
+     // v7.4: directory stations MP3 only - raw AAC streams do not
+     // play through MediaPlayer on the Mi Box (Sfera is the pinned
+     // exception with its own decoder). Keeps the list playable.
+     if(!codec.contains("MP3"))continue;
      if(low.contains(".flac")||low.contains(".ogg")||low.contains(".m3u8")||low.contains(".pls"))continue;
      if(low.contains("rj-tok="))continue;
      String nk=name.toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
@@ -2361,7 +2368,7 @@ public class MainActivity extends Activity{
    // v7.1 pinned: Sfera 102.2 (favourite, https AAC verified live)
    // + 3 good Greek 80s stations (streams verified live 16/12).
    // They sit at the front (after favourites); duplicates from the
-   // directory are dropped. Total stays 80.
+   // directory are dropped. v7.4 total 200 Greek stations (was 80).
    {
     List<String[]> pinned=new ArrayList<>();
     pinned.add(new String[]{"Sfera 102.2","https://sfera.live24.gr/sfera4132","","https://sfera.gr/"});
@@ -2377,7 +2384,7 @@ public class MainActivity extends Activity{
      if(pinNames.contains(nk))continue;
      if(nk.startsWith("80s")&&merged.size()<8)continue;
      merged.add(st);
-     if(merged.size()>=80)break;
+     if(merged.size()>=200)break;
     }
     out=merged;
    }
@@ -2538,6 +2545,10 @@ public class MainActivity extends Activity{
  void toggleRadio(){if(radioPlaying)stopRadio();else playRadio();}
  // ICY StreamTitle: what the station plays now (when it sends it).
  void fetchNowPlaying(final String[] st){
+  // v7.4: never open a second stream connection while playing -
+  // live24 (Sfera etc.) allows one connection per IP, the parallel
+  // now-playing fetch was killing/starving the playing stream.
+  if(radioPlaying)return;
   final int gen=++radioGen;
   new Thread(()->{
    HttpURLConnection c=null;
@@ -2579,7 +2590,7 @@ public class MainActivity extends Activity{
   stopRadioPlayerOnly();
   final String[] st=stations.get(stationIdx);
   sp.edit().putString("radioLast",st[0]).apply();
-  radioPlaying=true;final int playGen=++radioPlayGen;updateRadioUi();fetchNowPlaying(st);
+  radioPlaying=true;final int playGen=++radioPlayGen;updateRadioUi();
   Toast.makeText(this,"📻 "+st[0],Toast.LENGTH_SHORT).show();
   // v7.3: Sfera 102.2 is a raw AAC (ADTS) stream and the Mi Box
   // MediaPlayer would not play it on the device (stream verified
@@ -2609,84 +2620,131 @@ public class MainActivity extends Activity{
     try{radioPlayer.release();}catch(Exception e){}radioPlayer=null;}
   }
  }
- // v7.3 built-in AAC radio: parse ADTS frames from the stream and
- // decode with MediaCodec to an AudioTrack. Used for Sfera 102.2,
- // whose raw AAC stream MediaPlayer refuses on the Mi Box.
+ // v7.4 built-in AAC radio v2: parse ADTS frames and decode with
+ // MediaCodec to an AudioTrack (Sfera 102.2 raw AAC; MediaPlayer
+ // refuses it on the Mi Box). v7.3 stayed silent on device, so:
+ // no parallel now-playing connection (live24 single-connection),
+ // AudioTrack.Builder with media AudioAttributes + full volume,
+ // proper codec input retry / output offset / timestamps, and an
+ // http fallback URL if https yields no audio.
  void playAacRadio(final String[] st,final int playGen){
   aacStop=false;
   new Thread(()->{
-   HttpURLConnection c=null;android.media.MediaCodec codec=null;
-   android.media.AudioTrack track=null;boolean started=false;
-   try{
-    c=(HttpURLConnection)new URL(st[1]).openConnection();
-    aacConn=c;
-    c.setConnectTimeout(10000);c.setReadTimeout(15000);
-    c.setRequestProperty("User-Agent","Mozilla/5.0");
-    c.setRequestProperty("Icy-MetaData","0");
-    InputStream in=new BufferedInputStream(c.getInputStream(),65536);
-    int[] rates={96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350};
-    byte[] hdr=new byte[9];
-    while(!aacStop&&radioPlaying&&playGen==radioPlayGen){
-     // resync to ADTS sync word
-     int b0=in.read();if(b0<0)break;
-     if(b0!=0xFF)continue;
-     int b1=in.read();if(b1<0)break;
-     if((b1&0xF6)!=0xF0)continue;
-     hdr[0]=(byte)b0;hdr[1]=(byte)b1;
-     int got=0;while(got<5){int n=in.read(hdr,2+got,5-got);if(n<0)break;got+=n;}
-     if(got<5)break;
-     int profile=((hdr[2]>>6)&3)+1;
-     int sIdx=(hdr[2]>>2)&15;
-     int chan=((hdr[2]&1)<<2)|((hdr[3]>>6)&3);
-     int frameLen=((hdr[3]&3)<<11)|((hdr[4]&0xFF)<<3)|((hdr[5]>>5)&7);
-     boolean crc=(hdr[1]&1)==0;
-     int headLen=crc?9:7;
-     if(sIdx>=rates.length||chan==0||chan>6||frameLen<=headLen||frameLen>8192)continue;
-     if(crc){int g2=0;while(g2<2){int n=in.read(hdr,7+g2,2-g2);if(n<0)break;g2+=n;}if(g2<2)break;}
-     byte[] frame=new byte[frameLen-headLen];
-     got=0;while(got<frame.length){int n=in.read(frame,got,frame.length-got);if(n<0)break;got+=n;}
-     if(got<frame.length)break;
-     if(codec==null){
-      int rate=rates[sIdx];
-      android.media.MediaFormat fmt=android.media.MediaFormat.createAudioFormat(
-       android.media.MediaFormat.MIMETYPE_AUDIO_AAC,rate,chan);
-      int asc=((profile-1)<<11)|(sIdx<<7)|(chan<<3);
-      fmt.setByteBuffer("csd-0",java.nio.ByteBuffer.wrap(new byte[]{(byte)(asc>>8),(byte)asc}));
-      codec=android.media.MediaCodec.createDecoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC);
-      codec.configure(fmt,null,null,0);codec.start();
-      int chCfg=chan==1?android.media.AudioFormat.CHANNEL_OUT_MONO
-       :android.media.AudioFormat.CHANNEL_OUT_STEREO;
-      int minBuf=android.media.AudioTrack.getMinBufferSize(rate,chCfg,
-       android.media.AudioFormat.ENCODING_PCM_16BIT);
-      track=new android.media.AudioTrack(android.media.AudioManager.STREAM_MUSIC,
-       rate,chCfg,android.media.AudioFormat.ENCODING_PCM_16BIT,
-       Math.max(minBuf,rate),android.media.AudioTrack.MODE_STREAM);
-      aacTrack=track;track.play();started=true;radioFailStreak=0;
+   String[] urls={st[1],st[1].replace("https://","http://")};
+   for(int attempt=0;attempt<urls.length;attempt++){
+    if(aacStop||!radioPlaying||playGen!=radioPlayGen)return;
+    HttpURLConnection c=null;android.media.MediaCodec codec=null;
+    android.media.AudioTrack track=null;long pcmBytes=0;long ptsUs=0;
+    try{
+     c=(HttpURLConnection)new URL(urls[attempt]).openConnection();
+     aacConn=c;
+     c.setConnectTimeout(10000);c.setReadTimeout(15000);
+     c.setRequestProperty("User-Agent","Mozilla/5.0");
+     c.setRequestProperty("Icy-MetaData","0");
+     c.setRequestProperty("Accept","audio/aac,*/*");
+     if(c.getResponseCode()>=400)throw new Exception("http "+c.getResponseCode());
+     InputStream in=new BufferedInputStream(c.getInputStream(),65536);
+     int[] rates={96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350};
+     byte[] hdr=new byte[9];
+     while(!aacStop&&radioPlaying&&playGen==radioPlayGen){
+      int b0=in.read();if(b0<0)break;
+      if(b0!=0xFF)continue;
+      int b1=in.read();if(b1<0)break;
+      if((b1&0xF6)!=0xF0)continue;
+      hdr[0]=(byte)b0;hdr[1]=(byte)b1;
+      int got=0;while(got<5){int n=in.read(hdr,2+got,5-got);if(n<0)break;got+=n;}
+      if(got<5)break;
+      int profile=((hdr[2]>>6)&3)+1;
+      int sIdx=(hdr[2]>>2)&15;
+      int chan=((hdr[2]&1)<<2)|((hdr[3]>>6)&3);
+      int frameLen=((hdr[3]&3)<<11)|((hdr[4]&0xFF)<<3)|((hdr[5]>>5)&7);
+      boolean crc=(hdr[1]&1)==0;
+      int headLen=crc?9:7;
+      if(sIdx>=rates.length||chan==0||chan>6||frameLen<=headLen||frameLen>8192)continue;
+      if(crc){int g2=0;while(g2<2){int n=in.read(hdr,7+g2,2-g2);if(n<0)break;g2+=n;}if(g2<2)break;}
+      byte[] frame=new byte[frameLen-headLen];
+      got=0;while(got<frame.length){int n=in.read(frame,got,frame.length-got);if(n<0)break;got+=n;}
+      if(got<frame.length)break;
+      if(codec==null){
+       int rate=rates[sIdx];
+       android.media.MediaFormat fmt=android.media.MediaFormat.createAudioFormat(
+        android.media.MediaFormat.MIMETYPE_AUDIO_AAC,rate,chan);
+       fmt.setInteger(android.media.MediaFormat.KEY_AAC_PROFILE,profile);
+       fmt.setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE,8192);
+       int asc=((profile-1)<<11)|(sIdx<<7)|(chan<<3);
+       fmt.setByteBuffer("csd-0",java.nio.ByteBuffer.wrap(new byte[]{(byte)(asc>>8),(byte)asc}));
+       codec=android.media.MediaCodec.createDecoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC);
+       codec.configure(fmt,null,null,0);codec.start();
+       int chCfg=chan==1?android.media.AudioFormat.CHANNEL_OUT_MONO
+        :android.media.AudioFormat.CHANNEL_OUT_STEREO;
+       int minBuf=android.media.AudioTrack.getMinBufferSize(rate,chCfg,
+        android.media.AudioFormat.ENCODING_PCM_16BIT);
+       int bufSize=Math.max(minBuf,rate*2);
+       if(Build.VERSION.SDK_INT>=23){
+        track=new android.media.AudioTrack.Builder()
+         .setAudioAttributes(new android.media.AudioAttributes.Builder()
+          .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+          .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+         .setAudioFormat(new android.media.AudioFormat.Builder()
+          .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+          .setSampleRate(rate).setChannelMask(chCfg).build())
+         .setBufferSizeInBytes(bufSize)
+         .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
+       }else{
+        track=new android.media.AudioTrack(android.media.AudioManager.STREAM_MUSIC,
+         rate,chCfg,android.media.AudioFormat.ENCODING_PCM_16BIT,
+         bufSize,android.media.AudioTrack.MODE_STREAM);
+       }
+       aacTrack=track;track.setVolume(1.0f);track.play();
+      }
+      // queue frame, retrying after draining output if codec is full
+      boolean queued=false;
+      for(int tries=0;tries<4&&!queued;tries++){
+       int inIdx=codec.dequeueInputBuffer(50000);
+       if(inIdx>=0){
+        java.nio.ByteBuffer ib=codec.getInputBuffer(inIdx);
+        ib.clear();ib.put(frame);
+        codec.queueInputBuffer(inIdx,0,frame.length,ptsUs,0);
+        ptsUs+=1024L*1000000L/rates[sIdx];
+        queued=true;
+       }else{
+        pcmBytes+=drainAac(codec,track);
+       }
+      }
+      pcmBytes+=drainAac(codec,track);
+      if(pcmBytes>0)radioFailStreak=0;
      }
-     int inIdx=codec.dequeueInputBuffer(10000);
-     if(inIdx>=0){
-      java.nio.ByteBuffer ib=codec.getInputBuffer(inIdx);
-      ib.clear();ib.put(frame);
-      codec.queueInputBuffer(inIdx,0,frame.length,0,0);
-     }
-     android.media.MediaCodec.BufferInfo info=new android.media.MediaCodec.BufferInfo();
-     int outIdx;
-     while((outIdx=codec.dequeueOutputBuffer(info,0))>=0){
-      java.nio.ByteBuffer ob=codec.getOutputBuffer(outIdx);
-      byte[] pcm=new byte[info.size];ob.get(pcm);
-      if(track!=null&&!aacStop)track.write(pcm,0,pcm.length);
-      codec.releaseOutputBuffer(outIdx,false);
-     }
+    }catch(Exception e){
+    }finally{
+     try{if(codec!=null){codec.stop();codec.release();}}catch(Exception e){}
+     try{if(track!=null){track.pause();track.flush();track.stop();track.release();}}catch(Exception e){}
+     if(aacTrack==track)aacTrack=null;
+     try{if(c!=null)c.disconnect();}catch(Exception e){}
+     if(aacConn==c)aacConn=null;
     }
-   }catch(Exception e){
-   }finally{
-    try{if(codec!=null){codec.stop();codec.release();}}catch(Exception e){}
-    try{if(c!=null)c.disconnect();}catch(Exception e){}
-    if(aacConn==c)aacConn=null;
-    if(!aacStop&&radioPlaying&&playGen==radioPlayGen)
-     runOnUiThread(()->{if(radioPlaying&&playGen==radioPlayGen)radioFailed(st);});
+    if(aacStop||!radioPlaying||playGen!=radioPlayGen)return;
+    if(pcmBytes>0)break; // played, then stream ended -> failure path below
+    // no audio at all on this URL -> try next (http fallback)
    }
+   if(!aacStop&&radioPlaying&&playGen==radioPlayGen)
+    runOnUiThread(()->{if(radioPlaying&&playGen==radioPlayGen)radioFailed(st);});
   }).start();
+ }
+ long drainAac(android.media.MediaCodec codec,android.media.AudioTrack track){
+  long written=0;
+  android.media.MediaCodec.BufferInfo info=new android.media.MediaCodec.BufferInfo();
+  int outIdx;
+  while((outIdx=codec.dequeueOutputBuffer(info,10000))>=0){
+   if(info.size>0&&track!=null&&!aacStop){
+    java.nio.ByteBuffer ob=codec.getOutputBuffer(outIdx);
+    ob.position(info.offset);ob.limit(info.offset+info.size);
+    byte[] pcm=new byte[info.size];ob.get(pcm);
+    int w=track.write(pcm,0,pcm.length);
+    if(w>0)written+=w;
+   }
+   codec.releaseOutputBuffer(outIdx,false);
+  }
+  return written;
  }
  void radioFailed(String[] st){
   // v6.8: dead station -> drop it from the list, auto-try next (max 3)
@@ -2750,6 +2808,7 @@ public class MainActivity extends Activity{
    else if(w==16)loadAll();
    else if(w==17)showReminders();
    else if(w==18){boolean on=!sp.getBoolean("library66",true);sp.edit().putBoolean("library66",on).apply();
+    if(on){List<String> o=loadWidgetOrder();if(!o.contains("library")){o.add("library");saveWidgetOrder(o);}}
     Toast.makeText(this,on?"🎬 Βιβλιοθήκη: ON":"🎬 Βιβλιοθήκη: OFF",Toast.LENGTH_SHORT).show();build();tickOnce();loadAll();}
    else if(w==19){boolean on=!sp.getBoolean("radio66",false);sp.edit().putBoolean("radio66",on).apply();
     if(!on)stopRadio();
@@ -4983,7 +5042,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','55','--version-name','7.3'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','56','--version-name','7.4'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(os.path.join(dex,'classes.dex'),'classes.dex')
 aligned=os.path.join(work,'aligned.apk');run([os.path.join(BT,'zipalign'),'-f','4',unsigned,aligned])
 final=os.path.join(OUT,'greek-tv-launcher.apk');ks=os.path.join(ROOT,'release.keystore')
