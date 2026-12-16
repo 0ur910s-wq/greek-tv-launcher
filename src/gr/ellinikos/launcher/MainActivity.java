@@ -134,7 +134,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.17",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.18",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(22);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -310,7 +310,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.17 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.18 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -487,7 +487,8 @@ public class MainActivity extends Activity{
   String[] shows={"back2","εκπομπ","show","studio","pregame","pre-game",
    "postgame","post-game","magazine","highlights","στιγμιοτ","στιγμιότ",
    "talk","συνέντευξ","συνεντευξ","ντοκιμαντ","documentary","replay",
-   "επανάληψ","επαναληψ","μαγνητοσκοπ","press conference","κλήρωση","κληρωση"};
+   "επανάληψ","επαναληψ","μαγνητοσκοπ","press conference","κλήρωση","κληρωση",
+   "τηλεμαραθ","united with","δελτίο","δελτιο"};
   for(String k:shows)if(all.contains(k))return true;
   return false;
  }
@@ -495,7 +496,10 @@ public class MainActivity extends Activity{
   String all=((comp==null?"":comp)+" "+(title==null?"":title)+" "+(channel==null?"":channel)).toLowerCase(new Locale("el"));
   if(bcIsShow(all))return false;
   String t=title==null?"":title;
-  if(t.contains(" \u2013 ")||t.contains(" - ")||t.contains(" \u2014 ")
+  // v7.18: Athletiko joins the two teams with a DOUBLE SPACE and
+  // no dash («Παναθηναϊκός  Ερυθρός Αστέρας») - that is a match.
+  if(t.matches(".*\\s{2,}.*")
+   ||t.contains(" \u2013 ")||t.contains(" - ")||t.contains(" \u2014 ")
    ||t.toLowerCase(new Locale("el")).contains(" vs ")
    ||t.toLowerCase(new Locale("el")).contains(" vs. "))return true;
   String[] events={"grand prix","formula 1","formula1","motogp","moto gp",
@@ -510,7 +514,13 @@ public class MainActivity extends Activity{
   int i=l.lastIndexOf(" \u00b7 ");
   String teams=i>=0?l.substring(i+3):l;
   if(teams.contains(" \u2013 ")||teams.contains(" - ")||teams.contains(" \u2014 ")
+   ||teams.matches(".*\\s{2,}.*")
    ||teams.toLowerCase(new Locale("el")).contains(" vs "))return true;
+  // v7.18: cached lines collapse the Athletiko double space to one
+  // («Παναθηναϊκός Ερυθρός Αστέρας», no dash) - multiword teams
+  // are a match; single-word titles (BACK2ΜΠΑΚ) are not. Show
+  // words were already excluded above.
+  if(teams.trim().split("\\s+").length>=2)return true;
   String[] events={"grand prix","formula","motogp","αγώνας","αγωνας","τελικός","τελικος"};
   for(String e:events)if(low.contains(e))return true;
   return false;
@@ -6115,17 +6125,28 @@ public class MainActivity extends Activity{
    String fav=team().toLowerCase(new Locale("el"));
    for(String raw:md.split("\\r?\\n")){
     String line=raw.trim();
-    if(!line.startsWith("|"))continue;
-    String[] cells=line.split("\\|");
-    if(cells.length<4)continue;
-    String time=cells[1].trim();
-    java.util.regex.Matcher tm=java.util.regex.Pattern.compile("^([01]\\d|2[0-3]):([0-5]\\d)$").matcher(time);
-    if(!tm.matches())continue;
-    String match=cleanMd(cells[2]);String channel=cleanMd(cells[3]);
+    String match="",channel="",comp="";
+    java.util.regex.Matcher tm;
+    if(line.startsWith("|")){
+     // old pipe-table format: | HH:mm | icon Teams (comp) | Channel |
+     String[] cells=line.split("\\|");
+     if(cells.length<4)continue;
+     tm=java.util.regex.Pattern.compile("^([01]\\d|2[0-3]):([0-5]\\d)$").matcher(cells[1].trim());
+     if(!tm.matches())continue;
+     match=cleanMd(cells[2]);channel=cleanMd(cells[3]);
+    }else{
+     // v7.18 NEW matchmoney format (pipe table gone, source was
+     // returning 0): HH:mm<emoji> Teams - Teams (Comp)Channel
+     // e.g. 21:15🏀 Παναθηναϊκός - Ερυθρός Αστέρας (EuroLeague)Novasports Prime
+     tm=java.util.regex.Pattern.compile("^([01]\\d|2[0-3]):([0-5]\\d)(.+)$").matcher(line);
+     if(!tm.matches())continue;
+     java.util.regex.Matcher mm=java.util.regex.Pattern.compile("^[^\\p{L}\\p{N}]*?(.+?)\\s*\\(([^)]*)\\)\\s*(.+)$").matcher(tm.group(3).trim());
+     if(!mm.matches())continue;
+     match=cleanMd(mm.group(1));comp=cleanMd(mm.group(2));channel=cleanMd(mm.group(3));
+    }
     if(match.length()<3||channel.isEmpty())continue;
-    String comp="";
     int lp=match.lastIndexOf('(');
-    if(lp>0&&match.endsWith(")")){comp=match.substring(lp+1,match.length()-1).trim();match=match.substring(0,lp).trim();}
+    if(comp.isEmpty()&&lp>0&&match.endsWith(")")){comp=match.substring(lp+1,match.length()-1).trim();match=match.substring(0,lp).trim();}
     match=match.replaceAll("^[^\\p{L}\\p{N}]+","").trim();
     if(match.length()<3)continue;
     Calendar st=(Calendar)base.clone();st.add(Calendar.DAY_OF_YEAR,dayOffset);
@@ -6133,7 +6154,7 @@ public class MainActivity extends Activity{
     st.set(Calendar.MINUTE,Integer.parseInt(tm.group(2)));
     long start=st.getTimeInMillis();
     if(start+150L*60*1000<=System.currentTimeMillis())continue;
-    String key=start+"|"+bcTeams(match).toLowerCase(new Locale("el"));
+    String key=start+"|"+bcTeams(match).toLowerCase(new Locale("el")).replace("\u2013","-").replace("\u2014","-");
     if(!seen.add(key))continue;
     String all=(comp+" "+match+" "+channel).toLowerCase(new Locale("el"));
     if(!bcSportOk(all))continue;
@@ -6235,7 +6256,7 @@ public class MainActivity extends Activity{
     lastMin=minutes;
     if(dayOffset>1)continue;
     String comp=i>0?cleanMd(lines.get(i-1)):"";
-    String title=i+1<lines.size()?cleanMd(lines.get(i+1)):"";
+    String title=i+1<lines.size()?cleanMd(lines.get(i+1)).replaceAll("\\s{2,}"," \u2013 "):""; // v7.18 double-space -> dash
     if(title.length()<2)continue;
     String chLine=i+2<lines.size()?lines.get(i+2):"";
     String channel="";
@@ -6247,7 +6268,7 @@ public class MainActivity extends Activity{
     st.set(Calendar.HOUR_OF_DAY,hour);st.set(Calendar.MINUTE,min);
     long start=st.getTimeInMillis();
     if(start+150L*60*1000<=System.currentTimeMillis())continue; // already over
-    String key=start+"|"+bcTeams(title).toLowerCase(new Locale("el"));if(!seen.add(key))continue;
+    String key=start+"|"+bcTeams(title).toLowerCase(new Locale("el")).replace("\u2013","-").replace("\u2014","-");if(!seen.add(key))continue;
     BcItem it=new BcItem(start,comp.isEmpty()?"Αθλητική μετάδοση":comp,title,channel);
     String all=(comp+" "+title).toLowerCase(new Locale("el"));
     it.greek=isGreekTeamText(all);
