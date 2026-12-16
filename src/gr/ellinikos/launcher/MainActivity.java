@@ -13,6 +13,7 @@ public class MainActivity extends Activity{
  LinearLayout radioPanel; TextView radioName,radioNow,radioInitials,wLibrary; ImageView radioLogo; Button radioPlayBtn,radioFavBtn,radioSleepBtn; long sleepUntilMs=0; int radioFailStreak=0; boolean nowLoop=false; Handler sleepHandler=new Handler(Looper.getMainLooper()); Runnable sleepRun=null;
  String radioNowTitle=""; int radioGen=0,radioPlayGen=0,libProvCount=0; String libProvNames="";
  android.media.MediaPlayer radioPlayer=null; boolean radioPlaying=false; int stationIdx=0;
+ volatile boolean aacStop=false; volatile HttpURLConnection aacConn=null; volatile android.media.AudioTrack aacTrack=null;
  List<String[]> stations=new ArrayList<>(),libItems=new ArrayList<>();
  LinearLayout dockView; HorizontalScrollView dockScroll; String moveId=null; long suppressLaunchUntil=0; List<ResolveInfo> appsCache=null;
  LinearLayout widgetRow; HorizontalScrollView widgetScroll; String moveWidgetId=null; long okDownAt=0; boolean okLongFired=false;
@@ -123,7 +124,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.2",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.3",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -274,7 +275,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(98));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.2 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.3 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -2180,18 +2181,29 @@ public class MainActivity extends Activity{
  }
  void openLibraryItem(String[] it){
   stopRadio();
-  // v7.1 Netflix: https://www.netflix.com/title/<id> opened the app
-  // HOME on Android TV (user photo/test). The TV app registers
-  // nflx://www.netflix.com/... - use that scheme, exact title id,
-  // no query string. Fallbacks: https in package, generic, app.
+  // v7.3 Netflix: on the device both https://.../title/<id> and
+  // nflx://.../title/<id> (source as an extra) landed on the
+  // Netflix HOME menu (user test 16/12). The form that opens a
+  // specific title on Android TV is the https title URL with
+  // ?source=30 IN the URL, sent explicitly to the TV app's
+  // MainActivity with the LEANBACK_LAUNCHER category.
   if(it[2].equals("Netflix")&&it[4]!=null&&!it[4].isEmpty()){
    String id="";
    java.util.regex.Matcher m=java.util.regex.Pattern.compile("/(?:title|watch)/(\\d+)").matcher(it[4]);
    if(m.find())id=m.group(1);
    if(!id.isEmpty()){
-    String[] urls={"nflx://www.netflix.com/title/"+id,
-                   "https://www.netflix.com/title/"+id};
+    String[] urls={"https://www.netflix.com/title/"+id+"?source=30",
+                   "http://www.netflix.com/watch/"+id+"?source=30",
+                   "nflx://www.netflix.com/title/"+id+"?source=30"};
     for(String u:urls){
+     try{
+      Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(u));
+      i.setClassName(it[3],it[3]+".MainActivity");
+      i.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+      i.putExtra("source","30");
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+      startActivity(i);return;
+     }catch(Exception e){}
      try{
       Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(u));
       i.setPackage(it[3]);i.addCategory(Intent.CATEGORY_DEFAULT);
@@ -2476,6 +2488,10 @@ public class MainActivity extends Activity{
   sp.edit().putString("radioLast",st[0]).apply();
   radioPlaying=true;final int playGen=++radioPlayGen;updateRadioUi();fetchNowPlaying(st);
   Toast.makeText(this,"📻 "+st[0],Toast.LENGTH_SHORT).show();
+  // v7.3: Sfera 102.2 is a raw AAC (ADTS) stream and the Mi Box
+  // MediaPlayer would not play it on the device (stream verified
+  // live, no MP3 version exists) - decode it ourselves.
+  if(st[0].equals("Sfera 102.2")){playAacRadio(st,playGen);return;}
   new Thread(()->{
    try{
     android.media.MediaPlayer mp=new android.media.MediaPlayer();
@@ -2490,10 +2506,94 @@ public class MainActivity extends Activity{
   }).start();
  }
  void stopRadioPlayerOnly(){
+  aacStop=true;
+  try{if(aacConn!=null)aacConn.disconnect();}catch(Exception e){}
+  aacConn=null;
+  try{if(aacTrack!=null){aacTrack.pause();aacTrack.flush();aacTrack.stop();aacTrack.release();}}catch(Exception e){}
+  aacTrack=null;
   synchronized(this){
    if(radioPlayer!=null){try{radioPlayer.stop();}catch(Exception e){}
     try{radioPlayer.release();}catch(Exception e){}radioPlayer=null;}
   }
+ }
+ // v7.3 built-in AAC radio: parse ADTS frames from the stream and
+ // decode with MediaCodec to an AudioTrack. Used for Sfera 102.2,
+ // whose raw AAC stream MediaPlayer refuses on the Mi Box.
+ void playAacRadio(final String[] st,final int playGen){
+  aacStop=false;
+  new Thread(()->{
+   HttpURLConnection c=null;android.media.MediaCodec codec=null;
+   android.media.AudioTrack track=null;boolean started=false;
+   try{
+    c=(HttpURLConnection)new URL(st[1]).openConnection();
+    aacConn=c;
+    c.setConnectTimeout(10000);c.setReadTimeout(15000);
+    c.setRequestProperty("User-Agent","Mozilla/5.0");
+    c.setRequestProperty("Icy-MetaData","0");
+    InputStream in=new BufferedInputStream(c.getInputStream(),65536);
+    int[] rates={96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350};
+    byte[] hdr=new byte[9];
+    while(!aacStop&&radioPlaying&&playGen==radioPlayGen){
+     // resync to ADTS sync word
+     int b0=in.read();if(b0<0)break;
+     if(b0!=0xFF)continue;
+     int b1=in.read();if(b1<0)break;
+     if((b1&0xF6)!=0xF0)continue;
+     hdr[0]=(byte)b0;hdr[1]=(byte)b1;
+     int got=0;while(got<5){int n=in.read(hdr,2+got,5-got);if(n<0)break;got+=n;}
+     if(got<5)break;
+     int profile=((hdr[2]>>6)&3)+1;
+     int sIdx=(hdr[2]>>2)&15;
+     int chan=((hdr[2]&1)<<2)|((hdr[3]>>6)&3);
+     int frameLen=((hdr[3]&3)<<11)|((hdr[4]&0xFF)<<3)|((hdr[5]>>5)&7);
+     boolean crc=(hdr[1]&1)==0;
+     int headLen=crc?9:7;
+     if(sIdx>=rates.length||chan==0||chan>6||frameLen<=headLen||frameLen>8192)continue;
+     if(crc){int g2=0;while(g2<2){int n=in.read(hdr,7+g2,2-g2);if(n<0)break;g2+=n;}if(g2<2)break;}
+     byte[] frame=new byte[frameLen-headLen];
+     got=0;while(got<frame.length){int n=in.read(frame,got,frame.length-got);if(n<0)break;got+=n;}
+     if(got<frame.length)break;
+     if(codec==null){
+      int rate=rates[sIdx];
+      android.media.MediaFormat fmt=android.media.MediaFormat.createAudioFormat(
+       android.media.MediaFormat.MIMETYPE_AUDIO_AAC,rate,chan);
+      int asc=((profile-1)<<11)|(sIdx<<7)|(chan<<3);
+      fmt.setByteBuffer("csd-0",java.nio.ByteBuffer.wrap(new byte[]{(byte)(asc>>8),(byte)asc}));
+      codec=android.media.MediaCodec.createDecoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC);
+      codec.configure(fmt,null,null,0);codec.start();
+      int chCfg=chan==1?android.media.AudioFormat.CHANNEL_OUT_MONO
+       :android.media.AudioFormat.CHANNEL_OUT_STEREO;
+      int minBuf=android.media.AudioTrack.getMinBufferSize(rate,chCfg,
+       android.media.AudioFormat.ENCODING_PCM_16BIT);
+      track=new android.media.AudioTrack(android.media.AudioManager.STREAM_MUSIC,
+       rate,chCfg,android.media.AudioFormat.ENCODING_PCM_16BIT,
+       Math.max(minBuf,rate),android.media.AudioTrack.MODE_STREAM);
+      aacTrack=track;track.play();started=true;radioFailStreak=0;
+     }
+     int inIdx=codec.dequeueInputBuffer(10000);
+     if(inIdx>=0){
+      java.nio.ByteBuffer ib=codec.getInputBuffer(inIdx);
+      ib.clear();ib.put(frame);
+      codec.queueInputBuffer(inIdx,0,frame.length,0,0);
+     }
+     android.media.MediaCodec.BufferInfo info=new android.media.MediaCodec.BufferInfo();
+     int outIdx;
+     while((outIdx=codec.dequeueOutputBuffer(info,0))>=0){
+      java.nio.ByteBuffer ob=codec.getOutputBuffer(outIdx);
+      byte[] pcm=new byte[info.size];ob.get(pcm);
+      if(track!=null&&!aacStop)track.write(pcm,0,pcm.length);
+      codec.releaseOutputBuffer(outIdx,false);
+     }
+    }
+   }catch(Exception e){
+   }finally{
+    try{if(codec!=null){codec.stop();codec.release();}}catch(Exception e){}
+    try{if(c!=null)c.disconnect();}catch(Exception e){}
+    if(aacConn==c)aacConn=null;
+    if(!aacStop&&radioPlaying&&playGen==radioPlayGen)
+     runOnUiThread(()->{if(radioPlaying&&playGen==radioPlayGen)radioFailed(st);});
+   }
+  }).start();
  }
  void radioFailed(String[] st){
   // v6.8: dead station -> drop it from the list, auto-try next (max 3)
