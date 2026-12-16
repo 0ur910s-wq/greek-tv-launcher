@@ -3,7 +3,8 @@ import android.app.*;import android.content.*;import android.content.pm.*;import
 import java.io.*;import java.net.*;import java.text.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity{
  SharedPreferences sp; boolean dark=true;
- TextView clock,clockSec,clockWeather,topLine,topClock,wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wBroadcasts,wRemind;
+ TextView clock,clockSec,clockWeather,topLine,topClock,wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wRemind;
+ LinearLayout bcLines; TextView[] bcLineViews=new TextView[5]; // v7.19 one marquee line per match
  List<NewsItem> newsList=new ArrayList<>(),sportList=new ArrayList<>(),scoreList=new ArrayList<>();
  List<BcItem> bcList=new ArrayList<>();
  String fullNews="Φόρτωση…",fullScores="Φόρτωση…",fullGoogle="Φόρτωση…",fullWeather="Φόρτωση…",fullSportNews="Φόρτωση…",fullBroadcasts="Φόρτωση μεταδόσεων…";
@@ -134,7 +135,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.18",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.19",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(22);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -194,10 +195,18 @@ public class MainActivity extends Activity{
   bcPanel.addView(bcHead);
   View bcRule=new View(this);bcRule.setBackgroundColor(dark?Color.argb(52,255,255,255):Color.argb(55,20,60,110));
   LinearLayout.LayoutParams brp=new LinearLayout.LayoutParams(-1,1);brp.setMargins(0,dp(8),0,dp(7));bcPanel.addView(bcRule,brp);
-  wBroadcasts=tv(bcPlain(bcWindow()),15,false,dark?Color.argb(242,248,251,255):fg());
-  wBroadcasts.setText(bcColored(bcWindow()));wBroadcasts.setLineSpacing(3f,1.15f);wBroadcasts.setMaxLines(5);
-  wBroadcasts.setEllipsize(android.text.TextUtils.TruncateAt.END);
-  bcPanel.addView(wBroadcasts);
+  // v7.19 (user): each match on ONE line; if the line is long
+  // it marquee-scrolls horizontally instead of wrapping.
+  bcLines=new LinearLayout(this);bcLines.setOrientation(LinearLayout.VERTICAL);
+  for(int i=0;i<bcLineViews.length;i++){
+   TextView bl=tv("",15,false,dark?Color.argb(242,248,251,255):fg());
+   bl.setGravity(Gravity.CENTER_VERTICAL);
+   makeMarquee(bl); // singleLine + MARQUEE + repeat -1 + selected
+   bcLineViews[i]=bl;
+   bcLines.addView(bl,new LinearLayout.LayoutParams(-1,dp(22)));
+  }
+  bcPanel.addView(bcLines);
+  updateBcPanel();
   bcPanel.setTag("broadcasts");
   bcPanel.setOnClickListener(v->showBroadcasts());
   focusFx(bcPanel,()->bcPanel.setBackground(glass(bcPanel.isFocused())),1.025f);
@@ -310,7 +319,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.18 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.19 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -563,6 +572,22 @@ public class MainActivity extends Activity{
    sb.append(l);shown++;
   }
   return sb.length()>0?sb.toString():(fullBroadcasts.startsWith("Φόρτωση")?firstLines(fullBroadcasts,5):"Κανένας αγώνας τώρα");
+ }
+ void updateBcPanel(){
+  if(bcLineViews==null||bcLineViews[0]==null)return;
+  String[] a=bcWindow().split("\n");
+  for(int i=0;i<bcLineViews.length;i++){
+   TextView bl=bcLineViews[i];if(bl==null)continue;
+   if(i<a.length&&!a[i].trim().isEmpty()){
+    bl.setVisibility(View.VISIBLE);
+    bl.setText(bcColored(a[i]));
+    bl.setSelected(true); // (re)start marquee for long lines
+   }else{
+    bl.setText("");bl.setVisibility(View.GONE);
+   }
+  }
+  if(bcLines!=null)bcLines.post(()->{
+   for(TextView bl:bcLineViews)if(bl!=null&&bl.getVisibility()==View.VISIBLE)bl.setSelected(true);});
  }
  void startCardRotation(){
   if(cardRotOn)return;cardRotOn=true;
@@ -5284,7 +5309,7 @@ public class MainActivity extends Activity{
    if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache",bc).apply();
    runOnUiThread(()->{
     if(wScore!=null)wScore.setText(bcColored(firstLines(sc,3)));
-    if(wBroadcasts!=null)wBroadcasts.setText(bcColored(bcWindow()));});
+    updateBcPanel();});
   }catch(Exception e){}finally{liveRefreshing=false;}}).start();
  }
  void loadAll(){loadLibrary();loadStations();new Thread(()->{String w=weatherText(),n=newsText(),sc=scoresText(),g=googleText(),sn=sportNewsText(),bc=broadcastsText();
@@ -5296,7 +5321,7 @@ public class MainActivity extends Activity{
    if(wScore!=null)wScore.setText(bcColored(firstLines(sc,3)));
    if(wSportNews!=null)wSportNews.setText(firstLines(sn,2));
    if(wCal!=null)wCal.setText(firstLines(g,3));
-   if(wBroadcasts!=null)wBroadcasts.setText(bcColored(bcWindow()));
+   updateBcPanel();
    tickOnce();});}).start();}
  String firstLines(String s,int max){String[] a=s.split("\n");StringBuilder o=new StringBuilder();for(int i=0;i<Math.min(max,a.length);i++){if(i>0)o.append("\n");o.append(a[i]);}return o.toString();}
  String fetch(String u){try{HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent",GN_UA);c.setRequestProperty("Accept","application/rss+xml,application/xml,text/xml,text/html,*/*");c.setRequestProperty("Accept-Language","el-GR,el;q=0.9");BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String l;while((l=br.readLine())!=null&&sb.length()<3000000)sb.append(l).append('\n');return sb.toString();}catch(Exception e){return "";}}
