@@ -14,7 +14,7 @@ def font(s):
 img=Image.new('RGB',(192,192),(5,20,55));d=ImageDraw.Draw(img);d.rounded_rectangle([12,35,180,157],28,fill=(0,110,220));d.rectangle([12,82,180,110],fill=(255,255,255));d.text((96,96),'ΕΛ',font=font(52),fill=(0,80,180),anchor='mm');img.save(os.path.join(res,'mipmap-xxxhdpi/ic_launcher.png'))
 b=Image.new('RGB',(320,180),(5,20,55));d=ImageDraw.Draw(b);d.rectangle([0,70,320,110],fill=(255,255,255));d.text((160,55),'ΕΛΛΗΝΙΚΟΣ',font=font(30),fill=(255,255,255),anchor='mm');d.text((160,135),'TV LAUNCHER',font=font(28),fill=(120,200,255),anchor='mm');b.save(os.path.join(res,'drawable-xhdpi/banner.png'))
 
-# v7.16 (user 16/12 17:10): podcast playback REVERTED to v7.12 proven path exactly (v7.13 audio-attributes/focus/aux/wake/UA-header setDataSource broke playback on Mi Box, toast «Δεν έπαιξε»); broadcasts panel STATIC no auto-scroll/cycling, live on top, upcoming below, finished excluded, full list on OK. v7.15 (user 16/12 16:50-16:55): Spaces now-playing line shows @host + topic/title + listener count in larger letters with gentle blink; Spaces panel header tidier/compact (smaller title/subtitle/padding, short subtitle), top now-playing line gently pulses/blinks while playing (stops on pause/stop/close);  dock ONLY logos/banners, NO name text underneath («μόνο τα σήματα»), shorter tiles, name only in long-OK menu/contentDescription; Spaces search by @user (check live now, play, add favourite persisted + notification when they go live, checked ~every 3 min while launcher open) and by #hashtag/keyword (related live Spaces, play/favourite). Spaces audio CONFIRMED playing Mi Box v7.14 - WebView+hls.js path preserved exactly. v7.14 (user 16/12 16:42-16:44): Επόμενες μεταδόσεις panel letters noticeably larger (title 11->14sp, body 11->15sp, badge/chevron bigger, panel 420x164 -> 440x186, 5 lines) and panel moved LOWER (top 72->100dp); LIVE matches pinned at very top, upcoming below; if many do not fit, upcoming cycle in remaining slots every ~12s (pauses when panel focused), OK still opens full list. v7.13 (user test v7.12): Spaces audio via hidden WebView+hls.js (proven standalone X Greek Spaces path; native MediaPlayer AND MediaCodec AAC both gave no sound on Mi Box) + plain Greek stage diagnostics in panel; podcast clean MediaPlayer (audio attributes/focus, aux effect 0, wake mode, UA header) for muffling; podcast long titles marquee; add-on widget cards live/rotating (news/sport headlines, live score, weather, library title+poster, spaces live hosts, podcast favs) pausing when focused; dock auto-scroll REMOVED + dock info line removed (user: scrolling only inside add-on tiles, dock fixed manual D-pad only, logo/banner+name once, clean). v7.12 Spaces playback fix (own HLS AAC segment decoder - Mi Box MediaPlayer stopped HLS almost immediately; onPause no longer kills radio/Spaces/podcast, only opening an app stops), dock smaller tiles+info line+auto-scroll, podcast categories w/ icons, search button «Αναζήτηση», episodes newest-first, elapsed/total+progress, podcast tile artwork/remaining/pause. v7.11 Multimedia cards (optional, not default): Ελληνικά Spaces (fetchaspace scan + guest AudioSpaceById + HLS, favs first, zapping) + Ελληνικά Podcast (iTunes Search no-key + RSS, search/favs/episodes/seek/resume), mutual exclusion with radio, auto-stop on app open. v7.10 Now-playing title pill shorter height, title vertically centred, letters 20sp single-line, long titles marquee-scroll slowly (no shrink/ellipsize), pill fit-to-title capped at panel width, white<->black blink kept (user agreed 16/12). v7.9 Now-playing title pill fits title length (wrap_content, not full width), DARKER shade + light stroke/shadow so white<->black blink letters stay distinct, letters bigger 18sp (user 16/12: frame disliked, letters too small). v7.8 Now-playing title blink alternates WHITE<->BLACK (bold larger, light pill+shadow so black phase readable, smooth, stops on empty/stop); pinned Sfera 94.4/96.6/98.7/98.9 + Easy 80s/Classic/97.2 + Arion Laikos/Στιγμές/Radio/Kids/Christmas (streams verified live 16/12; Sfera Kids/Mix/Trap/Λαϊκά have no public stable stream - Soundis token API - not added); any pinned station removable via long-OK (persisted hidden list) and restorable from Settings «Επαναφορά καρφωμένων σταθμών». v7.7 Radio now-playing song title bold+larger (15sp) with gentle alpha pulse (eye-friendly, stops on empty/stop, 2-line reserved space, no layout jump). v7.6 Radio now-playing restored via single-connection local ICY proxy (title parsed from the playing stream itself, diagnostics on separate tiny line); library compact (no big headers, smaller provider icons, bigger panel); radio custom categories + change station category (persisted), category counts in small letters, station list always opens on Όλα, favourites persisted fully and merged back if source drops them; Iraklio Web Radio pinned via Kick audio-only HLS. v7.5 Sfera multi-strategy decode (MediaExtractor, ADTS-header+software decoder, raw) with no-audio watchdog + plain diagnostics in radio UI; radio robust dedupe (accent/core-name/stream-mount), station search by name/number, categories from radio-browser tags; Library All/Movies/Series + provider filter with small app icons, per-type JustWatch queries (30+30) expanded per provider. v7.4 Sfera decoder v2 (no parallel now-playing connection while playing - live24 single-connection, AudioTrack.Builder+media attrs, http fallback, proper codec drain/offset/timestamps) + radio 200 Greek stations (was 80; MP3-only directory filter so they play on Mi Box, lastcheckok, dedupe; Sfera AAC pinned) + Library widget movable (unpinned: saved order respected, long-press Move works, Add appends) ; v7.3 Sfera 102.2 plays via built-in AAC (ADTS) decoder MediaCodec+AudioTrack (Mi Box MediaPlayer would not play its raw AAC stream though verified live; no MP3 alternative exists) + Netflix deep-link fixed to https://www.netflix.com/title/<id>?source=30 explicit MainActivity/LEANBACK (source as extra / nflx scheme landed on Netflix home on device 16/12); v7.2 Library fixes: strict provider matching + dedupe by package (COSMOTE/Magenta twin + Alpha file-manager false positive gone, icons match), JustWatch titles cached 3h + retry, never overwrite Netflix titles with APP-only cards on 429/empty; pinned Sfera 102.2/80s never dropped, retry once (Sfera stream verified live 16/12 AAC 128k); v7.1 Discreet transparent clock (small, see-through pill, shadow text) home+overlay so app menus show behind; Netflix deep-link via nflx://www.netflix.com/title/<id> (https opened app home); pinned radio Sfera 102.2 (https AAC) + 3 verified Greek 80s stations at front (after favourites); v7.0 Library pinned FIRST in bar on every load + forced ON once (v6.9 one-time flag could leave it absent/OFF); radio auto-stops when opening any app (launchPkg/library deep-link/openUrl/onPause); v6.9 Radio full station name (wraps, no cut) + controls row BELOW name; library FIRST card in bar + bar scroll reset to start so it is visible; v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
+# v7.17 (user 16/12 17:27-17:32): broadcasts MATCHES ONLY, no shows (BACK2ΜΠΑΚ etc. filtered at parse + old cache); broadcasts tile starts HIGHER with a clear gap from radio tile; Settings button is a small gear only. v7.16 (user 16/12 17:10): podcast playback REVERTED to v7.12 proven path exactly (v7.13 audio-attributes/focus/aux/wake/UA-header setDataSource broke playback on Mi Box, toast «Δεν έπαιξε»); broadcasts panel STATIC no auto-scroll/cycling, live on top, upcoming below, finished excluded, full list on OK. v7.15 (user 16/12 16:50-16:55): Spaces now-playing line shows @host + topic/title + listener count in larger letters with gentle blink; Spaces panel header tidier/compact (smaller title/subtitle/padding, short subtitle), top now-playing line gently pulses/blinks while playing (stops on pause/stop/close);  dock ONLY logos/banners, NO name text underneath («μόνο τα σήματα»), shorter tiles, name only in long-OK menu/contentDescription; Spaces search by @user (check live now, play, add favourite persisted + notification when they go live, checked ~every 3 min while launcher open) and by #hashtag/keyword (related live Spaces, play/favourite). Spaces audio CONFIRMED playing Mi Box v7.14 - WebView+hls.js path preserved exactly. v7.14 (user 16/12 16:42-16:44): Επόμενες μεταδόσεις panel letters noticeably larger (title 11->14sp, body 11->15sp, badge/chevron bigger, panel 420x164 -> 440x186, 5 lines) and panel moved LOWER (top 72->100dp); LIVE matches pinned at very top, upcoming below; if many do not fit, upcoming cycle in remaining slots every ~12s (pauses when panel focused), OK still opens full list. v7.13 (user test v7.12): Spaces audio via hidden WebView+hls.js (proven standalone X Greek Spaces path; native MediaPlayer AND MediaCodec AAC both gave no sound on Mi Box) + plain Greek stage diagnostics in panel; podcast clean MediaPlayer (audio attributes/focus, aux effect 0, wake mode, UA header) for muffling; podcast long titles marquee; add-on widget cards live/rotating (news/sport headlines, live score, weather, library title+poster, spaces live hosts, podcast favs) pausing when focused; dock auto-scroll REMOVED + dock info line removed (user: scrolling only inside add-on tiles, dock fixed manual D-pad only, logo/banner+name once, clean). v7.12 Spaces playback fix (own HLS AAC segment decoder - Mi Box MediaPlayer stopped HLS almost immediately; onPause no longer kills radio/Spaces/podcast, only opening an app stops), dock smaller tiles+info line+auto-scroll, podcast categories w/ icons, search button «Αναζήτηση», episodes newest-first, elapsed/total+progress, podcast tile artwork/remaining/pause. v7.11 Multimedia cards (optional, not default): Ελληνικά Spaces (fetchaspace scan + guest AudioSpaceById + HLS, favs first, zapping) + Ελληνικά Podcast (iTunes Search no-key + RSS, search/favs/episodes/seek/resume), mutual exclusion with radio, auto-stop on app open. v7.10 Now-playing title pill shorter height, title vertically centred, letters 20sp single-line, long titles marquee-scroll slowly (no shrink/ellipsize), pill fit-to-title capped at panel width, white<->black blink kept (user agreed 16/12). v7.9 Now-playing title pill fits title length (wrap_content, not full width), DARKER shade + light stroke/shadow so white<->black blink letters stay distinct, letters bigger 18sp (user 16/12: frame disliked, letters too small). v7.8 Now-playing title blink alternates WHITE<->BLACK (bold larger, light pill+shadow so black phase readable, smooth, stops on empty/stop); pinned Sfera 94.4/96.6/98.7/98.9 + Easy 80s/Classic/97.2 + Arion Laikos/Στιγμές/Radio/Kids/Christmas (streams verified live 16/12; Sfera Kids/Mix/Trap/Λαϊκά have no public stable stream - Soundis token API - not added); any pinned station removable via long-OK (persisted hidden list) and restorable from Settings «Επαναφορά καρφωμένων σταθμών». v7.7 Radio now-playing song title bold+larger (15sp) with gentle alpha pulse (eye-friendly, stops on empty/stop, 2-line reserved space, no layout jump). v7.6 Radio now-playing restored via single-connection local ICY proxy (title parsed from the playing stream itself, diagnostics on separate tiny line); library compact (no big headers, smaller provider icons, bigger panel); radio custom categories + change station category (persisted), category counts in small letters, station list always opens on Όλα, favourites persisted fully and merged back if source drops them; Iraklio Web Radio pinned via Kick audio-only HLS. v7.5 Sfera multi-strategy decode (MediaExtractor, ADTS-header+software decoder, raw) with no-audio watchdog + plain diagnostics in radio UI; radio robust dedupe (accent/core-name/stream-mount), station search by name/number, categories from radio-browser tags; Library All/Movies/Series + provider filter with small app icons, per-type JustWatch queries (30+30) expanded per provider. v7.4 Sfera decoder v2 (no parallel now-playing connection while playing - live24 single-connection, AudioTrack.Builder+media attrs, http fallback, proper codec drain/offset/timestamps) + radio 200 Greek stations (was 80; MP3-only directory filter so they play on Mi Box, lastcheckok, dedupe; Sfera AAC pinned) + Library widget movable (unpinned: saved order respected, long-press Move works, Add appends) ; v7.3 Sfera 102.2 plays via built-in AAC (ADTS) decoder MediaCodec+AudioTrack (Mi Box MediaPlayer would not play its raw AAC stream though verified live; no MP3 alternative exists) + Netflix deep-link fixed to https://www.netflix.com/title/<id>?source=30 explicit MainActivity/LEANBACK (source as extra / nflx scheme landed on Netflix home on device 16/12); v7.2 Library fixes: strict provider matching + dedupe by package (COSMOTE/Magenta twin + Alpha file-manager false positive gone, icons match), JustWatch titles cached 3h + retry, never overwrite Netflix titles with APP-only cards on 429/empty; pinned Sfera 102.2/80s never dropped, retry once (Sfera stream verified live 16/12 AAC 128k); v7.1 Discreet transparent clock (small, see-through pill, shadow text) home+overlay so app menus show behind; Netflix deep-link via nflx://www.netflix.com/title/<id> (https opened app home); pinned radio Sfera 102.2 (https AAC) + 3 verified Greek 80s stations at front (after favourites); v7.0 Library pinned FIRST in bar on every load + forced ON once (v6.9 one-time flag could leave it absent/OFF); radio auto-stops when opening any app (launchPkg/library deep-link/openUrl/onPause); v6.9 Radio full station name (wraps, no cut) + controls row BELOW name; library FIRST card in bar + bar scroll reset to start so it is visible; v6.8 Radio no-overlap adaptive width, favourites-first resort+station list, sleep timer, now-playing 25s refresh+station guard, dead-station filter (MP3/AAC,lastcheckok,no FLAC/token/dup) + auto-skip; library forced visible 2nd in bar; v6.7 Library as widget in news/weather bar, click expands info panel (JustWatch query sortBy type + poster {format} fixed, description+IMDb, broader installed-app detection); radio under clock, logo fallback initials+homepage favicon, favourites (heart, first), last station restored by name, now-playing ICY StreamTitle; v6.6 Library (new/popular movies+series ONLY from installed streaming apps, JustWatch GR, deep-link into the app title) + small radio player (logo+name, scroll prev/next, play/stop, settings ON/OFF, default OFF); v6.5 Top-center clock/VPN visible on home (in-activity pill, no overlay permission needed) + overlay in apps with one-time permission prompt; v6.4 Period/scorer/broadcast alerts + blink + top-center clock/VPN overlay; v6.3 Goal/final overlay top-left above all apps, ON/OFF in Settings, auto-dismiss 12s; v6.2 Live score all-teams fix (today only, live/upcoming/finished order, 30 rows, no stale one-team list under all-teams); v6.1 Radio widget/feature removed entirely (widget, settings entry, saved order cleaned); v6.0 TV Hub widget/feature removed entirely (widget, settings entry, saved order cleaned); v5.9 app/widget Move menu no longer closes on long-press OK release; v5.8 TV Hub D-pad navigation removed (dark/loading kept); v5.7 TV Hub blank-dark visibility timeout + idempotent dark script; v5.6 TV Hub D-pad spatial navigation; v5.5 Simkl client_id via phone QR/local form + TV Hub dark; v5.4 Simkl QR connect; v5.3 scenic wallpapers (procedural, dark/eye-friendly, no external assets)
 import random,math
 def lerp(a,b,t):return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def sky(d,W,H,top,mid,bot):
@@ -72,7 +72,7 @@ for _i in range(1,7):scenic(_i)
 
 open(os.path.join(res,'values/strings.xml'),'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">Ελληνικός TV Launcher</string></resources>\n')
 manifest=f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="68" android:versionName="7.16">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="69" android:versionName="7.17">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.GET_ACCOUNTS"/><uses-permission android:name="android.permission.READ_CALENDAR"/><uses-permission android:name="android.permission.WRITE_CALENDAR"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
@@ -227,14 +227,14 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.16",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.17",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
-  Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
+  Button gear=new Button(this);gear.setText("⚙");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(22);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
   gear.setBackground(glass(false));gear.setPadding(dp(10),0,dp(10),0);gear.setIncludeFontPadding(true);gear.setMinWidth(0);gear.setMinimumWidth(0);gear.setMinHeight(0);gear.setMinimumHeight(0);
   gear.setTag("gear");gear.setFocusable(true);gear.setFocusableInTouchMode(false);
   gear.setOnClickListener(v->settingsDialog());focusFx(gear,()->gear.setBackground(glass(gear.isFocused())),1.08f);
-  topRow.addView(gear,new LinearLayout.LayoutParams(dp(150),dp(46)));
+  topRow.addView(gear,new LinearLayout.LayoutParams(dp(52),dp(46))); // v7.17 small gear only
   FrameLayout.LayoutParams trp=new FrameLayout.LayoutParams(-1,dp(50));trp.gravity=Gravity.TOP|Gravity.LEFT|Gravity.RIGHT;trp.setMargins(dp(24),dp(12),dp(24),0);
   root.addView(topRow,trp);
   // v6.5: small digital clock TOP-CENTER on the home screen itself,
@@ -294,7 +294,7 @@ public class MainActivity extends Activity{
   bcPanel.setTag("broadcasts");
   bcPanel.setOnClickListener(v->showBroadcasts());
   focusFx(bcPanel,()->bcPanel.setBackground(glass(bcPanel.isFocused())),1.025f);
-  int bcTop=hDp<420?dp(88):dp(100); // v7.14: panel lower (user)
+  int bcTop=hDp<420?dp(56):dp(64); // v7.17: tile starts higher (user)
   FrameLayout.LayoutParams bcp=new FrameLayout.LayoutParams(dp(440),dp(186));
   bcp.gravity=Gravity.TOP|Gravity.RIGHT;bcp.setMargins(0,bcTop,dp(24),0);
   root.addView(bcPanel,bcp);
@@ -380,7 +380,7 @@ public class MainActivity extends Activity{
    radioCtl.addView(radioSleepBtn,rsp);
    // v6.8: width adapts to screen so radio never overlaps broadcasts (420dp right)
    int swDp=getResources().getDisplayMetrics().widthPixels/Math.max(1,dp(1));
-   int radioW=Math.max(dp(400),Math.min(dp(500),dp(swDp-420-60)));
+   int radioW=Math.max(dp(360),Math.min(dp(460),dp(swDp-464-24-18))); // v7.17 clear gap from broadcasts tile
    if(radioNow!=null)radioNow.setMaxWidth(Math.max(dp(220),radioW-dp(96)));
    FrameLayout.LayoutParams rdp=new FrameLayout.LayoutParams(radioW,dp(142));
    rdp.gravity=Gravity.TOP|Gravity.LEFT;rdp.setMargins(dp(24),dp(150),0,0);
@@ -403,7 +403,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.16 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.17 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -572,6 +572,53 @@ public class MainActivity extends Activity{
  // v7.14 (user): LIVE matches at the VERY TOP of the broadcasts
  // panel, upcoming below. If many do not fit, the upcoming ones
  // cycle periodically in the slots under the pinned live lines.
+ // v7.17 (user): broadcasts are MATCHES ONLY, no shows
+ // (e.g. BACK2ΜΠΑΚ). A match title joins two sides with a dash
+ // or vs; known show words are always excluded. Races/finals
+ // without two sides still count as contests.
+ boolean bcIsShow(String all){
+  String[] shows={"back2","εκπομπ","show","studio","pregame","pre-game",
+   "postgame","post-game","magazine","highlights","στιγμιοτ","στιγμιότ",
+   "talk","συνέντευξ","συνεντευξ","ντοκιμαντ","documentary","replay",
+   "επανάληψ","επαναληψ","μαγνητοσκοπ","press conference","κλήρωση","κληρωση"};
+  for(String k:shows)if(all.contains(k))return true;
+  return false;
+ }
+ boolean bcIsMatch(String comp,String title,String channel){
+  String all=((comp==null?"":comp)+" "+(title==null?"":title)+" "+(channel==null?"":channel)).toLowerCase(new Locale("el"));
+  if(bcIsShow(all))return false;
+  String t=title==null?"":title;
+  if(t.contains(" \u2013 ")||t.contains(" - ")||t.contains(" \u2014 ")
+   ||t.toLowerCase(new Locale("el")).contains(" vs ")
+   ||t.toLowerCase(new Locale("el")).contains(" vs. "))return true;
+  String[] events={"grand prix","formula 1","formula1","motogp","moto gp",
+   "αγώνας","αγωνας","τελικός","τελικος","qualifying","κατατακτ"};
+  for(String e:events)if(all.contains(e))return true;
+  return false;
+ }
+ boolean bcLineIsMatch(String l){
+  if(l==null)return false;
+  String low=l.toLowerCase(new Locale("el"));
+  if(bcIsShow(low))return false;
+  int i=l.lastIndexOf(" \u00b7 ");
+  String teams=i>=0?l.substring(i+3):l;
+  if(teams.contains(" \u2013 ")||teams.contains(" - ")||teams.contains(" \u2014 ")
+   ||teams.toLowerCase(new Locale("el")).contains(" vs "))return true;
+  String[] events={"grand prix","formula","motogp","αγώνας","αγωνας","τελικός","τελικος"};
+  for(String e:events)if(low.contains(e))return true;
+  return false;
+ }
+ String bcMatchesOnlyText(String txt){
+  if(txt==null)return "";
+  if(txt.startsWith("Φόρτωση")||txt.startsWith("Μεταδόσεις μη"))return txt;
+  StringBuilder sb=new StringBuilder();
+  for(String l:txt.split("\n")){
+   if(l.trim().isEmpty()||l.contains("Τελικό")||!bcLineIsMatch(l))continue;
+   if(sb.length()>0)sb.append("\n");
+   sb.append(l);
+  }
+  return sb.length()>0?sb.toString():"Κανένας αγώνας τώρα";
+ }
  String bcWindow(){
   // v7.16 (user): broadcasts STATIC - no auto-scroll/cycling.
   // Live on top, upcoming below, finished never shown; the
@@ -582,6 +629,7 @@ public class MainActivity extends Activity{
   for(String l:a){
    if(l.trim().isEmpty())continue;
    if(l.contains("Τελικό"))continue; // finished: excluded
+   if(!fullBroadcasts.startsWith("Φόρτωση")&&!bcLineIsMatch(l))continue; // v7.17 matches only, incl. old cache
    if(l.contains("🔴 LIVE"))live.add(l);else up.add(l);
   }
   StringBuilder sb=new StringBuilder();
@@ -597,7 +645,7 @@ public class MainActivity extends Activity{
    if(sb.length()>0)sb.append("\n");
    sb.append(l);shown++;
   }
-  return sb.length()>0?sb.toString():firstLines(fullBroadcasts,5);
+  return sb.length()>0?sb.toString():(fullBroadcasts.startsWith("Φόρτωση")?firstLines(fullBroadcasts,5):"Κανένας αγώνας τώρα");
  }
  void startCardRotation(){
   if(cardRotOn)return;cardRotOn=true;
@@ -6182,6 +6230,7 @@ public class MainActivity extends Activity{
     if(!seen.add(key))continue;
     String all=(comp+" "+match+" "+channel).toLowerCase(new Locale("el"));
     if(!bcSportOk(all))continue;
+    if(!bcIsMatch(comp,match,channel))continue; // v7.17 matches only
     BcItem it=new BcItem(start,comp,match,channel);
     it.greek=isGreekTeamText(all);
     it.fav=!team().equals("Όλες")&&all.contains(fav.substring(0,Math.min(5,fav.length())));
@@ -6297,6 +6346,7 @@ public class MainActivity extends Activity{
     it.greek=isGreekTeamText(all);
     it.fav=!team().equals("Όλες")&&all.contains(fav.substring(0,Math.min(5,fav.length())));
     if(!bcSportOk(all))continue;
+    if(!bcIsMatch(comp,title,channel))continue; // v7.17 matches only
     items.add(it);
    }
    // v3.7: merge daily programme (Magenta Sport + ΣΠΟΡ FM TV incl.)
@@ -6320,7 +6370,7 @@ public class MainActivity extends Activity{
   // Compact rows only: time · sport icon · channel · teams.
   attachLiveScores(items); // v4.8 live score+minute right panel
   // v7.16 (user): finished broadcasts are never shown
-  items.removeIf(bi->bi.minute!=null&&bi.minute.contains("Τελικό"));
+  items.removeIf(bi->(bi.minute!=null&&bi.minute.contains("Τελικό"))||!bcIsMatch(bi.comp,bi.title,bi.channel)); // v7.17 matches only
   try{StringBuilder bt=new StringBuilder();for(BcItem bi:items)bt.append(bi.title).append("\n");sp.edit().putString("bctitles",bt.toString()).putLong("bctitles_at",System.currentTimeMillis()).apply();}catch(Exception e){}
   // v4.8 chronological: LIVE first (by start), then upcoming by
   // start time. Favourite/Greek only tie-break same start time
@@ -6402,7 +6452,7 @@ public class MainActivity extends Activity{
   return -1;
  }
  void showBroadcasts(){
-  if(bcList==null||bcList.isEmpty()){showText("Επόμενες αθλητικές μεταδόσεις",bcPlain(fullBroadcasts));return;}
+  if(bcList==null||bcList.isEmpty()){showText("Επόμενες αθλητικές μεταδόσεις",bcPlain(bcMatchesOnlyText(fullBroadcasts)));return;}
   Dialog d=glassDialog();
   LinearLayout root=panelRoot("Επόμενες αθλητικές μεταδόσεις","▲▼ ΕΠΙΛΟΓΗ ΑΓΩΝΑ · OK ΥΠΕΝΘΥΜΙΣΗ ΠΡΙΝ ΤΗΝ ΕΝΑΡΞΗ 🔔");
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
@@ -7498,7 +7548,7 @@ for dp,_,fs in os.walk(classes):
  for f in fs:cfs.append(os.path.join(dp,f))
 run([os.path.join(BT,'d8'),'--lib',AJAR,'--min-api','21','--output',dex]+cfs)
 compiled=os.path.join(work,'compiled.zip');run([os.path.join(BT,'aapt2'),'compile','--dir',res,'-o',compiled])
-unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','68','--version-name','7.16'])
+unsigned=os.path.join(work,'unsigned.apk');run([os.path.join(BT,'aapt2'),'link','-o',unsigned,'-I',AJAR,'--manifest',os.path.join(work,'AndroidManifest.xml'),compiled,'--min-sdk-version','21','--target-sdk-version','28','--version-code','69','--version-name','7.17'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:
  z.write(os.path.join(dex,'classes.dex'),'classes.dex')
  # v7.13: hls.js for Spaces WebView playback (same file as the

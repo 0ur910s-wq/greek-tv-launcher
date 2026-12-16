@@ -134,14 +134,14 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.16",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.17",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
-  Button gear=new Button(this);gear.setText("⚙ Ρυθμίσεις");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(16);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
+  Button gear=new Button(this);gear.setText("⚙");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(22);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
   gear.setBackground(glass(false));gear.setPadding(dp(10),0,dp(10),0);gear.setIncludeFontPadding(true);gear.setMinWidth(0);gear.setMinimumWidth(0);gear.setMinHeight(0);gear.setMinimumHeight(0);
   gear.setTag("gear");gear.setFocusable(true);gear.setFocusableInTouchMode(false);
   gear.setOnClickListener(v->settingsDialog());focusFx(gear,()->gear.setBackground(glass(gear.isFocused())),1.08f);
-  topRow.addView(gear,new LinearLayout.LayoutParams(dp(150),dp(46)));
+  topRow.addView(gear,new LinearLayout.LayoutParams(dp(52),dp(46))); // v7.17 small gear only
   FrameLayout.LayoutParams trp=new FrameLayout.LayoutParams(-1,dp(50));trp.gravity=Gravity.TOP|Gravity.LEFT|Gravity.RIGHT;trp.setMargins(dp(24),dp(12),dp(24),0);
   root.addView(topRow,trp);
   // v6.5: small digital clock TOP-CENTER on the home screen itself,
@@ -201,7 +201,7 @@ public class MainActivity extends Activity{
   bcPanel.setTag("broadcasts");
   bcPanel.setOnClickListener(v->showBroadcasts());
   focusFx(bcPanel,()->bcPanel.setBackground(glass(bcPanel.isFocused())),1.025f);
-  int bcTop=hDp<420?dp(88):dp(100); // v7.14: panel lower (user)
+  int bcTop=hDp<420?dp(56):dp(64); // v7.17: tile starts higher (user)
   FrameLayout.LayoutParams bcp=new FrameLayout.LayoutParams(dp(440),dp(186));
   bcp.gravity=Gravity.TOP|Gravity.RIGHT;bcp.setMargins(0,bcTop,dp(24),0);
   root.addView(bcPanel,bcp);
@@ -287,7 +287,7 @@ public class MainActivity extends Activity{
    radioCtl.addView(radioSleepBtn,rsp);
    // v6.8: width adapts to screen so radio never overlaps broadcasts (420dp right)
    int swDp=getResources().getDisplayMetrics().widthPixels/Math.max(1,dp(1));
-   int radioW=Math.max(dp(400),Math.min(dp(500),dp(swDp-420-60)));
+   int radioW=Math.max(dp(360),Math.min(dp(460),dp(swDp-464-24-18))); // v7.17 clear gap from broadcasts tile
    if(radioNow!=null)radioNow.setMaxWidth(Math.max(dp(220),radioW-dp(96)));
    FrameLayout.LayoutParams rdp=new FrameLayout.LayoutParams(radioW,dp(142));
    rdp.gravity=Gravity.TOP|Gravity.LEFT;rdp.setMargins(dp(24),dp(150),0,0);
@@ -310,7 +310,7 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.16 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.17 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
@@ -479,6 +479,53 @@ public class MainActivity extends Activity{
  // v7.14 (user): LIVE matches at the VERY TOP of the broadcasts
  // panel, upcoming below. If many do not fit, the upcoming ones
  // cycle periodically in the slots under the pinned live lines.
+ // v7.17 (user): broadcasts are MATCHES ONLY, no shows
+ // (e.g. BACK2ΜΠΑΚ). A match title joins two sides with a dash
+ // or vs; known show words are always excluded. Races/finals
+ // without two sides still count as contests.
+ boolean bcIsShow(String all){
+  String[] shows={"back2","εκπομπ","show","studio","pregame","pre-game",
+   "postgame","post-game","magazine","highlights","στιγμιοτ","στιγμιότ",
+   "talk","συνέντευξ","συνεντευξ","ντοκιμαντ","documentary","replay",
+   "επανάληψ","επαναληψ","μαγνητοσκοπ","press conference","κλήρωση","κληρωση"};
+  for(String k:shows)if(all.contains(k))return true;
+  return false;
+ }
+ boolean bcIsMatch(String comp,String title,String channel){
+  String all=((comp==null?"":comp)+" "+(title==null?"":title)+" "+(channel==null?"":channel)).toLowerCase(new Locale("el"));
+  if(bcIsShow(all))return false;
+  String t=title==null?"":title;
+  if(t.contains(" \u2013 ")||t.contains(" - ")||t.contains(" \u2014 ")
+   ||t.toLowerCase(new Locale("el")).contains(" vs ")
+   ||t.toLowerCase(new Locale("el")).contains(" vs. "))return true;
+  String[] events={"grand prix","formula 1","formula1","motogp","moto gp",
+   "αγώνας","αγωνας","τελικός","τελικος","qualifying","κατατακτ"};
+  for(String e:events)if(all.contains(e))return true;
+  return false;
+ }
+ boolean bcLineIsMatch(String l){
+  if(l==null)return false;
+  String low=l.toLowerCase(new Locale("el"));
+  if(bcIsShow(low))return false;
+  int i=l.lastIndexOf(" \u00b7 ");
+  String teams=i>=0?l.substring(i+3):l;
+  if(teams.contains(" \u2013 ")||teams.contains(" - ")||teams.contains(" \u2014 ")
+   ||teams.toLowerCase(new Locale("el")).contains(" vs "))return true;
+  String[] events={"grand prix","formula","motogp","αγώνας","αγωνας","τελικός","τελικος"};
+  for(String e:events)if(low.contains(e))return true;
+  return false;
+ }
+ String bcMatchesOnlyText(String txt){
+  if(txt==null)return "";
+  if(txt.startsWith("Φόρτωση")||txt.startsWith("Μεταδόσεις μη"))return txt;
+  StringBuilder sb=new StringBuilder();
+  for(String l:txt.split("\n")){
+   if(l.trim().isEmpty()||l.contains("Τελικό")||!bcLineIsMatch(l))continue;
+   if(sb.length()>0)sb.append("\n");
+   sb.append(l);
+  }
+  return sb.length()>0?sb.toString():"Κανένας αγώνας τώρα";
+ }
  String bcWindow(){
   // v7.16 (user): broadcasts STATIC - no auto-scroll/cycling.
   // Live on top, upcoming below, finished never shown; the
@@ -489,6 +536,7 @@ public class MainActivity extends Activity{
   for(String l:a){
    if(l.trim().isEmpty())continue;
    if(l.contains("Τελικό"))continue; // finished: excluded
+   if(!fullBroadcasts.startsWith("Φόρτωση")&&!bcLineIsMatch(l))continue; // v7.17 matches only, incl. old cache
    if(l.contains("🔴 LIVE"))live.add(l);else up.add(l);
   }
   StringBuilder sb=new StringBuilder();
@@ -504,7 +552,7 @@ public class MainActivity extends Activity{
    if(sb.length()>0)sb.append("\n");
    sb.append(l);shown++;
   }
-  return sb.length()>0?sb.toString():firstLines(fullBroadcasts,5);
+  return sb.length()>0?sb.toString():(fullBroadcasts.startsWith("Φόρτωση")?firstLines(fullBroadcasts,5):"Κανένας αγώνας τώρα");
  }
  void startCardRotation(){
   if(cardRotOn)return;cardRotOn=true;
@@ -6089,6 +6137,7 @@ public class MainActivity extends Activity{
     if(!seen.add(key))continue;
     String all=(comp+" "+match+" "+channel).toLowerCase(new Locale("el"));
     if(!bcSportOk(all))continue;
+    if(!bcIsMatch(comp,match,channel))continue; // v7.17 matches only
     BcItem it=new BcItem(start,comp,match,channel);
     it.greek=isGreekTeamText(all);
     it.fav=!team().equals("Όλες")&&all.contains(fav.substring(0,Math.min(5,fav.length())));
@@ -6204,6 +6253,7 @@ public class MainActivity extends Activity{
     it.greek=isGreekTeamText(all);
     it.fav=!team().equals("Όλες")&&all.contains(fav.substring(0,Math.min(5,fav.length())));
     if(!bcSportOk(all))continue;
+    if(!bcIsMatch(comp,title,channel))continue; // v7.17 matches only
     items.add(it);
    }
    // v3.7: merge daily programme (Magenta Sport + ΣΠΟΡ FM TV incl.)
@@ -6227,7 +6277,7 @@ public class MainActivity extends Activity{
   // Compact rows only: time · sport icon · channel · teams.
   attachLiveScores(items); // v4.8 live score+minute right panel
   // v7.16 (user): finished broadcasts are never shown
-  items.removeIf(bi->bi.minute!=null&&bi.minute.contains("Τελικό"));
+  items.removeIf(bi->(bi.minute!=null&&bi.minute.contains("Τελικό"))||!bcIsMatch(bi.comp,bi.title,bi.channel)); // v7.17 matches only
   try{StringBuilder bt=new StringBuilder();for(BcItem bi:items)bt.append(bi.title).append("\n");sp.edit().putString("bctitles",bt.toString()).putLong("bctitles_at",System.currentTimeMillis()).apply();}catch(Exception e){}
   // v4.8 chronological: LIVE first (by start), then upcoming by
   // start time. Favourite/Greek only tie-break same start time
@@ -6309,7 +6359,7 @@ public class MainActivity extends Activity{
   return -1;
  }
  void showBroadcasts(){
-  if(bcList==null||bcList.isEmpty()){showText("Επόμενες αθλητικές μεταδόσεις",bcPlain(fullBroadcasts));return;}
+  if(bcList==null||bcList.isEmpty()){showText("Επόμενες αθλητικές μεταδόσεις",bcPlain(bcMatchesOnlyText(fullBroadcasts)));return;}
   Dialog d=glassDialog();
   LinearLayout root=panelRoot("Επόμενες αθλητικές μεταδόσεις","▲▼ ΕΠΙΛΟΓΗ ΑΓΩΝΑ · OK ΥΠΕΝΘΥΜΙΣΗ ΠΡΙΝ ΤΗΝ ΕΝΑΡΞΗ 🔔");
   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
