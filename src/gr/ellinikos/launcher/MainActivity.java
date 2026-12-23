@@ -3,7 +3,9 @@ import android.app.*;import android.content.*;import android.content.pm.*;import
 import java.io.*;import java.net.*;import java.text.*;import java.util.*;import org.json.*;
 public class MainActivity extends Activity{
  SharedPreferences sp; boolean dark=true;
- TextView clock,clockSec,clockWeather,topLine,topClock,wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wRemind;
+ TextView clock,clockSec,clockWeather,topLine,topClock;
+ LinearLayout topBar; StatusIcon[] stIcons=new StatusIcon[8]; static volatile boolean homeForeground=false; long stLastAt=0; List<String[]> vpnAppsCache=null; long vpnAppsAt=0;
+ TextView wNews,wNote,wCal,wMem,wScore,wWeather,wSportNews,wRemind;
  LinearLayout bcLines; LinearLayout[] bcRowViews=new LinearLayout[5]; TextView[] bcIconViews=new TextView[5]; TextView[] bcTeamViews=new TextView[5]; TextView[] bcRestViews=new TextView[5]; // v7.20 small TV icon + fixed teams + marquee rest
  List<NewsItem> newsList=new ArrayList<>(),sportList=new ArrayList<>(),scoreList=new ArrayList<>();
  List<BcItem> bcList=new ArrayList<>();
@@ -17,10 +19,224 @@ public class MainActivity extends Activity{
  android.media.MediaPlayer radioPlayer=null; boolean radioPlaying=false; int stationIdx=0;
  volatile ServerSocket proxyServer=null; volatile Socket proxyClient=null; volatile HttpURLConnection proxyUp=null;
  volatile boolean aacStop=false; volatile HttpURLConnection aacConn=null; volatile android.media.AudioTrack aacTrack=null;
- List<String[]> stations=new ArrayList<>(),libItems=new ArrayList<>();
+ List<String[]> stations=new ArrayList<>(),libItems=new ArrayList<>(),libXmas=new ArrayList<>(); Runnable libPanelRebuild=null;
  LinearLayout dockView; HorizontalScrollView dockScroll; String moveId=null; long suppressLaunchUntil=0; List<ResolveInfo> appsCache=null;
  LinearLayout widgetRow; HorizontalScrollView widgetScroll; String moveWidgetId=null; long okDownAt=0; boolean okLongFired=false;
+ // v7.28 (user 17/12): player pinned («καρφωμένος») - a fixed
+ // now-playing bar on the home screen (bottom, over the footer
+ // line) and at the top of panels, OUTSIDE every ScrollView,
+ // so scrolling a list never loses what is playing. Display
+ // only, never focusable: D-pad model and audio paths unchanged.
+ TextView pinnedHome=null; List<TextView> pinnedBars=new ArrayList<>();
+ String pinnedPlayerLabel(){
+  if(mmPlaying){
+   String base=(mmPaused?"⏸ ":"🔴 ")+(mmKind.equals("space")?"𝕏 Space ":"🎙️ ")+mmTitle;
+   if(mmKind.equals("space")){
+    for(String[] sp2:mmSpaces)
+     if(mmTitle.equals("@"+sp2[1])){
+      if(!sp2[5].isEmpty())mmSpaceTopic=sp2[5];
+      if(!sp2[4].isEmpty())mmSpaceListeners=sp2[4];}
+    if(!mmSpaceTopic.isEmpty())base+=" · "+mmSpaceTopic;
+    if(!mmSpaceListeners.isEmpty())base+=" · 👥 "+mmSpaceListeners;
+   }
+   if(mmKind.equals("pod")&&mmPlayer!=null){
+    try{base+=" · "+mmFmtTime(mmPlayer.getCurrentPosition())
+     +" / "+mmFmtTime(mmPlayer.getDuration());}catch(Exception e){}}
+   return base;
+  }
+  if(radioPlaying&&!stations.isEmpty()&&stationIdx<stations.size()){
+   String base="🔴 📻 "+stations.get(stationIdx)[0];
+   if(radioNowTitle!=null&&!radioNowTitle.isEmpty())
+    base+=" · ♪ "+radioNowTitle.replace("🔴","").trim();
+   return base;
+  }
+  return "";
+ }
+ void updatePinnedPlayer(){
+  String label=pinnedPlayerLabel();
+  if(pinnedHome!=null){
+   pinnedHome.setText(label);
+   pinnedHome.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);
+   pinnedHome.setSelected(!label.isEmpty());
+  }
+  while(pinnedBars.size()>12)pinnedBars.remove(0);
+  for(int i=pinnedBars.size()-1;i>=0;i--){
+   TextView b=pinnedBars.get(i);
+   b.setText(label);
+   b.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);
+   b.setSelected(!label.isEmpty());
+  }
+ }
+ // pinned bar for a panel root: added OUTSIDE the scrolling
+ // list; registered so ticks keep it current while panel open
+ void addPinnedBar(LinearLayout root){
+  TextView b=tv("",16,true,dark?Color.argb(245,248,251,255):fg());
+  b.setPadding(dp(14),dp(7),dp(14),dp(7));b.setGravity(Gravity.CENTER_VERTICAL);
+  b.setBackground(glass(false));b.setFocusable(false);b.setClickable(false);
+  makeMarquee(b);
+  String label=pinnedPlayerLabel();b.setText(label);
+  b.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);
+  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
+  bp.setMargins(0,dp(6),0,dp(8));root.addView(b,bp);
+  pinnedBars.add(b);
+ }
  long lastKeyAt=0; // v7.13: dock NEVER auto-scrolls (user correction) - manual D-pad only
+ // v7.26 (user 17/12): satellite screensaver. Idle options
+ // OFF/5/90/180 min (Settings, default OFF). Fullscreen EUMETSAT
+ // Greece+neighbours cloud animation; radio/Space/podcast audio
+ // is NEVER touched, so it keeps playing underneath. Any key or
+ // touch exits and restarts the idle timer. Warning in Settings:
+ // while it shows, the matches panel is hidden.
+ Handler saverHandler=new Handler(Looper.getMainLooper());
+ Runnable saverRun=null,saverAnim=null,saverReload=null;
+ boolean saverOn=false,saverResumed=false; Dialog saverDialog=null;
+ int saverMin(){int m=sp==null?0:sp.getInt("satsaver_min",0);
+  return (m==5||m==90||m==180)?m:0;}
+ String saverLabel(){int m=saverMin();
+  return m==0?"OFF":"μετά από "+m+" λεπτά αδράνειας";}
+ void pokeSaver(){
+  if(saverRun!=null)saverHandler.removeCallbacks(saverRun);
+  if(saverOn||!saverResumed||isFinishing())return;
+  int m=saverMin();if(m<=0)return;
+  saverRun=()->showSaver();
+  saverHandler.postDelayed(saverRun,m*60000L);
+ }
+ String saverNowPlaying(){
+  try{
+   if(radioPlaying&&stations.size()>stationIdx)
+    return "📻 "+stations.get(stationIdx)[0]
+     +(radioNowTitle.isEmpty()?"":" · "+radioNowTitle);
+   if(mmPlaying&&!mmPaused&&!mmTitle.isEmpty())
+    return (mmKind.equals("space")?"𝕏 ":"🎙 ")+mmTitle;
+  }catch(Exception e){}
+  return "";
+ }
+ void hideSaver(boolean restart){
+  saverOn=false;
+  if(saverAnim!=null)saverHandler.removeCallbacks(saverAnim);
+  if(saverReload!=null)saverHandler.removeCallbacks(saverReload);
+  saverAnim=null;saverReload=null;
+  if(saverDialog!=null){try{saverDialog.dismiss();}catch(Exception e){}
+   saverDialog=null;}
+  if(restart)pokeSaver();
+ }
+ void showSaver(){
+  if(saverOn||!saverResumed||isFinishing())return;
+  saverOn=true;
+  final Dialog d=new Dialog(this,
+   android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+  saverDialog=d;
+  d.setCancelable(false);
+  FrameLayout root=new FrameLayout(this);
+  root.setBackgroundColor(Color.BLACK);
+  final ImageView img=new ImageView(this);
+  img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  root.addView(img,new FrameLayout.LayoutParams(-1,-1));
+  final TextView cap=tv("🛰 Δορυφόρος — Ελλάδα και γύρω"
+   +"  ·  φόρτωση…",16,false,Color.argb(215,220,232,245));
+  cap.setPadding(dp(22),dp(10),dp(22),dp(12));
+  cap.setShadowLayer(5f,0f,1f,Color.argb(220,0,0,0));
+  FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,-2);
+  cp.gravity=Gravity.BOTTOM;root.addView(cap,cp);
+  final TextView clk=tv("",34,true,Color.argb(225,240,246,252));
+  clk.setShadowLayer(6f,0f,1f,Color.argb(220,0,0,0));
+  clk.setPadding(dp(22),dp(12),dp(22),dp(8));
+  FrameLayout.LayoutParams kp=new FrameLayout.LayoutParams(-2,-2);
+  kp.gravity=Gravity.TOP|Gravity.RIGHT;root.addView(clk,kp);
+  d.setContentView(root,new ViewGroup.LayoutParams(-1,-1));
+  // any key exits (consume down+up so nothing clicks through)
+  d.setOnKeyListener((dlg,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN)hideSaver(true);
+   return true;});
+  root.setOnTouchListener((v,ev)->{hideSaver(true);return true;});
+  d.setOnDismissListener(x->{if(saverDialog==d)saverDialog=null;});
+  try{d.show();}catch(Exception e){saverOn=false;saverDialog=null;return;}
+  if(d.getWindow()!=null){
+   d.getWindow().setLayout(-1,-1);
+   d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
+    |WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+   d.getWindow().setDimAmount(0f);
+  }
+  final List<Bitmap> frames=new ArrayList<>();
+  final List<String> labels=new ArrayList<>();
+  final int[] idx={0};
+  final SimpleDateFormat hf=new SimpleDateFormat("HH:mm",
+   new Locale("el","GR"));
+  hf.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
+  Runnable paint=()->{
+   clk.setText(hf.format(new Date()));
+   String np=saverNowPlaying();
+   String lab=frames.isEmpty()?"φόρτωση δορυφορικής εικόνας…"
+    :labels.get(Math.min(idx[0],labels.size()-1));
+   cap.setText("🛰 Δορυφόρος — Ελλάδα και γύρω  ·  "+lab
+    +"  ·  Πηγή: EUMETSAT / NASA"
+    +(np.isEmpty()?"":"\n"+np)
+    +"  ·  οποιοδήποτε πλήκτρο για έξοδο");
+  };
+  paint.run();
+  saverAnim=new Runnable(){public void run(){
+   if(!saverOn)return;
+   if(frames.size()>1){
+    idx[0]=(idx[0]+1)%frames.size();
+    img.setImageBitmap(frames.get(idx[0]));
+   }
+   paint.run();
+   saverHandler.postDelayed(this,
+    frames.size()>1&&idx[0]==frames.size()-1?1600:900);
+  }};
+  saverHandler.postDelayed(saverAnim,900);
+  // fetch last-hour frames now, then refresh every 10 min while
+  // shown (satellite cadence) so clouds stay ~live for hours
+  saverReload=new Runnable(){public void run(){
+   if(!saverOn)return;
+   new Thread(()->{
+    long base=(System.currentTimeMillis()-20*60000L)/600000L*600000L;
+    long[] times={0,base-10*60000L,base-20*60000L,base-30*60000L,
+     base-40*60000L,base-50*60000L};
+    List<Bitmap> nf=new ArrayList<>();List<String> nl=new ArrayList<>();
+    SimpleDateFormat lf2=new SimpleDateFormat("HH:mm",new Locale("el","GR"));
+    lf2.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
+    for(int i=times.length-1;i>=0;i--){
+     if(!saverOn)return;
+     Bitmap b=satFetch(times[i]);if(b==null)continue;
+     nf.add(b);
+     nl.add(i==0?"τελευταία εικόνα (περίπου live)"
+      :"εικόνα "+lf2.format(new Date(times[i]))+" ώρα Ελλάδας");
+    }
+    if(!saverOn||nf.isEmpty())return;
+    runOnUiThread(()->{
+     if(!saverOn)return;
+     frames.clear();frames.addAll(nf);
+     labels.clear();labels.addAll(nl);
+     idx[0]=frames.size()-1;
+     img.setImageBitmap(frames.get(idx[0]));
+     paint.run();
+    });
+   }).start();
+   saverHandler.postDelayed(this,10*60000L);
+  }};
+  saverReload.run();
+ }
+ void saverDialog(){
+  int cur=saverMin();
+  String[] names={(cur==0?"✓ ":"")+"Κλειστή (OFF)",
+   (cur==5?"✓ ":"")+"Μετά από 5 λεπτά αδράνειας",
+   (cur==90?"✓ ":"")+"Μετά από 90 λεπτά αδράνειας",
+   (cur==180?"✓ ":"")+"Μετά από 180 λεπτά αδράνειας"};
+  int[] vals={0,5,90,180};
+  showList("🛰 Προφύλαξη δορυφόρου — ⚠ όσο φαίνεται, οι αγώνες κρύβονται",
+   names,w->{
+    sp.edit().putInt("satsaver_min",vals[w]).apply();
+    pokeSaver();
+    Toast.makeText(this,vals[w]==0
+     ?"🛰 Προφύλαξη δορυφόρου: OFF"
+     :"🛰 Προφύλαξη μετά από "+vals[w]
+      +" λεπτά · ⚠ κρύβει τους αγώνες όσο φαίνεται"
+      +" · οποιοδήποτε πλήκτρο την κλείνει"
+      +" · ράδιο/Space/podcast συνεχίζουν",
+     Toast.LENGTH_LONG).show();
+   });
+ }
  TextView wSpaces=null,wPodCard=null,libCardTitle=null; ImageView libCardImg=null;
  int cardTick=0; boolean cardRotOn=false; Handler cardHandler=new Handler(Looper.getMainLooper()); long spacesCardScanAt=0;
  // v5.1: theme presets. A preset sets background + accent +
@@ -64,22 +280,28 @@ public class MainActivity extends Activity{
   build();tickOnce();loadAll();Toast.makeText(this,"Χρώμα έμφασης: "+accentNames[i],Toast.LENGTH_SHORT).show();}
  protected void onCreate(Bundle s){super.onCreate(s);sp=getSharedPreferences("gr",MODE_PRIVATE);dark=sp.getBoolean("dark",true);if(!sp.getBoolean("theme51",false)){if(sp.getInt("wallpaper",0)==6)sp.edit().putInt("wallpaper",10).putInt("theme",10).apply();sp.edit().putBoolean("theme51",true).apply();}
   if(!sp.getBoolean("theme52",false)){SharedPreferences.Editor e=sp.edit();if(sp.contains("wallpaper"))e.putInt("wallpaper",Math.min(11,sp.getInt("wallpaper",0)+1));if(sp.contains("theme"))e.putInt("theme",Math.min(11,sp.getInt("theme",0)+1));e.putBoolean("theme52",true).apply();}if(!sp.getBoolean("widgets53",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:new String[]{"remind"})if(!cur.contains(x))o.add(x);for(String x:cur.split(","))if(!x.isEmpty()&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().putBoolean("widgets53",true).apply();}if(!sp.getBoolean("notvhub60",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:cur.split(","))if(!x.isEmpty()&&!x.equals("tvhub")&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().remove("tvhub_url").remove("tvhub_title").remove("tvhub_pos").remove("tvhub_dur").remove("tvhub_history").putBoolean("notvhub60",true).apply();}if(!sp.getBoolean("noradio61",false)){String cur=sp.getString("widgetorder",null);if(cur!=null){List<String> o=new ArrayList<>();for(String x:cur.split(","))if(!x.isEmpty()&&!x.equals("radio")&&!o.contains(x))o.add(x);StringBuilder sb=new StringBuilder();for(String x:o){if(sb.length()>0)sb.append(",");sb.append(x);}sp.edit().putString("widgetorder",sb.toString()).apply();}sp.edit().remove("radio_last").putBoolean("noradio61",true).apply();}
-  fullBroadcasts=sp.getString("broadcastcache","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();}
+  fullBroadcasts=sp.getString("broadcastcache27","Φόρτωση μεταδόσεων…");if(!sp.getBoolean("weatherAuto29",false))sp.edit().putBoolean("weatherAuto",true).putBoolean("weatherAuto29",true).apply();build();tick();loadAll();maybeChangelog();maybeUpdateCheck();startUpdateTimer();registerWakeReceiver();}
  boolean lastNotifAccess=false;boolean notifAccessInit=false;
  // v7.0: radio is a home-screen player - opening any app (or
  // leaving home) stops it automatically. Internal dialogs do
  // not pause the activity, so menus/panels keep it playing.
- protected void onPause(){super.onPause();
+ protected void onPause(){super.onPause();homeForeground=false;updRemindPending=true;
+  // v7.46: leaving home -> overlay pill takes over in other apps
+  if((sp.getBoolean("goalalerts",false)||pillWanted(sp))&&canOverlay(this))startGoalService(this,false);
+  saverResumed=false;
+  if(saverRun!=null)saverHandler.removeCallbacks(saverRun);
+  if(saverOn)hideSaver(false); // audio untouched, keeps playing
   // v7.12 (user): returning to home must NOT stop radio/Spaces/
   // podcast - they keep playing until stopped by the user or
   // another app is opened (launchPkg/openUrl/openLibraryItem).
  }
- protected void onResume(){super.onResume();appsCache=null;if(dockView!=null)renderDock(0);
+ protected void onDestroy(){updHandler.removeCallbacks(updTimerRun);if(wakeReceiver!=null){try{unregisterReceiver(wakeReceiver);}catch(Exception e){}wakeReceiver=null;}super.onDestroy();}
+ protected void onResume(){super.onResume();homeForeground=true;saverResumed=true;maybeUpdateCheck();pokeSaver();appsCache=null;if(dockView!=null)renderDock(0);
   if(widgetRow!=null)renderWidgets(null,false);if(clock!=null)tickOnce();startCardRotation();
   boolean na=notifAccessEnabled();
   if(notifAccessInit&&na!=lastNotifAccess){Toast.makeText(this,na?"Email ειδοποιήσεις ενεργές ✓":"Email ειδοποιήσεις ανενεργές",Toast.LENGTH_LONG).show();loadAll();}
   lastNotifAccess=na;notifAccessInit=true;
-  if((sp.getBoolean("goalalerts",false)||sp.getBoolean("clockoverlay",true))&&canOverlay(this))startGoalService(this,false);
+  if((sp.getBoolean("goalalerts",false)||pillWanted(sp))&&canOverlay(this))startGoalService(this,false);
   else if(sp.getBoolean("clockoverlay",true)&&!canOverlay(this)&&!sp.getBoolean("clockprompt65",false)){
    sp.edit().putBoolean("clockprompt65",true).apply();
    new Handler(Looper.getMainLooper()).postDelayed(()->{
@@ -135,7 +357,7 @@ public class MainActivity extends Activity{
   topLine=tv("",15,true,dark?Color.WHITE:fg());topLine.setGravity(Gravity.LEFT);
   LinearLayout topRow=row();
   topRow.addView(topLine);
-  TextView ver=tv("v7.20",12,true,dark?alpha(lighten(accent(),62),225):fg());
+  TextView ver=tv("v7.48",12,true,dark?alpha(lighten(accent(),62),225):fg());
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.setMargins(dp(12),0,0,0);topRow.addView(ver,vp);
   View tsp=new View(this);topRow.addView(tsp,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("⚙");gear.setContentDescription("Ρυθμίσεις");gear.setTextSize(22);gear.setAllCaps(false);gear.setTextColor(Color.WHITE);
@@ -149,19 +371,7 @@ public class MainActivity extends Activity{
   // with discreet VPN beside it only while VPN is active. This is
   // in-activity, so it shows even before the overlay permission
   // (needed only inside other apps) is granted. Not focusable.
-  topClock=tv("",15,true,Color.argb(235,240,246,252));
-  topClock.setGravity(Gravity.CENTER);topClock.setSingleLine(true);
-  topClock.setPadding(dp(11),dp(3),dp(11),dp(3));
-  topClock.setShadowLayer(4f,0f,1f,Color.argb(200,0,0,0));
-  topClock.setFocusable(false);topClock.setClickable(false);
-  GradientDrawable tcg=new GradientDrawable();
-  // v7.1: mostly transparent so menus behind stay readable
-  tcg.setColor(Color.argb(64,10,14,20));tcg.setCornerRadius(dp(14));
-  tcg.setStroke(dp(1),Color.argb(45,180,205,235));
-  topClock.setBackground(tcg);topClock.setElevation(70f);
-  FrameLayout.LayoutParams tcp=new FrameLayout.LayoutParams(-2,-2);
-  tcp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;tcp.setMargins(0,dp(6),0,0);
-  root.addView(topClock,tcp);
+  buildTopBar(root);
 
   // v3.5: clock + weather anchored top-LEFT (gear stays alone top-right)
   int hDp=getResources().getDisplayMetrics().heightPixels/Math.max(1,dp(1));
@@ -316,25 +526,38 @@ public class MainActivity extends Activity{
   }else radioPanel=null;
 
   // Widgets anchored above dock
-  widgetScroll=new HorizontalScrollView(this);widgetScroll.setHorizontalScrollBarEnabled(false);widgetScroll.setClipToPadding(false);
-  widgetRow=row();widgetRow.setPadding(dp(6),dp(6),dp(6),dp(6));widgetScroll.addView(widgetRow);
+  widgetScroll=new HorizontalScrollView(this);widgetScroll.setHorizontalScrollBarEnabled(false);widgetScroll.setClipToPadding(false);widgetScroll.setClipChildren(false);
+  widgetRow=row();widgetRow.setPadding(dp(6),dp(6),dp(6),dp(6));widgetRow.setClipChildren(false);widgetRow.setClipToPadding(false);widgetScroll.addView(widgetRow);
   renderWidgets(null,false);
   widgetScroll.post(()->widgetScroll.scrollTo(0,0));
   FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-1,dp(122));hp.gravity=Gravity.BOTTOM;hp.setMargins(dp(18),0,dp(18),dp(132));
   root.addView(widgetScroll,hp);
 
   // Dock anchored to bottom
-  dockScroll=new HorizontalScrollView(this);dockScroll.setHorizontalScrollBarEnabled(false);dockScroll.setClipToPadding(false);
-  dockView=row();dockView.setPadding(dp(10),dp(8),dp(10),dp(8));dockView.setBackground(glass(false));
+  dockScroll=new HorizontalScrollView(this);dockScroll.setHorizontalScrollBarEnabled(false);dockScroll.setClipToPadding(false);dockScroll.setClipChildren(false);
+  dockView=row();dockView.setPadding(dp(10),dp(8),dp(10),dp(8));dockView.setClipChildren(false);dockView.setClipToPadding(false);dockView.setBackground(glass(false));
   dockScroll.addView(dockView);
   renderDock(-1);
   FrameLayout.LayoutParams dsp=new FrameLayout.LayoutParams(-1,dp(92));dsp.gravity=Gravity.BOTTOM;dsp.setMargins(dp(18),0,dp(18),dp(26));
   root.addView(dockScroll,dsp);
 
-  TextView lic=tv("v7.20 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
+  TextView lic=tv("v7.48 · ◀ ▶ μέσα στη σειρά · ▲ ▼ αλλαγή σειράς · Παρατεταμένο OK σε εφαρμογή ή widget: Move/Remove/Add · Βασισμένο στην ιδέα του tvOS-Launcher (techgenius1) · Apache License 2.0",10,false,dark?Color.argb(175,255,255,255):fg());
   lic.setGravity(Gravity.CENTER);lic.setSingleLine(true);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;lp.setMargins(dp(18),0,dp(18),dp(5));
   root.addView(lic,lp);
+  // v7.28: pinned now-playing bar, fixed at the very bottom of
+  // the home screen (over the footer line while something
+  // plays) - widget/dock scrolling can never carry it away.
+  pinnedHome=tv("",15,true,Color.argb(245,248,251,255));
+  pinnedHome.setGravity(Gravity.CENTER);pinnedHome.setSingleLine(true);
+  pinnedHome.setPadding(dp(16),dp(4),dp(16),dp(4));
+  pinnedHome.setBackground(glass(false));
+  pinnedHome.setFocusable(false);pinnedHome.setClickable(false);
+  pinnedHome.setElevation(80f);makeMarquee(pinnedHome);
+  FrameLayout.LayoutParams pp=new FrameLayout.LayoutParams(-1,dp(30));
+  pp.gravity=Gravity.BOTTOM;pp.setMargins(dp(150),0,dp(150),dp(2));
+  root.addView(pinnedHome,pp);
+  updatePinnedPlayer();
 
   if(softTheme()){View dim=new View(this);dim.setBackgroundColor(Color.argb(46,0,0,0));dim.setClickable(false);dim.setFocusable(false);dim.setElevation(60f);
    root.addView(dim,new FrameLayout.LayoutParams(-1,-1));}
@@ -378,13 +601,13 @@ public class MainActivity extends Activity{
    GradientDrawable mg=glass(true);mg.setStroke(5,Color.rgb(52,211,153));card.setBackground(mg);}
   card.setOnClickListener(v->{if(moveWidgetId!=null){stopWidgetMove();return;}cb.onClick(v);});
   card.setOnLongClickListener(v->{widgetMenu(id);return true;});
-  focusFx(card,()->{if(id.equals(moveWidgetId)){GradientDrawable mg=glass(true);mg.setStroke(5,Color.rgb(52,211,153));card.setBackground(mg);}else card.setBackground(glass(card.isFocused()));});
+  focusFx(card,()->{if(id.equals(moveWidgetId)){GradientDrawable mg=glass(true);mg.setStroke(5,Color.rgb(52,211,153));card.setBackground(mg);}else card.setBackground(glass(card.isFocused()));},1.12f);
   return b;
  }
- String[] defaultWidgetOrder(){return new String[]{"library","news","sportnews","score","cal","remind","weather","note","mem"};}
+ String[] defaultWidgetOrder(){return new String[]{"library","tvguide","news","sportnews","score","cal","remind","weather","note","mem"};}
  // v7.11: spaces/podcast are KNOWN widgets (addable/removable/
  // movable) but NOT in the default order (user: «Να μην είναι default»)
- String[] knownWidgets(){return new String[]{"library","news","sportnews","score","cal","remind","weather","note","mem","spaces","podcast"};}
+ String[] knownWidgets(){return new String[]{"library","tvguide","news","sportnews","score","cal","remind","weather","note","mem","spaces","podcast"};}
  List<String> loadWidgetOrder(){
   // v3.2: a saved order is exact — a widget missing from it was
   // removed by the user (Remove) and stays removed until added back.
@@ -410,11 +633,21 @@ public class MainActivity extends Activity{
   // if it is ON but missing from the order, put it first so it is
   // visible. Once moved, the saved position sticks.
   if(sp.getBoolean("library66",true)&&!out.contains("library"))out.add(0,"library");
+  // v7.40: Πρόγραμμα TV present by default; existing installs get
+  // it once (after library), removal afterwards is respected.
+  if(!sp.getBoolean("tvguide740",false)){
+   if(sp.contains("widgetorder")&&!out.contains("tvguide")){
+    int li=out.indexOf("library");out.add(li>=0?li+1:0,"tvguide");
+    StringBuilder sb2=new StringBuilder();
+    for(String id2:out){if(sb2.length()>0)sb2.append(",");sb2.append(id2);}
+    sp.edit().putString("widgetorder",sb2.toString()).apply();}
+   sp.edit().putBoolean("tvguide740",true).apply();}
   return out;
  }
  String widgetName(String id){
   if(id.equals("news"))return "Ειδήσεις";
   if(id.equals("library"))return "Βιβλιοθήκη";
+  if(id.equals("tvguide"))return "Πρόγραμμα TV";
   if(id.equals("note"))return "Σημειώσεις";
   if(id.equals("cal"))return "Ημερολόγιο";
   if(id.equals("mem"))return "Μνήμη";
@@ -462,7 +695,9 @@ public class MainActivity extends Activity{
  String libCardBody(){
   if(libItems==null||libItems.isEmpty())return libWidgetBody();
   List<String[]> titles=new ArrayList<>();
-  for(String[] it:libItems)if(it.length>6&&!it[6].equals("APP"))titles.add(it);
+  Set<String> seenT=new HashSet<>();
+  for(String[] it:libItems)if(it.length>6&&!it[6].equals("APP")
+   &&seenT.add(normText(it[0])+"|"+it[6]+"|"+it[1]))titles.add(it);
   if(titles.isEmpty())return libWidgetBody();
   int a=Math.floorMod(cardTick,titles.size());
   String[] it=titles.get(a);
@@ -477,7 +712,9 @@ public class MainActivity extends Activity{
  String libCardPosterUrl(){
   if(libItems==null||libItems.isEmpty())return "";
   List<String[]> titles=new ArrayList<>();
-  for(String[] it:libItems)if(it.length>6&&!it[6].equals("APP"))titles.add(it);
+  Set<String> seenT=new HashSet<>();
+  for(String[] it:libItems)if(it.length>6&&!it[6].equals("APP")
+   &&seenT.add(normText(it[0])+"|"+it[6]+"|"+it[1]))titles.add(it);
   if(titles.isEmpty())return "";
   String[] it=titles.get(Math.floorMod(cardTick,titles.size()));
   // poster url is stored in the row (index 5 in JustWatch rows)
@@ -633,6 +870,12 @@ public class MainActivity extends Activity{
      }
      if(wSpaces!=null&&!cardFocused("spaces"))
       wSpaces.setText(bcColored(spacesWidgetBody()));
+     // v7.28: home Spaces card auto-refreshes every 2.5 min too
+     // (background; audio untouched). Panel has its own timer.
+     if(wSpaces!=null&&!mmSpacesPanelOpen&&!mmSpacesBusy
+       &&System.currentTimeMillis()-mmSpacesLastLoadAt>=MM_SPACES_REFRESH_MS)
+      mmSpacesAutoRefresh();
+     updatePinnedPlayer(); // v7.28 safety refresh
      mmCheckFavSpaces(); // v7.15 throttled ~3min inside
      if(wPodCard!=null&&!cardFocused("podcast")
        &&!(mmPlaying&&mmKind.equals("pod")))
@@ -682,6 +925,7 @@ public class MainActivity extends Activity{
   widgetRow.removeAllViews();
   for(String id:loadWidgetOrder()){
    if(id.equals("library")){if(sp.getBoolean("library66",true))wLibrary=widget(widgetRow,id,"🎬","ΒΙΒΛΙΟΘΗΚΗ",Color.rgb(192,132,252),libCardBody(),v->showLibraryPanel());}
+   else if(id.equals("tvguide"))wTvGuide=widget(widgetRow,id,"📺","ΠΡΟΓΡΑΜΜΑ TV",Color.rgb(217,70,239),tgCardBody(),v->showTvGuide());
    else if(id.equals("news"))wNews=widget(widgetRow,id,"≡","ΕΙΔΗΣΕΙΣ",Color.rgb(64,156,255),newsCardBody(newsList,fullNews),v->showNews("Ειδήσεις",newsList,fullNews));
    else if(id.equals("note"))wNote=widget(widgetRow,id,"✎","ΣΗΜΕΙΩΣΕΙΣ",Color.rgb(245,176,65),noteText(),v->editNote());
    else if(id.equals("cal"))wCal=widget(widgetRow,id,"▦","ΗΜΕΡΟΛΟΓΙΟ",Color.rgb(255,105,97),firstLines(fullGoogle,3),v->showGoogle());
@@ -787,18 +1031,57 @@ public class MainActivity extends Activity{
    mp.gravity=Gravity.TOP|Gravity.END;mp.setMargins(0,dp(4),dp(4),0);
    b.addView(mv,mp);
   }
+  // v7.31: app name pill, visible ONLY while this tile is
+  // focused (dock stays logos-only otherwise, v7.15).
+  TextView nm=tv(cleanLabel,11,true,Color.WHITE);
+  nm.setGravity(Gravity.CENTER);nm.setSingleLine(true);
+  nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  nm.setMaxWidth(dp(112));nm.setPadding(dp(8),dp(2),dp(8),dp(2));
+  nm.setBackground(grad(new int[]{Color.argb(225,8,16,34),Color.argb(225,8,16,34)},16));
+  nm.setAlpha(0f);nm.setFocusable(false);nm.setClickable(false);
+  FrameLayout.LayoutParams np=new FrameLayout.LayoutParams(-2,-2);
+  np.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;
+  np.setMargins(dp(4),0,dp(4),dp(4));b.addView(nm,np);
   b.setClipToOutline(true);
   b.setOutlineProvider(new ViewOutlineProvider(){
    public void getOutline(View v,android.graphics.Outline o){
     o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(14));}});
   Runnable bg=()->{
    GradientDrawable g=grad(new int[]{lighten(c,42),c,darken(c,36)},28);
-   g.setStroke(b.isFocused()?5:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));
+   g.setStroke(b.isFocused()?6:2,b.isFocused()?Color.WHITE:Color.argb(90,255,255,255));
    b.setBackground(g);b.setForeground(null);};
-  bg.run();b.setOnClickListener(cb);focusFx(b,bg);
+  bg.run();b.setOnClickListener(cb);
+  // v7.31: selected dock tile grows ~15% smoothly, white frame,
+  // raised above neighbours, name pill fades in. Visual scale
+  // only - layout untouched, neighbours never move.
+  b.setFocusable(true);b.setFocusableInTouchMode(false);
+  b.setOnFocusChangeListener((view,f)->{
+   view.animate().scaleX(f?1.15f:1f).scaleY(f?1.15f:1f)
+    .setDuration(200).setInterpolator(new OvershootInterpolator(1.2f)).start();
+   view.setElevation(f?24f:0f);
+   nm.animate().alpha(f?1f:0f).setDuration(160).start();
+   bg.run();
+  });
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(124),dp(56));
   p.setMargins(dp(4),dp(3),dp(4),dp(3));b.setLayoutParams(p);
   return b;
+ }
+ Drawable splitTvIcon(){
+  // v7.30: own split-screen mark for the Split TV dock tile when
+  // the app (and its real icon/banner) is not installed.
+  Bitmap b=Bitmap.createBitmap(168,168,Bitmap.Config.ARGB_8888);
+  Canvas cv=new Canvas(b);Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);
+  pt.setColor(Color.rgb(16,42,86));
+  cv.drawRoundRect(new RectF(6,26,162,142),22,22,pt);
+  pt.setColor(Color.rgb(226,0,116));
+  cv.drawRoundRect(new RectF(16,36,80,132),14,14,pt);
+  pt.setColor(Color.rgb(108,27,209));
+  cv.drawRoundRect(new RectF(88,36,152,132),14,14,pt);
+  pt.setColor(Color.WHITE);
+  cv.drawRect(81,36,87,132,pt);
+  pt.setTextSize(30);pt.setFakeBoldText(true);pt.setTextAlign(Paint.Align.CENTER);
+  cv.drawText("2",48,102,pt);cv.drawText("2",120,102,pt);
+  return new BitmapDrawable(getResources(),b);
  }
  Drawable realBanner(String pkg){
   if(pkg==null||pkg.isEmpty())return null;
@@ -849,6 +1132,10 @@ public class MainActivity extends Activity{
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
   if(d.getWindow()!=null){d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
    d.getWindow().setDimAmount(0.58f);d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);}
+  // v7.26: keys inside panels count as activity for the saver
+  d.setOnKeyListener((dlg,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN)pokeSaver();
+   return false;});
   return d;
  }
  LinearLayout panelRoot(String title,String subtitle){
@@ -860,6 +1147,7 @@ public class MainActivity extends Activity{
    LinearLayout.LayoutParams sp2=new LinearLayout.LayoutParams(-1,-2);sp2.setMargins(0,8,0,0);root.addView(st,sp2);}
   View rule=new View(this);rule.setBackgroundColor(dark?Color.argb(58,255,255,255):Color.argb(60,20,60,110));
   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,1);rp.setMargins(0,24,0,8);root.addView(rule,rp);
+  addPinnedBar(root); // v7.28 pinned player, above the scrolling list
   return root;
  }
  // v7.6 compact panel: no big title/explanation headers (user
@@ -867,6 +1155,7 @@ public class MainActivity extends Activity{
  LinearLayout panelRootCompact(){
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
   root.setPadding(dp(22),dp(14),dp(22),dp(12));root.setBackground(panelGlass());root.setElevation(30f);
+  addPinnedBar(root); // v7.28 pinned player, above the scrolling list
   return root;
  }
  // v7.15 (user): tidier/compact panel header for Spaces/
@@ -926,6 +1215,221 @@ public class MainActivity extends Activity{
   Button close=panelButton("Κλείσιμο",v->d.dismiss());f.addView(close,new LinearLayout.LayoutParams(-2,66));
   close.postDelayed(()->close.requestFocus(),80);
   return f;
+ }
+
+
+ // v7.42 (user 20/12): «Κάνεις update μπορεί να σου βγάζει
+ // μήνυμα με τις βασικές αλλαγές ή προσθήκες» - changelog
+ // panel on first open after a version update, once per
+ // version (changelog_seen = versionCode), dark/pretty,
+ // OK on Κλείσιμο or Back closes it.
+ void maybeChangelog(){
+  final int ver=100;
+  if(sp.getInt("changelog_seen",0)>=ver)return;
+  new Handler(Looper.getMainLooper()).postDelayed(()->{
+   if(isFinishing())return;
+   if(sp.getInt("changelog_seen",0)>=ver)return;
+   sp.edit().putInt("changelog_seen",ver).apply();
+   Dialog d=glassDialog();
+   LinearLayout root=panelRoot("✨ Τι νέο — v7.48","ΒΑΣΙΚΕΣ ΑΛΛΑΓΕΣ ΚΑΙ ΠΡΟΣΘΗΚΕΣ");
+   String[][] items={
+    {"⬆","Ενημέρωση: έλεγχος και κάθε 6 ώρες όσο ο Launcher μένει ανοιχτός, και όταν ξυπνάει η συσκευή· δεν κατεβαίνει τίποτα μέχρι να πατήσετε «Λήψη»"},
+    {"🛡","VPN: η εφαρμογή VPN βρίσκεται και επιλέγεται αυτόματα, το εικονίδιο φαίνεται πάνω πράσινο/κόκκινο· αλλαγή από Ρυθμίσεις → Ρολόι & εικονίδια πάνω"},
+    {"🕐","Διόρθωση: ένα μόνο ρολόι πάνω, χωρίς επικάλυψη· εικονίδια μικρότερα και καθαρά, πράσινο ενεργό / κόκκινο ανενεργό"},
+    {"🛡","Μικρά εικονίδια πάνω: VPN, ίντερνετ, Wi-Fi/Ethernet, Bluetooth, USB — πράσινο ενεργό, κόκκινο ανενεργό, χωρίς γράμματα"},
+    {"🕐","Ρυθμίσεις → Ρολόι & εικονίδια πάνω: διαλέγετε ποια φαίνονται και πώς είναι το μικρό ρολόι"},
+    {"⬆","Ενημέρωση: έλεγχος σε κάθε άνοιγμα, ειδοποίηση μία φορά, εικονίδιο πάνω μέχρι να εγκατασταθεί, απευθείας κατέβασμα"},
+    {"📺","Πρόγραμμα TV: διόρθωση άδειου προγράμματος, αυτόματη επανάληψη φόρτωσης"},
+    {"⬆","Ειδοποίηση ενημέρωσης: όταν βγει νέα έκδοση, θα το δείτε εδώ μία φορά, με σύνδεσμο λήψης"},
+    {"📺","Πρόγραμμα TV: πάνω μενού Όλα / Ελεύθερα / Magenta / Nova"},
+    {"🧭","Πλοήγηση: ◀ από τα κανάλια πάει στα φίλτρα, Πίσω βήμα-βήμα"},
+    {"🎬","Λεπτομέρειες εκπομπής πιο όμορφες, με κάρτες και περιγραφή"},
+    {"🔔","Υπενθύμιση εκπομπής 2′ πριν, στη μέση της οθόνης"}};
+   ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
+   LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
+   for(String[] it:items){
+    LinearLayout item=row();item.setGravity(Gravity.CENTER_VERTICAL);
+    item.setPadding(dp(18),dp(14),dp(18),dp(14));
+    GradientDrawable bg=dark?grad(new int[]{Color.argb(120,24,44,82),Color.argb(105,12,26,52)},24)
+      :grad(new int[]{Color.argb(235,255,255,255),Color.argb(220,232,242,255)},24);
+    bg.setStroke(1,dark?Color.argb(70,190,220,255):Color.argb(100,120,160,210));
+    item.setBackground(bg);
+    TextView ic=tv(it[0],26,false,panelFg());ic.setGravity(Gravity.CENTER);
+    item.addView(ic,new LinearLayout.LayoutParams(dp(54),-2));
+    TextView tx=tv(it[1],21,false,panelFg());tx.setLineSpacing(3f,1.18f);
+    item.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
+    LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,-2);
+    ip.setMargins(0,dp(5),0,dp(5));list.addView(item,ip);
+   }
+   sv.addView(list);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+   root.addView(panelFooter(d,null));
+   showPanel(d,root);
+  },1200);
+ }
+
+ // v7.45: in-app update. Checked on EVERY open/return home
+ // (user rule 22-23/12), public GitHub releases/latest API,
+ // no key/account, nothing personal sent. If a newer version
+ // exists the panel shows on every open until installed;
+ // «Λήψη» downloads the release APK asset DIRECTLY inside the
+ // app (never a folder/page picker) and hands it to Android,
+ // which asks the final install confirmation (no silent
+ // install is possible). Silent on any check failure.
+ boolean updChecking=false; long updAttemptAt=0;
+ // v7.48 (user 23/12 03:01 «Ναι, βάλε περιοδικό έλεγχο»): if
+ // the Launcher stays permanently open, «every open» may not
+ // run for days. So also check every 6 hours while it stays
+ // open, on screen-on/wake, and on return home (onResume).
+ // Lightweight check only - nothing downloads until the user
+ // taps «Λήψη». Dialog: once per version per session on
+ // discovery, reminder once per return home until installed,
+ // never over another app; the top-pill update icon persists.
+ static final long UPD_PERIOD_MS=6L*60L*60L*1000L;
+ final Handler updHandler=new Handler(Looper.getMainLooper());
+ String updDialogTag=""; boolean updRemindPending=false;
+ BroadcastReceiver wakeReceiver=null;
+ final Runnable updTimerRun=new Runnable(){public void run(){
+  maybeUpdateCheck();
+  updHandler.postDelayed(this,UPD_PERIOD_MS);
+ }};
+ void startUpdateTimer(){
+  updHandler.removeCallbacks(updTimerRun);
+  updHandler.postDelayed(updTimerRun,UPD_PERIOD_MS);
+ }
+ void registerWakeReceiver(){
+  if(wakeReceiver!=null)return;
+  wakeReceiver=new BroadcastReceiver(){
+   public void onReceive(Context c,Intent i){maybeUpdateCheck();}
+  };
+  IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_ON);
+  f.addAction(Intent.ACTION_USER_PRESENT);
+  try{registerReceiver(wakeReceiver,f);}catch(Exception e){wakeReceiver=null;}
+ }
+ void maybeUpdateCheck(){
+  long now=System.currentTimeMillis();
+  if(updChecking||now-updAttemptAt<60000)return; // onCreate+onResume guard only
+  if(sp.getInt("changelog_seen",0)<100)return; // never stack on «Τι νέο»
+  updAttemptAt=now;updChecking=true;
+  new Thread(()->{
+   try{
+    HttpURLConnection c=(HttpURLConnection)new URL(
+     "https://api.github.com/repos/0ur910s-wq/greek-tv-launcher/releases/latest").openConnection();
+    c.setConnectTimeout(6000);c.setReadTimeout(8000);
+    c.setRequestProperty("Accept","application/vnd.github+json");
+    c.setRequestProperty("User-Agent","GreekTVLauncher");
+    if(c.getResponseCode()!=200)return;
+    StringBuilder sb=new StringBuilder();
+    BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));
+    String l;while((l=br.readLine())!=null)sb.append(l);br.close();
+    JSONObject o=new JSONObject(sb.toString());
+    if(o.optBoolean("draft",false)||o.optBoolean("prerelease",false))return;
+    String tag=o.optString("tag_name",""),apk="";
+    JSONArray assets=o.optJSONArray("assets");
+    if(assets!=null)for(int i=0;i<assets.length();i++){
+     JSONObject a=assets.optJSONObject(i);if(a==null)continue;
+     String nm=a.optString("name","").toLowerCase(Locale.US);
+     if(nm.endsWith(".apk")){apk=a.optString("browser_download_url","");break;}
+    }
+    String cur="";
+    try{cur=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){}
+    if(tag.isEmpty()||cur.isEmpty())return;
+    boolean newer=verNewer(tag,cur);
+    sp.edit().putString("upd_avail_tag",newer?tag:"")
+      .putString("upd_avail_apk",newer?apk:"").apply();
+    runOnUiThread(()->updateTopBar(new Date()));
+    if(!newer||apk.isEmpty())return;
+    final String ftag=tag,fcur=cur,fapk=apk;
+    runOnUiThread(()->{
+     // v7.48: no nagging - dialog on discovery, then only a
+     // reminder when returning home; icon stays in the pill.
+     if(!homeForeground){updRemindPending=true;return;}
+     if(ftag.equals(updDialogTag)&&!updRemindPending)return;
+     updDialogTag=ftag;updRemindPending=false;
+     showUpdateDialog(ftag,fcur,fapk);
+    });
+   }catch(Exception e){}finally{updChecking=false;}
+  }).start();
+ }
+ int[] verParts(String s){
+  String t=s==null?"":s.trim().toLowerCase(Locale.US);
+  if(t.startsWith("tv-"))t=t.substring(3);
+  if(t.startsWith("v"))t=t.substring(1);
+  List<Integer> out=new ArrayList<>();
+  for(String p:t.split("[^0-9]+"))if(!p.isEmpty())try{out.add(Integer.parseInt(p));}catch(Exception e){}
+  int[] r=new int[out.size()];for(int i=0;i<r.length;i++)r[i]=out.get(i);return r;
+ }
+ boolean verNewer(String a,String b){
+  int[] x=verParts(a),y=verParts(b);
+  for(int i=0;i<Math.max(x.length,y.length);i++){
+   int xi=i<x.length?x[i]:0,yi=i<y.length?y[i]:0;
+   if(xi!=yi)return xi>yi;
+  }
+  return false;
+ }
+ void showUpdateDialog(String tag,String cur,String apkUrl){
+  if(isFinishing())return;
+  Dialog d=glassDialog();
+  LinearLayout root=panelRoot("⬆ Νέα έκδοση "+tag,"ΕΝΗΜΕΡΩΣΗ ΔΙΑΘΕΣΙΜΗ");
+  TextView tx=tv("Βγήκε νέα έκδοση του Ελληνικού TV Launcher ("+tag+")."
+   +" Εσείς έχετε την v"+cur+".\n\nΠατήστε «Λήψη» και το νέο αρχείο θα κατέβει"
+   +" απευθείας εδώ. Μετά το Android θα ζητήσει την τελική επιβεβαίωση"
+   +" εγκατάστασης — μπαίνει πάνω από το παλιό, χωρίς απεγκατάσταση,"
+   +" για να κρατήσετε τις ρυθμίσεις σας.",20,false,panelFg());
+  tx.setLineSpacing(4f,1.2f);
+  LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);
+  tp.setMargins(dp(6),dp(14),dp(6),dp(6));root.addView(tx,tp);
+  Button dl=panelButton("⬇ Λήψη",v->{d.dismiss();downloadUpdate(apkUrl);});
+  root.addView(panelFooter(d,dl));
+  showPanel(d,root);
+  dl.postDelayed(()->dl.requestFocus(),180);
+ }
+ void downloadUpdate(String apkUrl){
+  Toast.makeText(this,"⬇ Κατεβαίνει η νέα έκδοση…",Toast.LENGTH_LONG).show();
+  new Thread(()->{
+   try{
+    java.io.File dir=getExternalFilesDir(null);
+    if(dir==null)dir=getCacheDir();
+    java.io.File out=new java.io.File(dir,"greek-tv-launcher-update.apk");
+    HttpURLConnection c=(HttpURLConnection)new URL(apkUrl).openConnection();
+    c.setConnectTimeout(10000);c.setReadTimeout(60000);
+    c.setRequestProperty("User-Agent","GreekTVLauncher");
+    c.setInstanceFollowRedirects(true);
+    if(c.getResponseCode()!=200)throw new Exception("http "+c.getResponseCode());
+    InputStream in=c.getInputStream();
+    java.io.FileOutputStream fo=new java.io.FileOutputStream(out);
+    byte[] buf=new byte[65536];int r;
+    while((r=in.read(buf))>0)fo.write(buf,0,r);
+    fo.close();in.close();c.disconnect();
+    if(out.length()<100000)throw new Exception("small file");
+    runOnUiThread(()->installApk(out));
+   }catch(Exception e){
+    runOnUiThread(()->Toast.makeText(this,
+     "Η λήψη δεν ολοκληρώθηκε. Ελέγξτε το ίντερνετ και ξαναδοκιμάστε.",
+     Toast.LENGTH_LONG).show());
+   }
+  }).start();
+ }
+ void installApk(java.io.File apk){
+  try{
+   if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
+    Toast.makeText(this,"Δώστε μία φορά άδεια εγκατάστασης στον Ελληνικό TV Launcher και ξαναπατήστε Λήψη",
+     Toast.LENGTH_LONG).show();
+    try{startActivity(new Intent(
+      android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+      Uri.parse("package:"+getPackageName())));}catch(Exception e){}
+    return;
+   }
+   Uri uri;
+   if(Build.VERSION.SDK_INT>=24){
+    uri=Uri.parse("content://"+getPackageName()+".updateprovider/update.apk");
+   }else uri=Uri.fromFile(apk);
+   Intent i=new Intent(Intent.ACTION_VIEW);
+   i.setDataAndType(uri,"application/vnd.android.package-archive");
+   i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
+   startActivity(i);
+  }catch(Exception e){
+   Toast.makeText(this,"Δεν άνοιξε η εγκατάσταση: "+e.getMessage(),Toast.LENGTH_LONG).show();
+  }
  }
 
  // v4.1: Google News links resolved to publisher URL (no consent page).
@@ -1021,7 +1525,114 @@ public class MainActivity extends Activity{
   }
   if(list.getChildCount()==0){TextView x=tv("Δεν υπάρχουν στοιχεία τώρα.",21,false,panelMuted());x.setPadding(4,20,4,20);list.addView(x);}
   sv.addView(list);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
-  root.addView(panelFooter(d,null));showPanel(d,root);
+  Button satBtn=title.equals("Καιρός")?panelButton("🛰 Δορυφόρος",v->{d.dismiss();showSatellite();}):null;
+  root.addView(panelFooter(d,satBtn));showPanel(d,root);
+ }
+
+ // v7.24 (user 17/12): satellite weather, option inside Καιρός
+ // (not wallpaper - too much on home screen to see it). EUMETSAT
+ // MTG GeoColour: ~10-min cadence, natural colour by day, IR
+ // clouds over night lights after dark, so day/night follows the
+ // real hour. Greece + nearby countries (Italy/Balkans/Turkey/
+ // Cyprus/N.Africa edge). Light: only on open, 6 frames of the
+ // last hour at 1024px, decoded once, animation is just swapping
+ // bitmaps; nothing runs in background or on home screen.
+ String satUrl(long utcMs){
+  String base="https://view.eumetsat.int/geoserver/wms?service=WMS&version=1.3.0&request=GetMap"
+   +"&layers=backgrounds:ne_gray,mtg_fd:rgb_geocolour,backgrounds:ne_10m_coastline,backgrounds:ne_boundary_lines_land"
+   +"&bbox=32,8,48,38&width=1024&height=547&srs=EPSG:4326&styles=&format=image/jpeg&bgcolor=0x000000";
+  if(utcMs<=0)return base;
+  SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.US);
+  f.setTimeZone(TimeZone.getTimeZone("UTC"));
+  return base+"&time="+f.format(new Date(utcMs));
+ }
+ Bitmap satFetch(long utcMs){
+  HttpURLConnection c=null;
+  try{
+   c=(HttpURLConnection)new URL(satUrl(utcMs)).openConnection();
+   c.setConnectTimeout(15000);c.setReadTimeout(25000);
+   c.setRequestProperty("User-Agent","GreekTVLauncher/7.27");
+   if(c.getResponseCode()!=200)return null;
+   String ct=c.getContentType();if(ct!=null&&!ct.startsWith("image/"))return null;
+   return BitmapFactory.decodeStream(c.getInputStream());
+  }catch(Exception e){return null;}finally{if(c!=null)c.disconnect();}
+ }
+ void showSatellite(){
+  Dialog d=glassDialog();
+  LinearLayout root=panelRoot("🛰 Δορυφόρος — Ελλάδα και γύρω",
+   "ΣΥΝΝΕΦΑ ΤΕΛΕΥΤΑΙΑΣ ΩΡΑΣ · ΚΙΝΗΣΗ ΜΕ ▶ · ΜΕΡΑ ΦΥΣΙΚΑ ΧΡΩΜΑΤΑ, ΝΥΧΤΑ ΥΠΕΡΥΘΡΗ ΕΙΚΟΝΑ");
+  final ImageView img=new ImageView(this);
+  img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  img.setBackgroundColor(Color.rgb(4,10,20));
+  root.addView(img,new LinearLayout.LayoutParams(-1,0,1));
+  final TextView cap=tv("⏳ Φόρτωση δορυφορικής εικόνας…",17,false,panelMuted());
+  cap.setPadding(4,14,4,0);root.addView(cap);
+  final List<Bitmap> frames=new ArrayList<>();
+  final List<String> labels=new ArrayList<>();
+  final int[] idx={0};final boolean[] playing={true};final boolean[] alive={true};
+  final Handler h=new Handler(Looper.getMainLooper());
+  final Button playBtn=panelButton("⏸ Παύση",null);
+  final Runnable[] anim=new Runnable[1];
+  anim[0]=()->{
+   if(!alive[0]||frames.size()<2)return;
+   idx[0]=(idx[0]+1)%frames.size();
+   img.setImageBitmap(frames.get(idx[0]));
+   cap.setText(labels.get(idx[0])+"  ·  καρέ "+(idx[0]+1)+"/"+frames.size()
+    +"  ·  Πηγή: EUMETSAT / NASA");
+   h.postDelayed(anim[0],idx[0]==frames.size()-1?1600:750);
+  };
+  playBtn.setOnClickListener(v->{
+   playing[0]=!playing[0];
+   playBtn.setText(playing[0]?"⏸ Παύση":"▶ Κίνηση σύννεφων");
+   h.removeCallbacks(anim[0]);
+   if(playing[0]&&frames.size()>1)h.postDelayed(anim[0],400);
+  });
+  Button reloadBtn=panelButton("↻ Ανανέωση",v->{d.dismiss();showSatellite();});
+  LinearLayout foot=row();foot.setGravity(Gravity.RIGHT);
+  LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(0,18,0,0);foot.setLayoutParams(fp);
+  foot.addView(reloadBtn,new LinearLayout.LayoutParams(-2,66));
+  LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-2,66);pp.setMargins(16,0,16,0);
+  foot.addView(playBtn,pp);
+  Button close=panelButton("Κλείσιμο",v->d.dismiss());
+  foot.addView(close,new LinearLayout.LayoutParams(-2,66));
+  root.addView(foot);
+  d.setOnDismissListener(x->{alive[0]=false;h.removeCallbacks(anim[0]);});
+  showPanelBig(d,root);
+  playBtn.postDelayed(()->playBtn.requestFocus(),120);
+  new Thread(()->{
+   // newest first so something shows fast, then older frames;
+   // latest frame = no TIME (always newest available), older
+   // frames stepped back 10 min from ~20 min ago (publish lag).
+   long base=(System.currentTimeMillis()-20*60000L)/600000L*600000L;
+   long[] times={0,base-10*60000L,base-20*60000L,base-30*60000L,base-40*60000L,base-50*60000L};
+   SimpleDateFormat lf=new SimpleDateFormat("HH:mm",Locale.getDefault());
+   for(int i=0;i<times.length;i++){
+    if(!alive[0])return;
+    Bitmap b=satFetch(times[i]);
+    if(b==null)continue;
+    final Bitmap fb=b;
+    final String lab=i==0?"Τελευταία δορυφορική εικόνα (περίπου live)"
+      :"Δορυφορική εικόνα "+lf.format(new Date(times[i]))+" ώρα Ελλάδας";
+    runOnUiThread(()->{
+     if(!alive[0])return;
+     frames.add(0,fb);labels.add(0,lab);
+     idx[0]=frames.size()-1;
+     img.setImageBitmap(fb);
+     cap.setText(lab+"  ·  φόρτωση καρέ "+frames.size()+"/6…  ·  Πηγή: EUMETSAT / NASA");
+    });
+   }
+   runOnUiThread(()->{
+    if(!alive[0])return;
+    if(frames.isEmpty()){
+     cap.setText("⚠ Δεν φορτώθηκε δορυφορική εικόνα — ελέγξτε σύνδεση και πατήστε ↻ Ανανέωση.");
+     playBtn.setText("▶ Κίνηση σύννεφων");playing[0]=false;return;
+    }
+    idx[0]=frames.size()-1;
+    img.setImageBitmap(frames.get(idx[0]));
+    cap.setText(labels.get(idx[0])+"  ·  "+frames.size()+" καρέ τελευταίας ώρας  ·  Πηγή: EUMETSAT / NASA");
+    if(playing[0]&&frames.size()>1)h.postDelayed(anim[0],1400);
+   });
+  }).start();
  }
 
  // v3.6: headlines are selectable; OK opens the article in a
@@ -1689,12 +2300,13 @@ public class MainActivity extends Activity{
   wv.postDelayed(()->wv.requestFocus(),150);
  }
  void showList(String title,String[] items,Pick pick){showListAt(title,items,0,pick);}
- void showListAt(String title,String[] items,int start,Pick pick){
+ void showListAt(String title,String[] items,int start,Pick pick){showListSized(title,items,start,20,pick);}
+ void showListSized(String title,String[] items,int start,int textSp,Pick pick){
   Dialog d=glassDialog();LinearLayout root=panelRoot(title,"ΕΠΙΛΟΓΗ ΜΕ ΤΗΛΕΧΕΙΡΙΣΤΗΡΙΟ");
   ScrollView sv=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(2,10,2,10);
   List<View> selRows=new ArrayList<>();
   for(int i=0;i<items.length;i++){
-   final int idx=i;Button b=new Button(this);b.setText(items[i]);b.setTextSize(20);b.setAllCaps(false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+   final int idx=i;Button b=new Button(this);b.setText(items[i]);b.setTextSize(textSp);b.setAllCaps(false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
    b.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));b.setTextColor(panelFg());b.setPadding(28,16,28,16);b.setIncludeFontPadding(true);b.setLineSpacing(3f,1.18f);b.setMaxLines(2);
    Runnable bg=()->{GradientDrawable g=b.isFocused()?(dark?grad(new int[]{alpha(darken(accent(),26),205),alpha(darken(accent(),74),195)},22):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},22)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},22);
     g.setStroke(b.isFocused()?2:0,Color.argb(220,255,255,255));b.setBackground(g);};
@@ -1798,7 +2410,7 @@ public class MainActivity extends Activity{
   long used=mi.totalMem-mi.availMem;int pct=(int)(used*100/Math.max(1,mi.totalMem));
   return pct+"%  •  "+(used/1048576)+" MB / "+(mi.totalMem/1048576)+" MB";}catch(Exception e){return "—";}}
  void openUrl(String url){stopRadio();if(mmPlaying)mmStop();try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(this,"Δεν βρέθηκε browser για άνοιγμα",Toast.LENGTH_LONG).show();}}
- String cityName(){return cities[sp.getInt("city",0)][0];} String team(){return sp.getString("team","Όλες");} String sport(){return sp.getString("sport","Όλα");}
+ String cityName(){int i=sp.getInt("city",0);if(i<0||i>=cities.length)i=0;return cities[i][0];} String team(){return sp.getString("team","Όλες");} String sport(){return sp.getString("sport","Όλα");}
 
  JSONArray defaultDock(){
   // v3.1: default dock contains ONLY services whose app is actually
@@ -1818,6 +2430,8 @@ public class MainActivity extends Activity{
    if(!seen.add(pkg))continue;
    JSONObject o=new JSONObject();o.put("id","pkg:"+pkg);o.put("label",m[0]);o.put("pkg",pkg);o.put("color",m[1]);a.put(o);
   }}catch(Exception e){}
+  // v7.30: Split TV always in the dock, installed or not.
+  try{JSONObject o=new JSONObject();o.put("id","pkg:gr.vas.splittv");o.put("label","Split TV");o.put("pkg","gr.vas.splittv");o.put("color","#102A56");a.put(o);}catch(Exception e){}
   return a;
  }
  // Keep only dock entries whose app is installed right now.
@@ -1840,7 +2454,7 @@ public class MainActivity extends Activity{
       pkg=ri.activityInfo.packageName;
      }
     }
-    if(!installedPkgs.contains(pkg))continue;
+    if(!installedPkgs.contains(pkg)&&!pkg.equals("gr.vas.splittv"))continue;
     if(!seen.add(pkg))continue;
     JSONObject m=new JSONObject();
     m.put("id","pkg:"+pkg);
@@ -1858,13 +2472,20 @@ public class MainActivity extends Activity{
    try{
     JSONArray a=new JSONArray(raw);
     JSONArray n=sanitizeDock(a);
-    if(sp.getInt("dockver",0)<31||!n.toString().equals(raw))
-     sp.edit().putInt("dockver",31).putString("dock",n.toString()).apply();
+    if(sp.getInt("dockver",0)<32){
+     // v7.30 one-time: put Split TV in the dock; if the user
+     // removes it later it stays removed (dockver is already 32).
+     boolean has=false;
+     for(int i=0;i<n.length();i++){try{if(n.getJSONObject(i).optString("pkg","").equals("gr.vas.splittv"))has=true;}catch(Exception e){}}
+     if(!has){JSONObject o=new JSONObject();o.put("id","pkg:gr.vas.splittv");o.put("label","Split TV");o.put("pkg","gr.vas.splittv");o.put("color","#102A56");n.put(o);}
+    }
+    if(sp.getInt("dockver",0)<32||!n.toString().equals(raw))
+     sp.edit().putInt("dockver",32).putString("dock",n.toString()).apply();
     return n;
    }catch(Exception e){}
   }
   JSONArray d=defaultDock();
-  sp.edit().putInt("dockver",31).putString("dock",d.toString()).apply();
+  sp.edit().putInt("dockver",32).putString("dock",d.toString()).apply();
   return d;
  }
  void saveDock(JSONArray a){sp.edit().putString("dock",a.toString()).apply();}
@@ -1873,7 +2494,7 @@ public class MainActivity extends Activity{
   // right after the add dialog closes is ignored for 2 seconds.
   if(System.currentTimeMillis()<suppressLaunchUntil)return;
   Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(p);if(i==null)i=getPackageManager().getLaunchIntentForPackage(p);
-  if(i!=null){stopRadio();if(mmPlaying)mmStop();startActivity(i);}else Toast.makeText(this,"Η εφαρμογή δεν ανοίγει",Toast.LENGTH_SHORT).show();}
+  if(i!=null){stopRadio();if(mmPlaying)mmStop();startActivity(i);}else if(p.equals("gr.vas.splittv"))Toast.makeText(this,"Η Split TV δεν είναι εγκατεστημένη",Toast.LENGTH_LONG).show();else Toast.makeText(this,"Η εφαρμογή δεν ανοίγει",Toast.LENGTH_SHORT).show();}
  void renderDock(final int focusIdx){
   if(dockView==null)return;
   dockView.removeAllViews();
@@ -1887,6 +2508,7 @@ public class MainActivity extends Activity{
     ResolveInfo found=null;Drawable icon=null;String launchPackage=o.optString("pkg","");
     if(!launchPackage.isEmpty()){
      try{icon=getPackageManager().getApplicationIcon(launchPackage);}catch(Exception e){}
+     if(icon==null&&launchPackage.equals("gr.vas.splittv"))icon=splitTvIcon();
     }else{
      found=findInstalledFor(label);
      if(found!=null){launchPackage=found.activityInfo.packageName;icon=realIcon(found);}
@@ -2063,9 +2685,18 @@ public class MainActivity extends Activity{
   }
   return false;
  }
+ public boolean dispatchTouchEvent(MotionEvent e){
+  if(saverOn){if(e.getAction()==MotionEvent.ACTION_DOWN)hideSaver(true);return true;}
+  if(e.getAction()==MotionEvent.ACTION_DOWN)pokeSaver();
+  return super.dispatchTouchEvent(e);
+ }
  public boolean dispatchKeyEvent(KeyEvent e){
   int code=e.getKeyCode();
-  if(e.getAction()==KeyEvent.ACTION_DOWN)lastKeyAt=System.currentTimeMillis();
+  if(saverOn){ // any key exits, consumed so nothing clicks through
+   if(e.getAction()==KeyEvent.ACTION_DOWN)hideSaver(true);
+   return true;
+  }
+  if(e.getAction()==KeyEvent.ACTION_DOWN){lastKeyAt=System.currentTimeMillis();pokeSaver();}
   // v3.4: handle Move keys here, before the HorizontalScrollView
   // swallows DPAD left/right for scrolling. That was why widget
   // Move appeared to do nothing: onKeyDown never got the keys.
@@ -2353,10 +2984,14 @@ public class MainActivity extends Activity{
  String libWidgetBody(){
   if(libItems==null||libItems.isEmpty())
    return libProvCount>0?"Φόρτωση τίτλων… ("+libProvNames+")":"Φόρτωση…";
-  StringBuilder sb=new StringBuilder();
-  for(int i=0;i<Math.min(3,libItems.size());i++){
-   if(i>0)sb.append("\n");
-   sb.append(libItems.get(i)[0]).append(" · ").append(libItems.get(i)[2]);
+  StringBuilder sb=new StringBuilder();int shown=0;
+  Set<String> seenT=new HashSet<>();
+  for(String[] it:libItems){
+   if(shown>=3)break;
+   if(it.length>6&&!it[6].equals("APP")
+    &&!seenT.add(normText(it[0])+"|"+it[6]+"|"+it[1]))continue;
+   if(shown>0)sb.append("\n");
+   sb.append(it[0]);shown++;
   }
   return sb.toString();
  }
@@ -2369,13 +3004,13 @@ public class MainActivity extends Activity{
  void saveLibCache(List<String[]> items){
   try{JSONArray a=new JSONArray();
    for(String[] it:items){JSONArray r=new JSONArray();for(String x:it)r.put(x==null?"":x);a.put(r);}
-   sp.edit().putString("libCache75",a.toString())
-     .putLong("libCache75At",System.currentTimeMillis()).apply();
+   sp.edit().putString("libCache76",a.toString())
+     .putLong("libCache76At",System.currentTimeMillis()).apply();
   }catch(Exception e){}
  }
  List<String[]> loadLibCache(){
   List<String[]> out=new ArrayList<>();
-  try{JSONArray a=new JSONArray(sp.getString("libCache75",sp.getString("libCache72","[]")));
+  try{JSONArray a=new JSONArray(sp.getString("libCache76",sp.getString("libCache72","[]")));
    for(int i=0;i<a.length();i++){JSONArray r=a.getJSONArray(i);
     String[] it=new String[Math.max(9,r.length())];
     for(int j=0;j<it.length;j++)it[j]=j<r.length()?r.optString(j,""):"";
@@ -2384,6 +3019,25 @@ public class MainActivity extends Activity{
   return out;
  }
 
+ // v7.33 Christmas titles cache; v7.34 key per seasonal theme
+ // (xmas keeps the v7.33 key so the 🎄 cache is not lost)
+ String themeCacheKey(){return xmasSeason()?"libXmasCache738":"libThemeCache738_"+themeKey();}
+ void saveXmasCache(List<String[]> items){
+  try{JSONArray a=new JSONArray();
+   for(String[] it:items){JSONArray r=new JSONArray();for(String x:it)r.put(x==null?"":x);a.put(r);}
+   sp.edit().putString(themeCacheKey(),a.toString()).apply();
+  }catch(Exception e){}
+ }
+ List<String[]> loadXmasCache(){
+  List<String[]> out=new ArrayList<>();
+  try{JSONArray a=new JSONArray(sp.getString(themeCacheKey(),"[]"));
+   for(int i=0;i<a.length();i++){JSONArray r=a.getJSONArray(i);
+    String[] it=new String[Math.max(9,r.length())];
+    for(int j=0;j<it.length;j++)it[j]=j<r.length()?r.optString(j,""):"";
+    if(!it[2].equals("YouTube"))out.add(it);}
+  }catch(Exception e){}
+  return out;
+ }
  // v7.5 accent-insensitive normalisation for search/dedupe
  String normText(String x){
   if(x==null)return "";
@@ -2418,8 +3072,9 @@ public class MainActivity extends Activity{
   // JustWatch rate limits (429 seen live) and the empty reply then
   // overwrote good Netflix titles with APP-only cards (user photos:
   // only ERTFLIX/Magenta/COSMOTE/Alpha generic cards, no Netflix).
-  if(!force&&libHasTitles(libItems)
-     &&System.currentTimeMillis()-sp.getLong("libCache75At",0)<3L*3600*1000)return;
+  if(libXmas.isEmpty()){List<String[]> cx=loadXmasCache();if(!cx.isEmpty())libXmas=cx;}
+  if(!force&&libHasTitles(libItems)&&libHasTitles(libXmas)
+     &&System.currentTimeMillis()-sp.getLong("libCache76At",0)<3L*3600*1000)return;
   libLoading=true;
   if(!libHasTitles(libItems)){List<String[]> c=loadLibCache();if(libHasTitles(c))libItems=c;}
   new Thread(()->{
@@ -2430,12 +3085,39 @@ public class MainActivity extends Activity{
    StringBuilder pn=new StringBuilder();
    for(String[] pr:provs){if(pn.length()>0)pn.append(", ");pn.append(pr[0]);
     if(!pr[2].isEmpty())for(String sh:pr[2].split(",")){shorts.add(sh);byShort.put(sh,pr);}}
+   List<String[]> xmas=new ArrayList<>();
    if(!shorts.isEmpty()){
     for(int attempt=0;attempt<3&&titles.isEmpty();attempt++){
      try{titles=justWatchTitles(shorts,byShort);}catch(Exception e){}
      if(titles.isEmpty()&&attempt<2)try{Thread.sleep(2500L*(attempt+1));}catch(Exception e){}
     }
+    for(int attempt=0;attempt<3&&!libHasTitles(xmas);attempt++){try{xmas=justWatchXmas(provs);}catch(Exception e){}
+    try{xmas.addAll(0,epgThemeTitles(provs));}catch(Exception e){} if(!libHasTitles(xmas)&&attempt<2)try{Thread.sleep(3000L*(attempt+1));}catch(Exception e){}}
    }
+   // v7.32 Christmas channel cards (installed apps only);
+   // v7.34: after 8/1 the same cards stay with general seasonal
+   // themes instead of disappearing (user 19/12)
+   if(!xmasSeason())for(String[] pr:provs){
+    String ic=themeIcon(),sw=themeSeasonWord();
+    if(pr[0].equals("Magenta TV"))xmas.add(0,new String[]{ic+" Magenta Cinema",themeLabel(),pr[0],pr[1],"","https://media.ladylike.gr/ldl-images/Untitled-Design-1-10.jpg","APP","Ταινίες και σειρές στο Magenta TV για "+sw+": πρεμιέρες, οικογενειακές και αγαπημένες ταινίες στα κανάλια Magenta Cinema, και On Demand μέσα στην εφαρμογή. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});
+    if(pr[0].equals("EON"))xmas.add(0,new String[]{ic+" Novacinema",themeLabel(),pr[0],pr[1],"","https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEi5maCYYPzSm4oII1SQfNcN9pRiYps5zZXbN6AgumHXnTv2i-JBHOSpS99TDZuSz5ZpfqyJmM681BcEUmqLqiIrm8NNhVAdTM2OosflSmIs2rcZ6zvv0FPnC7fB33r6Q76RvrOrCEfMQdCk2YBDk2QADT9a_kIcdqnKQVvHiq1jeLlTT63H_9tEss3U_w9Q/s1600/OKLDJ261273B455JB05FYTBB2.jpg","APP","Ταινίες και σειρές στη Nova (Novacinema) για "+sw+": πρεμιέρες και κλασικές ταινίες στα κανάλια Novacinema, και On Demand με χιλιάδες τίτλους μέσα στην εφαρμογή. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});
+    if(pr[0].equals("ERTFLIX")){
+     xmas.add(0,new String[]{ic+" ERTFLIX παιδικά",themeLabel(),pr[0],pr[1],"","https://znews.gr/wp-content/uploads/2026/12/xristougenna-ertflix.jpg","APP","Παιδικές ταινίες και σειρές στο ERTFLIX για "+sw+", δωρεάν για όλη την οικογένεια, όποτε θέλετε μέσα στην εφαρμογή. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});
+     xmas.add(0,new String[]{ic+" ERTFLIX ταινίες & σειρές",themeLabel(),pr[0],pr[1],"","https://znews.gr/wp-content/uploads/2026/12/xristougenna-ertflix.jpg","APP","Ταινίες και σειρές στο ERTFLIX για "+sw+", ελληνικές και ξένες, δωρεάν και On Demand μέσα στην εφαρμογή. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});
+    }
+   }
+   if(xmasSeason())for(String[] pr:provs){
+    if(pr[0].equals("Magenta TV"))xmas.add(0,new String[]{"🎄 Magenta Cinema Christmas","έως 7/1",pr[0],pr[1],"","https://media.ladylike.gr/ldl-images/Untitled-Design-1-10.jpg","APP","Εορταστικό pop-up κανάλι του Magenta TV έως 7 Ιανουαρίου, με πάνω από 140 χριστουγεννιάτικες και οικογενειακές ταινίες: 4 προβολές την ημέρα και πρεμιέρα κάθε βράδυ στις 21:30. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});
+    if(pr[0].equals("EON"))xmas.add(0,new String[]{"🎄 Novacinema2 Christmas","έως 7/1",pr[0],pr[1],"","https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEi5maCYYPzSm4oII1SQfNcN9pRiYps5zZXbN6AgumHXnTv2i-JBHOSpS99TDZuSz5ZpfqyJmM681BcEUmqLqiIrm8NNhVAdTM2OosflSmIs2rcZ6zvv0FPnC7fB33r6Q76RvrOrCEfMQdCk2YBDk2QADT9a_kIcdqnKQVvHiq1jeLlTT63H_9tEss3U_w9Q/s1600/OKLDJ261273B455JB05FYTBB2.jpg","APP","Η ζώνη Christmas του Novacinema2 έως 7 Ιανουαρίου: 38 ταινίες γεμάτες μαγεία, 3 κάθε μέρα από τις 18:00 — Amélie, La La Land, Ε.Τ., Paddington, Sleepless in Seattle και η τριλογία Now You See Me. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});
+    if(pr[0].equals("ERTFLIX")){
+     xmas.add(0,new String[]{"🎄 ERTFLIX «Μαγικές Γιορτές»","έως 8/1",pr[0],pr[1],"","https://znews.gr/wp-content/uploads/2026/12/xristougenna-ertflix.jpg","APP","Παιδική εορταστική ζώνη του ERTFLIX έως 8 Ιανουαρίου, με χριστουγεννιάτικες ταινίες και σειρές για τους μικρούς φίλους, δωρεάν όποτε θέλετε. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});
+     xmas.add(0,new String[]{"🎄 ERTFLIX «Χριστούγεννα Μαζί»","έως 6/1",pr[0],pr[1],"","https://znews.gr/wp-content/uploads/2026/12/xristougenna-ertflix.jpg","APP","Περισσότερες από 30 εορταστικές ταινίες και αγαπημένες σειρές για όλη την οικογένεια στο ERTFLIX, έως 6 Ιανουαρίου, δωρεάν και On Demand. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});
+    }
+   }
+   xmas.removeIf(it->it[2].equals("YouTube"));
+   if(!libHasTitles(xmas)&&libHasTitles(libXmas))xmas=new ArrayList<>(libXmas);
+   if(libHasTitles(xmas))saveXmasCache(xmas);
+   final List<String[]> finX=xmas;
    // source failed: keep previous/cached titles, never downgrade
    if(titles.isEmpty()&&libHasTitles(libItems))titles=new ArrayList<>(libItems);
    if(titles.isEmpty()){List<String[]> c=loadLibCache();if(libHasTitles(c))titles=c;}
@@ -2447,14 +3129,213 @@ public class MainActivity extends Activity{
    boolean freshTitles=!items.isEmpty();
    // Greek/local services without a JustWatch catalogue: one card
    // each, opens the installed app itself. Still installed-only.
-   for(String[] pr:provs)if(pr[2].isEmpty())
-    items.add(new String[]{"Νέες ταινίες & σειρές","",pr[0],pr[1],"","","APP",
-     "Ταινίες και σειρές μέσα στο "+pr[0]+". Πατήστε OK για να ανοίξει η εφαρμογή.",""});
+   for(String[] pr:provs)if(pr[2].isEmpty()){
+    String gp=pr[0].equals("Magenta TV")||pr[0].equals("COSMOTE TV")?"https://media.ladylike.gr/ldl-images/Untitled-Design-1-10.jpg"
+     :pr[0].equals("EON")?"https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEi5maCYYPzSm4oII1SQfNcN9pRiYps5zZXbN6AgumHXnTv2i-JBHOSpS99TDZuSz5ZpfqyJmM681BcEUmqLqiIrm8NNhVAdTM2OosflSmIs2rcZ6zvv0FPnC7fB33r6Q76RvrOrCEfMQdCk2YBDk2QADT9a_kIcdqnKQVvHiq1jeLlTT63H_9tEss3U_w9Q/s1600/OKLDJ261273B455JB05FYTBB2.jpg":pr[0].equals("ERTFLIX")?"https://znews.gr/wp-content/uploads/2026/12/xristougenna-ertflix.jpg":"";
+    items.add(new String[]{"Νέες ταινίες & σειρές","",pr[0],pr[1],"",gp,"APP",
+     "Ταινίες και σειρές μέσα στο "+pr[0]+": πρεμιέρες, αγαπημένες ταινίες και σειρές On Demand. Πατήστε το logo για να ανοίξει η εφαρμογή.",""});}
    if(freshTitles)saveLibCache(items);
    final List<String[]> fin=items;final int nprov=provs.size();final String names=pn.toString();final List<String[]> fprovs=provs;
-   runOnUiThread(()->{libLoading=false;libItems=fin;libProvCount=nprov;libProvNames=names;libProviders=fprovs;
-    if(wLibrary!=null)wLibrary.setText(libWidgetBody());});
+   runOnUiThread(()->{libLoading=false;libItems=fin;if(!finX.isEmpty())libXmas=finX;libProvCount=nprov;libProvNames=names;libProviders=fprovs;
+    if(wLibrary!=null)wLibrary.setText(libWidgetBody()); if(libPanelRebuild!=null)libPanelRebuild.run();});
   }).start();
+ }
+
+ // v7.34: εποχικό θέμα Βιβλιοθήκης όλο τον χρόνο. 🎄 Χριστούγεννα
+ // 1/12-8/1 όπως πριν· μετά οι κάρτες καναλιών (Magenta/Nova/
+ // ERTFLIX) μένουν με κανονικά θέματα ανά εποχή (user 19/12).
+ String themeKey(){
+  java.util.Calendar c=java.util.Calendar.getInstance();
+  int m=c.get(java.util.Calendar.MONTH),d=c.get(java.util.Calendar.DAY_OF_MONTH);
+  if(m==11||(m==0&&d<=8))return "xmas";
+  if(m<=1)return "winter";
+  if(m<=4)return "spring";
+  if(m<=7)return "summer";
+  return "autumn";
+ }
+ boolean xmasSeason(){return themeKey().equals("xmas");}
+ String themeLabel(){
+  String k=themeKey();
+  if(k.equals("xmas"))return "🎄 Χριστούγεννα";
+  if(k.equals("winter"))return "❄️ Χειμώνας";
+  if(k.equals("spring"))return "🌸 Άνοιξη";
+  if(k.equals("summer"))return "☀️ Καλοκαίρι";
+  return "🍂 Φθινόπωρο";
+ }
+ String themeIcon(){return themeLabel().split(" ")[0];}
+ String themeSeasonWord(){
+  String k=themeKey();
+  if(k.equals("winter"))return "τον χειμώνα";
+  if(k.equals("spring"))return "την άνοιξη";
+  if(k.equals("summer"))return "το καλοκαίρι";
+  if(k.equals("autumn"))return "το φθινόπωρο";
+  return "τις γιορτές";
+ }
+ String[] themeQueries(){
+  String k=themeKey();
+  if(k.equals("xmas"))return new String[]{"Christmas","Santa"};
+  if(k.equals("winter"))return new String[]{"Winter","Snow"};
+  if(k.equals("spring"))return new String[]{"Spring","Easter"};
+  if(k.equals("summer"))return new String[]{"Summer","Beach"};
+  return new String[]{"Autumn","Halloween"};
+ }
+ boolean isThemeTitle(String t,String ot){
+  if(xmasSeason())return isXmasTitle(t,ot);
+  String n=normText(t)+" "+normText(ot==null?"":ot);
+  if(n.contains("springsteen"))return false; // not spring
+  String k=themeKey();String[] ks;
+  if(k.equals("winter"))ks=new String[]{"winter","snow","χειμων","χιον","frozen","παγετοσ"};
+  else if(k.equals("spring"))ks=new String[]{"spring","easter","ανοιξ","πασχα","λουλουδ","flower","garden"};
+  else if(k.equals("summer"))ks=new String[]{"summer","beach","καλοκαιρ","παραλια","διακοπεσ","vacation","θαλασσα","ocean"};
+  else ks=new String[]{"autumn","halloween","φθινοπωρ","pumpkin","κολοκυθ","ghost","φαντασμα","spooky"};
+  for(String w:ks)if(n.contains(normText(w)))return true;
+  return false;
+ }
+ boolean isXmasTitle(String t,String ot){
+  String n=normText(t)+" "+normText(ot==null?"":ot);
+  for(String k:new String[]{"χριστουγενν","christmas","αγιοσ βασιλησ","αγιου βασιλη",
+   "αγιοβασιλ","αι βασιλη","μονοσ στο σπιτι","home alone","santa claus","santa clause",
+   "santa paws","santa buddies","secret santa","santa's workshop","ξωτικο","νοελ","noelle",
+   "καλαντα","grinch","polar express","jingle","miracle on 34th","θαυμα στο μανχαταν",
+   "θαυμα τησ 34","candy cane","ζαχαρωτα","merry","navidad","natale","φιλαρακια του αγιου",
+   "αντρασ με τον σακο","man with the bag","χιονανθρωπ","snowman","reindeer","ταρανδ"})
+   if(n.contains(normText(k)))return true;
+  return false;
+ }
+ // v7.33: one query set PER provider. The old combined-packages
+ // query returned a Netflix-dominated top-30, so Prime Video
+ // festive titles never appeared (user screenshots 19/12: Prime
+ // and YouTube 0 titles). YouTube is excluded from the festive
+ // filter at the user's request. Matching uses the original
+ // title too, because Greek titles often hide the theme
+ // («Θαύμα στο Μανχάταν» = Miracle on 34th Street).
+ List<String[]> justWatchXmas(List<String[]> provs)throws Exception{
+  String query="query GetPopularTitles($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter, $sortBy: PopularTitlesSorting!) { popularTitles(country: $country, first: $first, filter: $filter, sortBy: $sortBy) { edges { node { objectType content(country: $country, language: $language) { title originalTitle originalReleaseYear posterUrl shortDescription scoring { imdbScore } } offers(country: $country, platform: WEB) { monetizationType standardWebURL package { shortName clearName } } } } } }";
+  List<String[]> out=new ArrayList<>();Set<String> seen=new HashSet<>();
+  for(String[] pr:provs){
+   if(pr[2].isEmpty()||pr[0].equals("YouTube"))continue;
+   StringBuilder pk=new StringBuilder();
+   for(String sh:pr[2].split(",")){if(sh.equals("ytr"))continue;
+    if(pk.length()>0)pk.append(",");pk.append(JSONObject.quote(sh));}
+   if(pk.length()==0)continue;
+   for(String sq:themeQueries()){
+    String body="{\"operationName\":\"GetPopularTitles\",\"variables\":{\"country\":\"GR\",\"language\":\"el\",\"first\":30,"
+     +"\"filter\":{\"packages\":["+pk+"],\"monetizationTypes\":[\"FLATRATE\",\"FREE\",\"ADS\"],\"searchQuery\":"+JSONObject.quote(sq)+"},"
+     +"\"sortBy\":\"POPULAR\"},\"query\":"+JSONObject.quote(query)+"}";
+    String resp=httpPostJson("https://apis.justwatch.com/graphql",body);
+    try{Thread.sleep(250);}catch(Exception e){}
+    if(resp==null||resp.isEmpty())continue;
+    JSONObject root=new JSONObject(resp);
+    if(root.has("errors"))continue;
+    JSONArray edges=root.getJSONObject("data").getJSONObject("popularTitles").getJSONArray("edges");
+    for(int i=0;i<edges.length();i++){
+     JSONObject node=edges.getJSONObject(i).getJSONObject("node");
+     JSONObject content=node.optJSONObject("content");if(content==null)continue;
+     String title=content.optString("title","");
+     if(title.isEmpty()||!isThemeTitle(title,content.optString("originalTitle","")))continue;
+     JSONArray offers=node.optJSONArray("offers");if(offers==null)continue;
+     String poster=content.optString("posterUrl","");
+     if(poster.startsWith("/"))poster="https://images.justwatch.com"+poster;
+     poster=poster.replace("{profile}","s166").replace("{format}","jpg").replace("/s718/","/s166/");
+     JSONObject scoring=content.optJSONObject("scoring");
+     double imdb=scoring==null?0:scoring.optDouble("imdbScore",0);
+     for(int j=0;j<offers.length();j++){
+      JSONObject o=offers.getJSONObject(j);
+      JSONObject pack=o.optJSONObject("package");if(pack==null)continue;
+      String sh=pack.optString("shortName","");
+      boolean mine=false;
+      for(String x:pr[2].split(","))if(x.equals(sh))mine=true;
+      if(!mine)continue;
+      String key=normText(title)+"|"+pr[0];
+      if(seen.contains(key))continue;seen.add(key);
+      int yr=content.optInt("originalReleaseYear",0);
+      out.add(new String[]{title,yr==0?"":String.valueOf(yr),
+       pr[0],pr[1],o.optString("standardWebURL",""),poster,
+       "SHOW".equals(node.optString("objectType",""))?"Σειρά":"Ταινία",
+       content.optString("shortDescription",""),imdb>0?String.format(Locale.US,"%.1f",imdb):""});
+      break;
+     }
+    }
+   }
+  }
+  return out;
+ }
+
+ // EPG: Greek movie titles from public EPG (ext.greektv.app)
+ // for Magenta/Nova/ERTFLIX in the seasonal filter, with
+ // date/time/channel + plot (user idea 19/12). No EPG posters,
+ // so the channel-zone photo is used.
+ List<String[]> epgThemeTitles(List<String[]> provs){
+  List<String[]> out=new ArrayList<>();
+  try{
+   Map<String,String[]> chMap=new HashMap<>();
+   String magP="https://media.ladylike.gr/ldl-images/Untitled-Design-1-10.jpg";
+   String novaP="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEi5maCYYPzSm4oII1SQfNcN9pRiYps5zZXbN6AgumHXnTv2i-JBHOSpS99TDZuSz5ZpfqyJmM681BcEUmqLqiIrm8NNhVAdTM2OosflSmIs2rcZ6zvv0FPnC7fB33r6Q76RvrOrCEfMQdCk2YBDk2QADT9a_kIcdqnKQVvHiq1jeLlTT63H_9tEss3U_w9Q/s1600/OKLDJ261273B455JB05FYTBB2.jpg";
+   String ertP="https://znews.gr/wp-content/uploads/2026/12/xristougenna-ertflix.jpg";
+   for(int i=1;i<=3;i++)chMap.put("magenta_cinema_"+i,new String[]{"Magenta TV","Magenta Cinema "+i,magP,"https://www.cosmote.gr"});
+   for(int i=1;i<=4;i++)chMap.put("novacinema"+i,new String[]{"EON","Novacinema"+i,novaP,"https://nova.gr"});
+   for(int i=1;i<=3;i++)chMap.put("ert"+i,new String[]{"ERTFLIX","ΕΡΤ"+i,ertP,"https://www.ertflix.gr"});
+   java.text.SimpleDateFormat nowF=new java.text.SimpleDateFormat("yyyyMMddHHmmss",Locale.ROOT);
+   long now=System.currentTimeMillis();
+   String from=nowF.format(new java.util.Date(now-2L*3600*1000));
+   String to=nowF.format(new java.util.Date(now+7L*24*3600*1000));
+   HttpURLConnection c=(HttpURLConnection)new URL("https://ext.greektv.app/epg/epg.xml").openConnection();
+   c.setConnectTimeout(10000);c.setReadTimeout(30000);
+   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android)");
+   BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));
+   String line,start="",chan="",title="",desc="";boolean inP=false;
+   Set<String> seen=new HashSet<>();Map<String,Integer> perProv=new HashMap<>();
+   String[] days={"Κυρ","Δευ","Τρι","Τετ","Πεμ","Παρ","Σάβ"};
+   while((line=br.readLine())!=null){
+    String t=line.trim();
+    if(t.startsWith("<programme ")){
+     inP=true;title="";desc="";
+     java.util.regex.Matcher mm=java.util.regex.Pattern.compile("start=\"(\\d{14})[^\"]*\"[^>]*channel=\"([^\"]+)\"").matcher(t);
+     if(mm.find()){start=mm.group(1);chan=mm.group(2);}else{start="";chan="";}
+    }else if(inP&&t.startsWith("<title")){
+     title=t.replaceAll("<[^>]+>","").replaceAll("^\\[K[^\\]]*\\]\\s*","");
+    }else if(inP&&t.startsWith("<desc")){
+     desc=t.replaceAll("<[^>]+>","");
+    }else if(inP&&t.startsWith("</programme>")){
+     inP=false;
+     String[] cm=chMap.get(chan);
+     if(cm==null||title.isEmpty()||start.compareTo(from)<0||start.compareTo(to)>0)continue;
+     String prov=cm[0];
+     String pkg=null;for(String[] pr:provs)if(pr[0].equals(prov))pkg=pr[1]; if(pkg==null)continue;
+     int hour=Integer.parseInt(start.substring(8,10));
+     boolean zone=xmasSeason()&&chan.equals("novacinema2")&&hour>=18;
+     if(title.contains("Κινηματογραφικά Νέα"))continue;
+     if(!zone&&!epgThemeMatch(title))continue;
+     String key=prov+"|"+normText(title);
+     if(seen.contains(key))continue;
+     int cnt=perProv.containsKey(prov)?perProv.get(prov):0;
+     if(cnt>=30)continue;
+     seen.add(key);perProv.put(prov,cnt+1);
+     java.util.Calendar cal=java.util.Calendar.getInstance();
+     cal.set(Integer.parseInt(start.substring(0,4)),Integer.parseInt(start.substring(4,6))-1,
+      Integer.parseInt(start.substring(6,8)));
+     String when=days[cal.get(java.util.Calendar.DAY_OF_WEEK)-1]+" "
+      +start.substring(6,8)+"/"+start.substring(4,6)+" "
+      +start.substring(8,10)+":"+start.substring(10,12);
+     String plot=(desc==null?"":desc.trim());
+     plot=(plot.isEmpty()?"":plot+"\n")+"📺 "+cm[1]+" · "+when+" (από το πρόγραμμα EPG)";
+     out.add(new String[]{title,when+" · "+cm[1],prov,pkg,cm[3],cm[2],
+      "Ταινία",plot,""});
+    }
+   }
+   br.close();
+  }catch(Exception e){}
+  return out;
+ }
+ boolean epgThemeMatch(String title){
+  if(isThemeTitle(title,""))return true;
+  if(!xmasSeason())return false;
+  String n=normText(title);
+  for(String k:new String[]{"βηθλεεμ","καρυοθραυστ","nutcracker","χιον","snow",
+   "winter","χειμων","ταρανδ","reindeer","καλαντα","ξωτικ","merry","jingle",
+   "christmas","χριστουγενν","santa","βασιλη","grinch","noelle","νοελ"})
+   if(n.contains(normText(k)))return true;
+  return false;
  }
  List<String[]> justWatchTitles(List<String> shorts,Map<String,String[]> byShort)throws Exception{
   // v7.5: separate MOVIE and SHOW queries (combined trending was
@@ -2500,7 +3381,8 @@ public class MainActivity extends Activity{
       String[] chosen=byShort.get(sh);
       String key=normText(title)+"|"+chosen[0];
       if(seen.contains(key))continue;seen.add(key);got=true;
-      out.add(new String[]{title,String.valueOf(content.optInt("originalReleaseYear",0)).replace("0",""),
+      int yr=content.optInt("originalReleaseYear",0);
+      out.add(new String[]{title,yr==0?"":String.valueOf(yr),
        chosen[0],chosen[1],o.optString("standardWebURL",""),poster,
        "SHOW".equals(node.optString("objectType",""))?"Σειρά":"Ταινία",
        content.optString("shortDescription",""),imdb>0?String.format(Locale.US,"%.1f",imdb):""});
@@ -2528,8 +3410,118 @@ public class MainActivity extends Activity{
    return sb.toString();
   }catch(Exception e){return "";}
  }
+ // v7.22: group per-provider rows into ONE title (poster once,
+ // every provider kept for logos/open targets). APP cards stay
+ // one per Greek service.
+ List<List<String[]>> libGroups(List<String[]> items){
+  Map<String,List<String[]>> map=new LinkedHashMap<>();
+  for(String[] it:items){
+   if(it.length<7)continue;
+   String key=it[6].equals("APP")?"APP|"+it[2]+"|"+it[0]
+    :normText(it[0])+"|"+it[6]+"|"+it[1];
+   List<String[]> g=map.get(key);
+   if(g==null){g=new ArrayList<>();map.put(key,g);}
+   boolean dup=false;
+   for(String[] m:g)if(m[2].equals(it[2]))dup=true;
+   if(!dup)g.add(it);
+  }
+  return new ArrayList<>(map.values());
+ }
+ LinearLayout libLogoStrip(List<String[]> group,int sizeDp){
+  LinearLayout strip=row();
+  Set<String> seenPkg=new HashSet<>();
+  for(String[] m:group){
+   if(m.length<4||m[3]==null||m[3].isEmpty()||!seenPkg.add(m[3]))continue;
+   ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   iv.setContentDescription(m[2]);
+   try{iv.setImageDrawable(getPackageManager().getApplicationIcon(m[3]));}
+   catch(Exception e){continue;}
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(sizeDp),dp(sizeDp));
+   lp.setMargins(0,dp(4),dp(8),0);strip.addView(iv,lp);
+  }
+  return strip;
+ }
+ void showLibraryInfo(List<String[]> group){
+  if(group==null||group.isEmpty())return;
+  String[] it=group.get(0);
+  Dialog d=glassDialog();
+  LinearLayout root=panelRootCompact();
+  LinearLayout body=row();body.setGravity(Gravity.TOP);
+  ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+  GradientDrawable pg=new GradientDrawable();pg.setColor(Color.argb(170,18,26,40));
+  pg.setCornerRadius(dp(14));poster.setBackground(pg);poster.setClipToOutline(true);
+  body.addView(poster,new LinearLayout.LayoutParams(dp(150),dp(214)));
+  if(!it[5].isEmpty())loadPoster(poster,it[5].replace("/s166/","/s718/"));
+  else{try{poster.setImageDrawable(getPackageManager().getApplicationIcon(it[3]));
+   poster.setScaleType(ImageView.ScaleType.FIT_CENTER);}catch(Exception e){}}
+  LinearLayout txt=new LinearLayout(this);txt.setOrientation(LinearLayout.VERTICAL);
+  LinearLayout.LayoutParams txp=new LinearLayout.LayoutParams(0,-2,1);
+  txp.setMargins(dp(24),0,0,0);
+  txt.addView(tv(it[0],30,true,panelFg()));
+  String sub=(it[6].equals("APP")?"":it[6])+(it[1].isEmpty()?"":" · "+it[1])
+   +(it.length>8&&!it[8].isEmpty()?" · ★ IMDb "+it[8]:"");
+  if(!sub.isEmpty())txt.addView(tv(sub,17,true,panelMuted()));
+  String desc="";
+  for(String[] m:group)if(m.length>7&&m[7].length()>desc.length())desc=m[7];
+  if(desc.isEmpty())desc="Δεν υπάρχει περιγραφή για αυτόν τον τίτλο.";
+  ScrollView dsv=new ScrollView(this);
+  TextView dt=tv(desc,18,false,panelFg());dt.setLineSpacing(4f,1.25f);
+  dsv.addView(dt);
+  LinearLayout.LayoutParams dsp=new LinearLayout.LayoutParams(-1,dp(150));
+  dsp.setMargins(0,dp(12),0,dp(8));txt.addView(dsv,dsp);
+  txt.addView(tv("Πατήστε logo για να ανοίξει:",15,true,panelMuted()));
+  LinearLayout logos=row();
+  final int[] cur={0};final List<View> cells=new ArrayList<>();
+  final Runnable[] paintLogos=new Runnable[1];
+  paintLogos[0]=()->{
+   for(int i=0;i<cells.size();i++){
+    View c=cells.get(i);boolean on=i==cur[0];
+    GradientDrawable g=grad(new int[]{on?alpha(darken(accent(),16),230)
+     :Color.argb(90,30,50,88),on?alpha(darken(accent(),70),220)
+     :Color.argb(80,18,34,64)},18);
+    g.setStroke(on?3:1,on?Color.WHITE:Color.argb(120,255,255,255));
+    c.setBackground(g);c.setScaleX(on?1.07f:1f);c.setScaleY(on?1.07f:1f);
+   }};
+  for(final String[] m:group){
+   LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);
+   cell.setGravity(Gravity.CENTER);cell.setContentDescription(m[2]);
+   cell.setPadding(dp(8),dp(6),dp(8),dp(6));
+   ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   try{iv.setImageDrawable(getPackageManager().getApplicationIcon(m[3]));}
+   catch(Exception e){}
+   cell.addView(iv,new LinearLayout.LayoutParams(dp(44),dp(44)));
+   TextView nm=tv(m[2],13,true,panelFg());nm.setGravity(Gravity.CENTER);
+   cell.addView(nm);
+   final int idx=cells.size();
+   cell.setOnClickListener(v->{cur[0]=idx;paintLogos[0].run();
+    d.dismiss();openLibraryItem(m);});
+   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);
+   cp.setMargins(0,dp(8),dp(12),0);logos.addView(cell,cp);cells.add(cell);
+  }
+  txt.addView(logos);
+  body.addView(txt,txp);
+  root.addView(body);
+  root.addView(panelFooter(d,null));
+  showPanel(d,root);
+  paintLogos[0].run();
+  final boolean[] okDown={false};
+  d.setOnKeyListener((dialog,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN){
+    if(code==KeyEvent.KEYCODE_DPAD_LEFT&&cur[0]>0){cur[0]--;paintLogos[0].run();return true;}
+    if(code==KeyEvent.KEYCODE_DPAD_RIGHT&&cur[0]<group.size()-1){cur[0]++;paintLogos[0].run();return true;}
+    if(code==KeyEvent.KEYCODE_BACK){d.dismiss();return true;}
+    if(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER){
+     if(ev.getRepeatCount()==0)okDown[0]=true;return true;}
+   }
+   if(ev.getAction()==KeyEvent.ACTION_UP
+      &&(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER)&&okDown[0]){
+    okDown[0]=false;d.dismiss();openLibraryItem(group.get(cur[0]));return true;}
+   return false;
+  });
+ }
  void showLibraryPanel(){
-  if(!libHasTitles(libItems))loadLibrary(true);
+  if(libXmas.isEmpty())libXmas=loadXmasCache();
+  if(!libHasTitles(libItems)||!libHasTitles(libXmas))loadLibrary(true);
   Dialog d=glassDialog();
   LinearLayout root=panelRootCompact(); // v7.6 no big headers
   // providers: installed list if known, else distinct from items
@@ -2537,8 +3529,8 @@ public class MainActivity extends Activity{
   if(libProviders!=null&&!libProviders.isEmpty())provs.addAll(libProviders);
   else{Set<String> seenP=new HashSet<>();
    for(String[] it:libItems)if(seenP.add(it[2]))provs.add(new String[]{it[2],it[3],""});}
-  final String[] typeNames={"Όλα","Ταινίες","Σειρές"};
-  final int[] selType={Math.max(0,Math.min(2,sp.getInt("libType75",0)))};
+  final String[] typeNames=new String[]{"Όλα","Ταινίες","Σειρές",themeLabel()};
+  final int[] selType={Math.max(0,Math.min(typeNames.length-1,sp.getInt("libType75",0)))};
   final String[] selProv={sp.getString("libProv75","")};
   boolean provOk=selProv[0].isEmpty();
   for(String[] pr:provs)if(pr[0].equals(selProv[0]))provOk=true;
@@ -2562,12 +3554,32 @@ public class MainActivity extends Activity{
   for(int i=0;i<foot.getChildCount();i++)if(foot.getChildAt(i) instanceof Button)closeBtn=(Button)foot.getChildAt(i);
   if(closeBtn!=null)closeBtn.setFocusable(false);
   final Button fClose=closeBtn;
-  final List<View> rowViews=new ArrayList<>();final List<String[]> rows=new ArrayList<>();
+  final List<View> rowViews=new ArrayList<>();final List<String[]> rows=new ArrayList<>();final List<List<String[]>> rowGroups=new ArrayList<>();
+  // v7.33: in 🎄 mode only providers that actually have festive
+  // titles/cards are shown (YouTube never, user request) - no
+  // more «0 τίτλοι» empty screens
+  final List<String[]> visProvs=new ArrayList<>(provs);
+  final Runnable refreshVis=()->{
+   visProvs.clear();
+   if(selType[0]==3){
+    Set<String> has=new HashSet<>();
+    for(String[] it:libXmas)has.add(it[2]);
+    for(String[] pr:provs){
+     if(pr[0].equals("YouTube"))continue;
+     if(libXmas.isEmpty()||has.contains(pr[0]))visProvs.add(pr);
+    }
+    if(!selProv[0].isEmpty()&&!libXmas.isEmpty()&&!has.contains(selProv[0])){
+     selProv[0]="";sp.edit().putString("libProv75","").apply();
+    }
+   }else visProvs.addAll(provs);
+   provCur[0]=0;
+   for(int i=0;i<visProvs.size();i++)if(visProvs.get(i)[0].equals(selProv[0]))provCur[0]=i+1;
+  };
   final Runnable[] rebuild=new Runnable[1];final Runnable[] paint=new Runnable[1];
   paint[0]=()->{
    // type chips
    typeRow.removeAllViews();
-   for(int i=0;i<3;i++){
+   for(int i=0;i<typeNames.length;i++){
     Button c=filterChip((i==0?"🎬 ":"")+typeNames[i],selType[0]==i,zone[0]==0&&typeCur[0]==i);
     c.setTextSize(15);
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(36));
@@ -2575,8 +3587,8 @@ public class MainActivity extends Activity{
    }
    // provider icons (small, real app icons - no text labels)
    provRow.removeAllViews();
-   for(int i=0;i<=provs.size();i++){
-    boolean all=i==0;String pname=all?"":provs.get(i-1)[0];
+   for(int i=0;i<=visProvs.size();i++){
+    boolean all=i==0;String pname=all?"":visProvs.get(i-1)[0];
     boolean selected=all?selProv[0].isEmpty():selProv[0].equals(pname);
     boolean cursor=zone[0]==1&&provCur[0]==i;
     LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
@@ -2589,7 +3601,7 @@ public class MainActivity extends Activity{
     if(all){TextView t=tv("🎬",17,false,panelFg());t.setGravity(Gravity.CENTER);box.addView(t);}
     else{
      ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-     try{iv.setImageDrawable(getPackageManager().getApplicationIcon(provs.get(i-1)[1]));}
+     try{iv.setImageDrawable(getPackageManager().getApplicationIcon(visProvs.get(i-1)[1]));}
      catch(Exception e){iv.setImageDrawable(null);}
      box.addView(iv,new LinearLayout.LayoutParams(dp(29),dp(29)));
     }
@@ -2615,28 +3627,34 @@ public class MainActivity extends Activity{
    }
   };
   rebuild[0]=()->{
-   rows.clear();rowViews.clear();list.removeAllViews();
-   Set<String> seenTitle=new HashSet<>();
-   for(String[] it:libItems){
-    boolean isApp=it[6].equals("APP");
-    // APP cards (Greek services, no catalogue): only under Όλα type
+   refreshVis.run();
+   rows.clear();rowGroups.clear();rowViews.clear();list.removeAllViews();
+   for(List<String[]> group:libGroups(selType[0]==3?libXmas:libItems)){
+    String[] it=group.get(0);
+    if(selType[0]==3&&it[2].equals("YouTube"))continue;
     if(selType[0]==1&&!it[6].equals("Ταινία"))continue;
     if(selType[0]==2&&!it[6].equals("Σειρά"))continue;
-    if(!selProv[0].isEmpty()&&!it[2].equals(selProv[0]))continue;
-    if(selProv[0].isEmpty()&&!isApp&&!seenTitle.add(normText(it[0])+"|"+it[6]))continue;
-    rows.add(it);
+    if(!selProv[0].isEmpty()){
+     boolean has=false;
+     for(String[] m:group)if(m[2].equals(selProv[0]))has=true;
+     if(!has)continue;
+    }
+    rows.add(it);rowGroups.add(group);
    }
    if(rowCur[0]>=rows.size())rowCur[0]=Math.max(0,rows.size()-1);
    info.setText((selProv[0].isEmpty()?"Όλες οι εφαρμογές":selProv[0])+" · "+typeNames[selType[0]]
     +" · "+rows.size()+" τίτλοι");
    if(rows.isEmpty()){
-    TextView t=tv(libItems.isEmpty()
+    TextView t=tv(selType[0]==3
+      ?themeIcon()+" Φορτώνουν οι τίτλοι θέματος… Κλείστε και ξανανοίξτε σε λίγα δευτερόλεπτα."
+      :libItems.isEmpty()
       ?(libProvCount==0?"Δεν βρέθηκε εγκατεστημένη εφαρμογή ταινιών/σειρών (Netflix, Disney+, ERTFLIX, Magenta TV κ.λπ.)."
                        :"Φόρτωση τίτλων… Κλείστε και ξανανοίξτε σε λίγα δευτερόλεπτα.")
       :"Κανένας τίτλος με αυτά τα φίλτρα. Δοκιμάστε «Όλα» ή άλλη εφαρμογή.",19,false,panelFg());
     t.setPadding(8,16,8,16);list.addView(t);
    }
-   for(final String[] it:rows){
+   for(int ri=0;ri<rows.size();ri++){
+    final String[] it=rows.get(ri);final List<String[]> group=rowGroups.get(ri);
     LinearLayout card=row();card.setGravity(Gravity.TOP);card.setPadding(dp(10),dp(6),dp(10),dp(6));
     ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
     GradientDrawable pg=new GradientDrawable();pg.setColor(Color.argb(170,18,26,40));pg.setCornerRadius(dp(10));
@@ -2646,7 +3664,7 @@ public class MainActivity extends Activity{
     LinearLayout.LayoutParams txp=new LinearLayout.LayoutParams(0,-2,1);txp.setMargins(dp(16),0,0,0);
     TextView tt=tv(it[0],20,true,panelFg());tt.setMaxLines(2);tt.setEllipsize(TextUtils.TruncateAt.END);
     txt.addView(tt);
-    String sub=it[2]+(it[6].equals("APP")?"":" · "+it[6])+(it[1].isEmpty()?"":" · "+it[1])
+    String sub=(it[6].equals("APP")?"":it[6])+(it[1].isEmpty()?"":" · "+it[1])
       +(it.length>8&&!it[8].isEmpty()?" · ★ IMDb "+it[8]:"");
     TextView st=tv(sub,14,true,dark?Color.argb(225,190,220,250):panelMuted());
     LinearLayout.LayoutParams stp=new LinearLayout.LayoutParams(-1,-2);stp.setMargins(0,dp(3),0,dp(5));
@@ -2656,8 +3674,10 @@ public class MainActivity extends Activity{
      desc.setMaxLines(2);desc.setEllipsize(TextUtils.TruncateAt.END);desc.setLineSpacing(3f,1.16f);
      txt.addView(desc);
     }
+    txt.addView(libLogoStrip(group,26));
     card.addView(txt,txp);
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,dp(3),0,dp(3));
+    card.setOnClickListener(v->showLibraryInfo(group));
     list.addView(card,cp);rowViews.add(card);
     if(!it[5].isEmpty())loadPoster(poster,it[5]);
     else{try{poster.setImageDrawable(getPackageManager().getApplicationIcon(it[3]));
@@ -2665,6 +3685,7 @@ public class MainActivity extends Activity{
    }
    paint[0].run();
   };
+  libPanelRebuild=()->{if(libProviders!=null&&!libProviders.isEmpty()){provs.clear();provs.addAll(libProviders);} rebuild[0].run();paint[0].run();}; d.setOnDismissListener(dg->libPanelRebuild=null);
   rebuild[0].run();
   showPanelBig(d,root);
   final boolean[] okDown={false};
@@ -2672,8 +3693,8 @@ public class MainActivity extends Activity{
    if(ev.getAction()==KeyEvent.ACTION_DOWN){
     if(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT){
      int dir=code==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1;
-     if(zone[0]==0)typeCur[0]=Math.max(0,Math.min(2,typeCur[0]+dir));
-     else if(zone[0]==1)provCur[0]=Math.max(0,Math.min(provs.size(),provCur[0]+dir));
+     if(zone[0]==0)typeCur[0]=Math.max(0,Math.min(typeNames.length-1,typeCur[0]+dir));
+     else if(zone[0]==1)provCur[0]=Math.max(0,Math.min(visProvs.size(),provCur[0]+dir));
      paint[0].run();return true;
     }
     if(code==KeyEvent.KEYCODE_DPAD_DOWN){
@@ -2696,9 +3717,9 @@ public class MainActivity extends Activity{
       &&(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER)&&okDown[0]){
     okDown[0]=false;
     if(zone[0]==0){selType[0]=typeCur[0];sp.edit().putInt("libType75",selType[0]).apply();rowCur[0]=0;rebuild[0].run();}
-    else if(zone[0]==1){selProv[0]=provCur[0]==0?"":provs.get(provCur[0]-1)[0];
+    else if(zone[0]==1){selProv[0]=provCur[0]==0||provCur[0]>visProvs.size()?"":visProvs.get(provCur[0]-1)[0];
      sp.edit().putString("libProv75",selProv[0]).apply();rowCur[0]=0;rebuild[0].run();}
-    else if(zone[0]==2&&!rows.isEmpty()){String[] it=rows.get(rowCur[0]);d.dismiss();openLibraryItem(it);}
+    else if(zone[0]==2&&!rows.isEmpty()){showLibraryInfo(rowGroups.get(rowCur[0]));}
     else if(zone[0]==3)d.dismiss();
     return true;
    }
@@ -2749,16 +3770,26 @@ public class MainActivity extends Activity{
     }
    }
   }
+  // v7.38: Greek EPG/zone items (Magenta TV/EON/ERTFLIX) carry
+  // only a website URL, not a title deep link - firing
+  // ACTION_VIEW at it on a box with no browser gave the system
+  // toast «Δεν υπάρχει εφαρμογή...» (user screenshot 19/12).
+  // Launch the app package directly instead.
+  boolean greekProv=it[2].equals("Magenta TV")||it[2].equals("EON")
+   ||it[2].equals("Nova")||it[2].equals("ERTFLIX")
+   ||it[6].equals("APP");
   // deep link straight to the title inside its own app
-  if(it[4]!=null&&!it[4].isEmpty()){
+  if(!greekProv&&it[4]!=null&&!it[4].isEmpty()){
    try{
     Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(it[4]));
     i.setPackage(it[3]);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-    startActivity(i);return;
+    if(getPackageManager().resolveActivity(i,0)!=null){startActivity(i);return;}
    }catch(Exception e){}
    try{
     Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(it[4]));
-    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);return;
+    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    // resolve-check first: never fire an intent nothing handles
+    if(getPackageManager().resolveActivity(i,0)!=null){startActivity(i);return;}
    }catch(Exception e){}
   }
   try{
@@ -2805,7 +3836,6 @@ public class MainActivity extends Activity{
  List<String[]> pinnedStations(){
   List<String[]> pinned=new ArrayList<>();
   pinned.add(new String[]{"Sfera 102.2","https://sfera.live24.gr/sfera4132","","https://sfera.gr/","Μουσική","","pin"});
-  pinned.add(new String[]{"Iraklio Web Radio","kick:irakliowebradio2","https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiI-fAWfquLgYBWLemy_74Ve01z4UCs76GyX0hLl9USYGUuNoFc88Dymt2_427MorINmRePE6D0uj9TO4vsS1kyID8L9togIAlG0GXIcZJE4M-LxTAKIPLdAEnI5hSfmBJeutuUPXxgsZlx5E-kbCdXn8Cl4KQ513sFS-fCMVytzynlUyiBx8Tgwpoy1ZA/s280/IWE.jpg","https://irakliowebradiogr.blogspot.com/","80s","","pin"});
   pinned.add(new String[]{"80s · 1st Greek 80s","https://stream.newageradio.gr/listen/80s/radio.mp3","https://newageradio.gr/80s_1024x1024.png","https://newageradio.gr/","80s","","pin"});
   pinned.add(new String[]{"80s · Blue Space 107.2","https://sp1.19cloudsnetwork.gr/8008/stream","https://bluespaceradio.com/wp-content/uploads/2022/03/LOGO.fw_.png","https://bluespaceradio.com/","80s","","pin"});
   pinned.add(new String[]{"80s · Fun Radio 104.3","https://solid9.streamupsolutions.com/proxy/wpgqrttp?mp=/stream","https://i.postimg.cc/HkLbgCJ6/FUN1043-upload-ready.jpg","https://www.funfm.gr/","80s","","pin"});
@@ -2822,6 +3852,7 @@ public class MainActivity extends Activity{
   pinned.add(new String[]{"Arion Radio","https://ice.onestreaming.com/arion","https://cdn.e-radio.gr/logos/gr/big/arionradio.png","https://www.arionradio.com/","Μουσική","","pin"});
   pinned.add(new String[]{"Arion Kids","https://ice2.onestreaming.com/arionkids","https://cdn.e-radio.gr/logos/gr/big/arionkids.png","https://www.arionradio.com/","Μουσική","","pin"});
   pinned.add(new String[]{"Arion Christmas","https://ice2.onestreaming.com/arionchristmas","","https://www.arionradio.com/","Μουσική","","pin"});
+  pinned.add(new String[]{"Iraklio Web Radio","kick:irakliowebradio2","https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiI-fAWfquLgYBWLemy_74Ve01z4UCs76GyX0hLl9USYGUuNoFc88Dymt2_427MorINmRePE6D0uj9TO4vsS1kyID8L9togIAlG0GXIcZJE4M-LxTAKIPLdAEnI5hSfmBJeutuUPXxgsZlx5E-kbCdXn8Cl4KQ513sFS-fCMVytzynlUyiBx8Tgwpoy1ZA/s280/IWE.jpg","https://irakliowebradiogr.blogspot.com/","80s","","pin"});
   return pinned;
  }
  boolean isPinnedStation(String[] st){
@@ -3624,6 +4655,7 @@ public class MainActivity extends Activity{
   }
  }
  void updateRadioUi(){
+  updatePinnedPlayer(); // v7.28
   if(radioPanel==null||stations.isEmpty())return;
   String[] st=stations.get(stationIdx);
   boolean fav=radioFavs().contains(st[0]);
@@ -4130,6 +5162,71 @@ public class MainActivity extends Activity{
  List<String[]> mmSpaces=new ArrayList<>(),mmPods=new ArrayList<>(),mmEps=new ArrayList<>();
  String mmScanned="",mmPodFeed="",mmPodName="",mmPodArt="";
  TextView mmInfoView=null; Runnable mmUiRefresh=null;
+ // v7.28 (user 17/12): Spaces auto-refresh every 2.5 min while
+ // the Spaces panel is open, and on the home Spaces card.
+ // Background only: the hidden WebView+hls.js audio, Sfera AAC
+ // and podcast paths are never touched; a refresh that comes
+ // back empty keeps the previous list; the playing Space row
+ // is kept even if the scan drops it; selection follows host.
+ static final long MM_SPACES_REFRESH_MS=150000;
+ boolean mmSpacesPanelOpen=false,mmSpacesBusy=false;
+ long mmSpacesLastLoadAt=0; String mmSpacesQuery="";
+ Handler mmSpacesHandler=new Handler(Looper.getMainLooper());
+ Runnable mmSpacesAutoRun=null; TextView mmUpdatedView=null;
+ int mmPanelRowCur=0,mmPanelRestoreRow=-1;
+ void mmSpacesStamp(){
+  mmSpacesLastLoadAt=System.currentTimeMillis();
+  if(mmUpdatedView!=null){
+   String t=new SimpleDateFormat("HH:mm",Locale.ROOT).format(new Date());
+   mmUpdatedView.setText("↻ ενημερώθηκε "+t+" · αυτόματη ανανέωση κάθε 2,5′");
+   mmUpdatedView.setVisibility(View.VISIBLE);
+  }
+ }
+ // after a background refresh: keep playing row, restore selection
+ void mmSpacesAfterAuto(List<String[]> old,String selHost){
+  if(mmPlaying&&mmKind.equals("space")){
+   boolean found=false;
+   for(String[] sp2:mmSpaces)if(mmTitle.equals("@"+sp2[1]))found=true;
+   if(!found)for(String[] sp2:old)
+    if(mmTitle.equals("@"+sp2[1])){mmSpaces.add(0,sp2);break;}
+  }
+  if(selHost!=null&&!selHost.isEmpty())
+   for(int i=0;i<mmSpaces.size();i++)
+    if(mmSpaces.get(i)[1].equalsIgnoreCase(selHost)){mmPanelRestoreRow=i;break;}
+  mmSpacesStamp();
+  if(wSpaces!=null)wSpaces.setText(bcColored(spacesWidgetBody()));
+  if(mmUiRefresh!=null)mmUiRefresh.run();
+  updatePinnedPlayer();
+ }
+ void mmSpacesAutoRefresh(){
+  if(mmSpacesBusy)return;
+  mmSpacesBusy=true;
+  final List<String[]> old=new ArrayList<>(mmSpaces);
+  String sel="";
+  if(mmSpacesPanelOpen&&mmPanelRowCur>=0&&mmPanelRowCur<old.size())
+   sel=old.get(mmPanelRowCur)[1];
+  final String selHost=sel;
+  Runnable done=()->{
+   mmSpacesBusy=false;
+   if(mmSpaces.isEmpty()&&!old.isEmpty())mmSpaces=old; // keep previous on empty/failed
+   mmSpacesAfterAuto(old,selHost);
+  };
+  if(mmSpacesPanelOpen&&!mmSpacesQuery.isEmpty())
+   mmSearchSpaces(mmSpacesQuery,done);
+  else mmLoadSpaces(done);
+ }
+ void startSpacesAutoRefresh(){
+  stopSpacesAutoRefresh();
+  mmSpacesAutoRun=new Runnable(){public void run(){
+   if(!mmSpacesPanelOpen)return;
+   mmSpacesAutoRefresh();
+   mmSpacesHandler.postDelayed(this,MM_SPACES_REFRESH_MS);
+  }};
+  mmSpacesHandler.postDelayed(mmSpacesAutoRun,MM_SPACES_REFRESH_MS);
+ }
+ void stopSpacesAutoRefresh(){
+  if(mmSpacesAutoRun!=null){mmSpacesHandler.removeCallbacks(mmSpacesAutoRun);mmSpacesAutoRun=null;}
+ }
  android.animation.ObjectAnimator mmPulse=null;
  Handler mmHandler=new Handler(Looper.getMainLooper()); Runnable mmTick=null;
  Map<String,Bitmap> mmImgCache=new HashMap<>();
@@ -4244,7 +5341,7 @@ public class MainActivity extends Activity{
      return Integer.parseInt(y[4])-Integer.parseInt(x[4]);});
    }catch(Exception e){}
    final List<String[]> fo=out;final String fs=scanned;
-   runOnUiThread(()->{mmSpaces=fo;mmScanned=fs;if(done!=null)done.run();});
+   runOnUiThread(()->{mmSpaces=fo;mmScanned=fs;mmSpacesStamp();if(done!=null)done.run();});
   }).start();
  }
  Set<String> mmSpaceFavs(){
@@ -4327,7 +5424,7 @@ public class MainActivity extends Activity{
    }catch(Exception e){}
    final List<String[]> fo=out;
    runOnUiThread(()->{mmSpaces=fo;
-    mmScanned="Αναζήτηση «"+query+"» · "+fo.size()+" live";
+    mmScanned="Αναζήτηση «"+query+"» · "+fo.size()+" live";mmSpacesStamp();
     if(done!=null)done.run();});
   }).start();
  }
@@ -4392,7 +5489,8 @@ public class MainActivity extends Activity{
   try{JSONArray a=new JSONArray(sp.getString("podFavs","[]"));
    for(int i=0;i<a.length();i++){JSONArray r=a.optJSONArray(i);
     if(r!=null&&r.length()>=4)out.add(new String[]{r.optString(0),r.optString(1),
-     r.optString(2),r.optString(3)});}
+     r.optString(2),r.optString(3),r.length()>4?r.optString(4):"",
+     r.length()>5?r.optString(5):""});}
   }catch(Exception e){}
   return out;
  }
@@ -4460,12 +5558,16 @@ public class MainActivity extends Activity{
       if(gk.length>0&&!greek&&!named)continue;
       seen.add(feed);
       out.add(new String[]{name,artist,feed,o.optString("artworkUrl100",""),
-       o.optString("primaryGenreName","")});}
+       o.optString("primaryGenreName",""),o.optString("releaseDate","")});}
     }catch(Exception e){}
    }
-   List<String[]> favs=mmPodFavs();List<String[]> sorted=new ArrayList<>();
-   for(String[] f:favs)sorted.add(f);
-   for(String[] pp:out)if(!mmIsPodFav(pp[2]))sorted.add(pp);
+   // v7.21: channels newest-episode first (iTunes releaseDate)
+   List<String[]> sorted=new ArrayList<>(out);
+   for(String[] f:mmPodFavs()){boolean exists=false;
+    for(String[] pp:sorted)if(pp[2].equals(f[2]))exists=true;
+    if(!exists)sorted.add(f);}
+   Collections.sort(sorted,(x,y)->(y.length>5?y[5]:"")
+    .compareTo(x.length>5?x[5]:""));
    final List<String[]> fo=sorted;
    runOnUiThread(()->{mmPods=fo;if(done!=null)done.run();});
   }).start();
@@ -4499,7 +5601,9 @@ public class MainActivity extends Activity{
        .parse(date.trim()).getTime();}catch(Exception e2){
       try{epoch=new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz",Locale.US)
        .parse(date.trim()).getTime();}catch(Exception e3){}}
-     if(date.length()>16)date=date.substring(5,16);
+     if(epoch>0)date=new SimpleDateFormat("dd/MM/yyyy",Locale.US)
+       .format(new Date(epoch));
+     else if(date.length()>16)date=date.substring(5,16);
      out.add(new String[]{mmTag(it,"title"),date,
       mmTag(it,"itunes:duration"),enc.group(1).replace("&amp;","&"),
       String.valueOf(epoch)});
@@ -4543,7 +5647,7 @@ public class MainActivity extends Activity{
    "if(window.mmStop)mmStop();",null);}catch(Exception e){}});
   mmPlaying=false;mmPaused=false;mmKind="";mmTitle="";mmUrl="";mmArt="";
   if(mmUiRefresh!=null)mmUiRefresh.run();
-  refreshPodTile();
+  refreshPodTile();updatePinnedPlayer(); // v7.28
  }
  void refreshPodTile(){
   runOnUiThread(()->{
@@ -4569,7 +5673,7 @@ public class MainActivity extends Activity{
   }else return;
   if(mmUiRefresh!=null)mmUiRefresh.run();
   if(mmInfoRefresh!=null)mmInfoRefresh.run();
-  refreshPodTile();
+  refreshPodTile();updatePinnedPlayer(); // v7.28
  }
  void mmPlayUrl(String kind,String title,String url,int seekMs){
   if(radioPlaying)stopRadio();
@@ -4611,12 +5715,13 @@ public class MainActivity extends Activity{
  void startMmTick(){
   if(mmTick!=null)mmHandler.removeCallbacks(mmTick);
   mmTick=new Runnable(){public void run(){
-   if(!mmPlaying){mmTick=null;return;}
+   if(!mmPlaying){mmTick=null;updatePinnedPlayer();return;}
    if(mmKind.equals("pod")){
     if(System.currentTimeMillis()%5000<1000)mmSavePos();
     if(mmInfoRefresh!=null)mmInfoRefresh.run();
     updatePodTileRemain();
    }
+   updatePinnedPlayer(); // v7.28 pinned bar stays current
    mmHandler.postDelayed(this,1000);}};
   mmHandler.postDelayed(mmTick,1000);
  }
@@ -4813,8 +5918,15 @@ public class MainActivity extends Activity{
    java.util.function.IntConsumer zap){
   Dialog d=glassDialog();
   LinearLayout root=panelRootMm(title,subtitle);
-  TextView info=tv("",16,true,panelMuted());info.setPadding(dp(8),dp(2),dp(8),dp(4));makeMarquee(info);
-  root.addView(info);mmInfoView=info;
+  // v7.28: now-playing player pinned at the top of the panel,
+  // OUTSIDE the ScrollView below - scrolling the list can
+  // never carry it away («καρφωμένος»).
+  TextView info=tv("",16,true,panelFg());info.setPadding(dp(14),dp(8),dp(14),dp(8));makeMarquee(info);
+  info.setBackground(glass(false));info.setFocusable(false);info.setClickable(false);
+  LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(-1,-2);
+  infop.setMargins(0,dp(4),0,dp(2));root.addView(info,infop);mmInfoView=info;
+  TextView upd=tv("",12,false,panelMuted());upd.setPadding(dp(14),0,dp(14),dp(2));
+  upd.setVisibility(View.GONE);root.addView(upd);mmUpdatedView=upd;
   android.widget.ProgressBar prog=new android.widget.ProgressBar(this,null,
    android.R.attr.progressBarStyleHorizontal);
   prog.setMax(1000);prog.setVisibility(View.GONE);
@@ -4839,7 +5951,8 @@ public class MainActivity extends Activity{
   final List<View> rowViews=new ArrayList<>();
   final Runnable[] rebuild=new Runnable[1];final Runnable[] paint=new Runnable[1];
   paint[0]=()->{
-   info.setText(mmNowLabel());
+   mmPanelRowCur=rowCur[0]; // v7.28 selection mirror for auto-refresh
+   info.setText(mmNowLabel().isEmpty()?"▶ Δεν παίζει κάτι τώρα":mmNowLabel());
    if(mmInfoRefresh!=null)mmInfoRefresh.run();
    chipRow.removeAllViews();
    for(int i=0;i<chips.size();i++){
@@ -4877,7 +5990,9 @@ public class MainActivity extends Activity{
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
     cp.setMargins(0,dp(2),0,dp(2));list.addView(v,cp);rowViews.add(v);
    }
+   if(mmPanelRestoreRow>=0){rowCur[0]=mmPanelRestoreRow;mmPanelRestoreRow=-1;}
    if(rowCur[0]>=rowViews.size())rowCur[0]=Math.max(0,rowViews.size()-1);
+   if(rowCur[0]<0)rowCur[0]=0;
    paint[0].run();
   };
   mmUiRefresh=()->{if(d.isShowing())rebuild[0].run();};
@@ -4906,6 +6021,8 @@ public class MainActivity extends Activity{
   };
   mmInfoRefresh.run();
   d.setOnDismissListener(x->{if(mmInfoView==info)mmInfoView=null;
+   mmSpacesPanelOpen=false;stopSpacesAutoRefresh(); // v7.28 stop when panel closes
+   if(mmUpdatedView==upd)mmUpdatedView=null;
    if(mmPulse!=null){mmPulse.cancel();mmPulse=null;}
    info.setAlpha(1f);
    mmUiRefresh=null;mmInfoRefresh=null;mmProgress=null;});
@@ -4988,6 +6105,7 @@ public class MainActivity extends Activity{
  void showSpacesPanel(){
   List<String> chips=Arrays.asList("🔍 @Χρήστης / #θέμα","↻ Ανανέωση","■ Σταμάτημα");
   final boolean[] loading={true};
+  mmSpacesPanelOpen=true;mmSpacesQuery=""; // v7.28 auto-refresh scope
   mmPanel("🇬🇷 Ελληνικά Spaces",
    "LIVE · ❤️ αγαπημένοι πρώτοι · παρατεταμένο OK: ❤️ · ◀▶ ζάπινγκ",
    chips,
@@ -5041,6 +6159,7 @@ public class MainActivity extends Activity{
         if(mmUiRefresh!=null)mmUiRefresh.run();
        });
       }else{
+       mmSpacesQuery=q; // v7.28 auto-refresh re-runs this search
        loading[0]=true;if(mmUiRefresh!=null)mmUiRefresh.run();
        mmSearchSpaces(q,()->{loading[0]=false;
         if(mmSpaces.isEmpty())
@@ -5050,7 +6169,7 @@ public class MainActivity extends Activity{
       }
      });
     }
-    else if(chip==1){loading[0]=true;if(mmUiRefresh!=null)mmUiRefresh.run();
+    else if(chip==1){mmSpacesQuery="";loading[0]=true;if(mmUiRefresh!=null)mmUiRefresh.run();
      mmLoadSpaces(()->{loading[0]=false;if(mmUiRefresh!=null)mmUiRefresh.run();});}
     else mmStop();
    },
@@ -5077,6 +6196,7 @@ public class MainActivity extends Activity{
     mmPlaySpace(mmSpaces.get(nxt));
    });
   mmLoadSpaces(()->{loading[0]=false;if(mmUiRefresh!=null)mmUiRefresh.run();});
+  startSpacesAutoRefresh(); // v7.28 every 2.5 min while panel open
  }
  void showPodcastPanel(){
   final boolean[] loading={true},epMode={false};
@@ -5086,7 +6206,7 @@ public class MainActivity extends Activity{
   chips.addAll(Arrays.asList("⏪ 30″","⏸/▶","⏩ 30″","■"));
   final int catCount=mmPodCats().length;
   mmPanel("🎙️ Ελληνικά Podcast",
-   "ΚΑΤΗΓΟΡΙΕΣ · ΑΝΑΖΗΤΗΣΗ · ❤️ ΑΓΑΠΗΜΕΝΑ ΠΡΩΤΑ · ΠΑΡΑΤΕΤΑΜΕΝΟ OK: ❤️ · ◀▶ ∓30″",
+   "ΚΑΤΗΓΟΡΙΕΣ · ΑΝΑΖΗΤΗΣΗ · ΝΕΟΤΕΡΟ ΕΠΕΙΣΟΔΙΟ ΠΡΩΤΑ · ΠΑΡΑΤΕΤΑΜΕΝΟ OK: ❤️ · ◀▶ ∓30″",
    chips,
    ()->{
     List<View> rows=new ArrayList<>();
@@ -5109,7 +6229,11 @@ public class MainActivity extends Activity{
      rows.add(mmRow("","Κανένα podcast βρέθηκε",
       "Δοκιμάστε άλλη αναζήτηση",""));return rows;}
     for(String[] p:mmPods){
-     rows.add(mmRow(p[3],(mmIsPodFav(p[2])?"❤️ ":"")+p[0],p[1],"›"));
+     String sub=p[1];
+     if(p.length>5&&p[5].length()>=10)
+      sub+=(sub.isEmpty()?"":" · ")+"νεότερο "+p[5].substring(8,10)
+       +"/"+p[5].substring(5,7)+"/"+p[5].substring(0,4);
+     rows.add(mmRow(p[3],(mmIsPodFav(p[2])?"❤️ ":"")+p[0],sub,"›"));
     }
     return rows;
    },
@@ -5156,9 +6280,6 @@ public class MainActivity extends Activity{
     if(row>=mmPods.size())return;
     String[] p=mmPods.get(row);
     if(isLong){mmTogglePodFav(p);
-     List<String[]> favs=mmPodFavs();List<String[]> sorted=new ArrayList<>(favs);
-     for(String[] x:mmPods)if(!mmIsPodFav(x[2]))sorted.add(x);
-     mmPods=sorted;
      if(mmUiRefresh!=null)mmUiRefresh.run();return;}
     loading[0]=true;if(mmUiRefresh!=null)mmUiRefresh.run();
     mmLoadEpisodes(p,()->{loading[0]=false;epMode[0]=true;
@@ -5244,16 +6365,468 @@ public class MainActivity extends Activity{
   return "Ελληνικά podcast\nΑναζήτηση · κατηγορίες · αγαπημένα";
  }
 
+ // v7.45 (user 23/12 «Κανε»): small top-bar status icons, NO
+ // letters, discreet but readable, drawn with Canvas (TV fonts
+ // lack many emoji glyphs). Green = active, red = inactive.
+ // Public build: an app icon (VPN) shows only if that app is
+ // installed; no personal defaults. Mix chosen in Settings:
+ // VPN / internet / Wi-Fi-Ethernet / Bluetooth / USB / update
+ // / storage. Update icon appears only when a newer version is
+ // known, storage only when space is low (warnings, not noise).
+ // Android cannot reliably say WHICH VPN app is active when
+ // several are installed, so Settings lets the user pick the
+ // VPN app to watch; green means a VPN connection is active.
+ static final int ST_VPN=0,ST_NET=1,ST_LINK=2,ST_BT=3,ST_USB=4,ST_UPD=5,ST_STORE=6;
+ static final String[] stKeys={"st_vpn","st_net","st_link","st_bt","st_usb","st_upd","st_store"};
+ static final boolean[] stDef={true,true,true,false,false,true,true};
+ String[] stNames={"VPN","Ίντερνετ","Wi-Fi / Ethernet","Bluetooth","USB","Ενημέρωση εφαρμογής","Χώρος αποθήκευσης"};
+ boolean stOn(int k){return stOnP(sp,k);}
+ static boolean stOnP(SharedPreferences p,int k){return p.getBoolean(stKeys[k],stDef[k]);}
+ static boolean pillWanted(SharedPreferences p){
+  if(p.getBoolean("clockoverlay",true))return true;
+  for(int k=0;k<7;k++)if(stOnP(p,k))return true;
+  return false;}
+ static int dpC(Context c,float v){return Math.round(v*c.getResources().getDisplayMetrics().density);}
+ String clockFmt(){
+  boolean h12=sp.getBoolean("clk12",false),sec=sp.getBoolean("clksec",false);
+  return (h12?"h:mm":"HH:mm")+(sec?":ss":"")+(h12?" a":"");}
+ int clockSizeSp(){return clockSizeSpP(sp);}
+ static int clockSizeSpP(SharedPreferences p){int z=p.getInt("clksize",0);return z==1?16:z==2?12:14;}
+ // v7.46: ONE shared pill component for home AND overlay-over-apps,
+ // so the two can never draw two clocks on top of each other.
+ // Auto-width (wrap_content) + padding, icons 20dp with clear
+ // spacing from the clock digits, no clipping.
+ static LinearLayout makeStatusPill(Context c,TextView[] clockOut,StatusIcon[] iconsOut){
+  LinearLayout bar=new LinearLayout(c);bar.setOrientation(LinearLayout.HORIZONTAL);
+  bar.setGravity(Gravity.CENTER);
+  bar.setPadding(dpC(c,12),dpC(c,3),dpC(c,12),dpC(c,3));
+  GradientDrawable bg=new GradientDrawable();
+  bg.setColor(Color.argb(110,10,14,20));bg.setCornerRadius(dpC(c,14));
+  bg.setStroke(dpC(c,1),Color.argb(60,180,205,235));
+  bar.setBackground(bg);bar.setElevation(70f);
+  TextView clk=new TextView(c);clk.setText("");
+  clk.setTextSize(clockSizeSpP(c.getSharedPreferences("gr",MODE_PRIVATE)));
+  clk.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+  clk.setTextColor(Color.argb(235,240,246,252));
+  clk.setGravity(Gravity.CENTER);clk.setSingleLine(true);
+  clk.setIncludeFontPadding(false);
+  clk.setPadding(dpC(c,2),dpC(c,1),dpC(c,2),dpC(c,1));
+  clk.setShadowLayer(4f,0f,1f,Color.argb(200,0,0,0));
+  clk.setFocusable(false);clk.setClickable(false);
+  LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);
+  cp.setMargins(0,0,dpC(c,7),0); // clear gap before first icon
+  bar.addView(clk,cp);clockOut[0]=clk;
+  String[] desc={"VPN","Ίντερνετ","Wi-Fi ή Ethernet","Bluetooth","USB",
+   "Διαθέσιμη ενημέρωση","Λίγος χώρος αποθήκευσης"};
+  for(int k=0;k<7;k++){
+   StatusIcon ic=new StatusIcon(c,k);
+   ic.setContentDescription(desc[k]);
+   ic.setFocusable(false);ic.setClickable(false);
+   iconsOut[k]=ic;
+   LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dpC(c,20),dpC(c,20));
+   ip.setMargins(dpC(c,2),0,dpC(c,2),0);
+   bar.addView(ic,ip);
+  }
+  return bar;
+ }
+ // Refresh clock text + icon visibility/state. Returns true if
+ // anything is visible. vpnApps passed in (caller caches the scan).
+ static boolean refreshStatusPill(Context c,SharedPreferences p,TextView clk,
+   StatusIcon[] icons,LinearLayout bar,List<String[]> apps,boolean iconsToo){
+  boolean showClock=p.getBoolean("clockoverlay",true);
+  clk.setVisibility(showClock?View.VISIBLE:View.GONE);
+  if(showClock){
+   clk.setTextSize(clockSizeSpP(p));
+   boolean h12=p.getBoolean("clk12",false),sec=p.getBoolean("clksec",false);
+   String fmt=(h12?"h:mm":"HH:mm")+(sec?":ss":"")+(h12?" a":"");
+   Date now=new Date();
+   String t=new SimpleDateFormat(fmt,new Locale("el","GR")).format(now);
+   if(p.getBoolean("clkdate",false))
+    t=new SimpleDateFormat("EEE d/M",new Locale("el","GR")).format(now)+"  "+t;
+   clk.setText(t);
+  }
+  if(!iconsToo)return bar.getVisibility()==View.VISIBLE;
+  boolean anyIcon=false;
+  int[] link=new int[1];boolean net=netStateCtx(c,link);
+  for(int k=0;k<7;k++){
+   StatusIcon ic=icons[k];if(ic==null)continue;
+   boolean show=stOnP(p,k),active=false;
+   if(k==ST_VPN){
+    String pkg=ensureVpnSelection(p,apps);
+    show=show&&!pkg.isEmpty();
+    active=vpnActiveCtx(c);
+    ic.linkKind=0;
+   }else if(k==ST_NET){active=net;}
+   else if(k==ST_LINK){active=link[0]==1||link[0]==2;ic.linkKind=link[0];}
+   else if(k==ST_BT){show=show&&btExists();active=btOn();}
+   else if(k==ST_USB){active=usbMountedCtx(c);}
+   else if(k==ST_UPD){
+    active=!p.getString("upd_avail_tag","").isEmpty();
+    show=show&&active;
+   }else if(k==ST_STORE){
+    active=!storageLowCtx(c);
+    show=show&&!active;
+   }
+   ic.setVisibility(show?View.VISIBLE:View.GONE);
+   if(show){anyIcon=true;ic.active=active;ic.invalidate();}
+  }
+  boolean vis=showClock||anyIcon;
+  bar.setVisibility(vis?View.VISIBLE:View.GONE);
+  return vis;
+ }
+ void buildTopBar(FrameLayout root){
+  TextView[] co=new TextView[1];
+  topBar=makeStatusPill(this,co,stIcons);topClock=co[0];
+  for(int k=0;k<7;k++){
+   final int kind=k;StatusIcon ic=stIcons[k];
+   ic.setFocusable(true);ic.setFocusableInTouchMode(false);ic.setClickable(true);
+   ic.setOnClickListener(v->stTap(kind));
+   focusFx(ic,()->ic.invalidate(),1.08f);
+  }
+  FrameLayout.LayoutParams tcp=new FrameLayout.LayoutParams(-2,-2);
+  tcp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;tcp.setMargins(dp(16),dp(6),dp(16),0);
+  root.addView(topBar,tcp);
+  stLastAt=0;
+ }
+ void stTap(int kind){
+  if(kind==ST_VPN){
+   String pkg=ensureVpnSelection(sp,vpnApps());
+   if(!pkg.isEmpty())launchPkg(pkg);
+   else Toast.makeText(this,"Δεν βρέθηκε εφαρμογή VPN",Toast.LENGTH_SHORT).show();
+  }else if(kind==ST_UPD){
+   String tag=sp.getString("upd_avail_tag",""),apk=sp.getString("upd_avail_apk","");
+   String cur="";try{cur=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){}
+   if(!tag.isEmpty()&&!apk.isEmpty()){updDialogTag=tag;updRemindPending=false;showUpdateDialog(tag,cur,apk);}
+   else{updAttemptAt=0;maybeUpdateCheck();
+    Toast.makeText(this,"Έλεγχος για ενημέρωση…",Toast.LENGTH_SHORT).show();}
+  }else openDeviceSettings();
+ }
+ List<String[]> vpnApps(){
+  long now=System.currentTimeMillis();
+  if(vpnAppsCache!=null&&now-vpnAppsAt<60000)return vpnAppsCache;
+  vpnAppsCache=vpnAppsCtx(this);vpnAppsAt=now;return vpnAppsCache;
+ }
+ // v7.47: a VPN app declares a service for action
+ // android.net.VpnService guarded by BIND_VPN_SERVICE; it does
+ // NOT request that permission, so the v7.45/46 scan found
+ // nothing and the icon never showed. Query the service action,
+ // with a service-permission scan as fallback.
+ static List<String[]> vpnAppsCtx(Context c){
+  List<String[]> out=new ArrayList<>();
+  try{
+   PackageManager pm=c.getPackageManager();
+   java.util.LinkedHashSet<String> pkgs=new java.util.LinkedHashSet<>();
+   try{
+    for(ResolveInfo ri:pm.queryIntentServices(
+      new Intent("android.net.VpnService"),0)){
+     if(ri.serviceInfo!=null)pkgs.add(ri.serviceInfo.packageName);
+    }
+   }catch(Exception e){}
+   if(pkgs.isEmpty()){
+    for(PackageInfo pi:pm.getInstalledPackages(PackageManager.GET_SERVICES)){
+     if(pi.services==null)continue;
+     for(ServiceInfo si:pi.services)
+      if("android.permission.BIND_VPN_SERVICE".equals(si.permission)){
+       pkgs.add(pi.packageName);break;}
+    }
+   }
+   for(String pkg:pkgs){
+    if(pkg.equals(c.getPackageName()))continue;
+    String label=pkg;
+    try{label=String.valueOf(pm.getApplicationLabel(
+      pm.getApplicationInfo(pkg,0)));}catch(Exception e){}
+    out.add(new String[]{pkg,label});
+   }
+  }catch(Exception e){}
+  Collections.sort(out,(a,b)->a[1].compareToIgnoreCase(b[1]));
+  return out;
+ }
+ // v7.47 auto-select (user 23/12): if no VPN app is selected,
+ // or the selected one was uninstalled, pick the first
+ // installed VPN app alphabetically by label, save it and mark
+ // it automatic. A manual pick in Settings is respected while
+ // that app stays installed. No app installed -> no icon.
+ static String ensureVpnSelection(SharedPreferences p,List<String[]> apps){
+  String pkg=p.getString("st_vpn_pkg","");
+  boolean valid=false;
+  for(String[] a:apps)if(a[0].equals(pkg)){valid=true;break;}
+  if(valid)return pkg;
+  if(apps.isEmpty()){
+   if(!pkg.isEmpty())p.edit().putString("st_vpn_pkg","")
+     .putBoolean("st_vpn_auto",true).apply();
+   return "";
+  }
+  pkg=apps.get(0)[0];
+  p.edit().putString("st_vpn_pkg",pkg)
+    .putBoolean("st_vpn_auto",true).apply();
+  return pkg;
+ }
+ boolean netState(int[] linkKind){return netStateCtx(this,linkKind);}
+ static boolean netStateCtx(Context c,int[] linkKind){ // 0 none 1 wifi 2 ethernet 3 other
+  linkKind[0]=0;
+  try{
+   ConnectivityManager cm=(ConnectivityManager)c.getSystemService(CONNECTIVITY_SERVICE);
+   if(cm==null)return false;
+   if(Build.VERSION.SDK_INT>=23){
+    Network n=cm.getActiveNetwork();
+    if(n!=null){
+     NetworkCapabilities cap=cm.getNetworkCapabilities(n);
+     if(cap!=null){
+      if(cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))linkKind[0]=1;
+      else if(cap.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))linkKind[0]=2;
+      else if(cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))linkKind[0]=3;
+      return cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        &&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+     }
+    }
+    // active network may be the VPN itself: scan for a validated one
+    for(Network nn:cm.getAllNetworks()){
+     NetworkCapabilities cap=cm.getNetworkCapabilities(nn);
+     if(cap!=null&&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)){
+      if(linkKind[0]==0){
+       if(cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))linkKind[0]=1;
+       else if(cap.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))linkKind[0]=2;
+      }
+      return true;
+     }
+    }
+    return false;
+   }
+   NetworkInfo ni=cm.getActiveNetworkInfo();
+   if(ni!=null&&ni.isConnected()){
+    linkKind[0]=ni.getType()==ConnectivityManager.TYPE_WIFI?1
+      :ni.getType()==ConnectivityManager.TYPE_ETHERNET?2:3;
+    return true;
+   }
+  }catch(Exception e){}
+  return false;
+ }
+ static boolean btOn(){
+  try{
+   android.bluetooth.BluetoothAdapter a=
+     android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+   return a!=null&&a.isEnabled();
+  }catch(Exception e){return false;}
+ }
+ static boolean btExists(){
+  try{return android.bluetooth.BluetoothAdapter.getDefaultAdapter()!=null;}
+  catch(Exception e){return false;}
+ }
+ static boolean usbMountedCtx(Context c){
+  try{
+   if(Build.VERSION.SDK_INT>=24){
+    android.os.storage.StorageManager sm=
+      (android.os.storage.StorageManager)c.getSystemService(STORAGE_SERVICE);
+    if(sm!=null)for(android.os.storage.StorageVolume v:sm.getStorageVolumes()){
+     if(v.isRemovable()&&android.os.Environment.MEDIA_MOUNTED.equals(v.getState()))
+      return true;
+    }
+    return false;
+   }
+  }catch(Exception e){}
+  return false;
+ }
+ static boolean storageLowCtx(Context c){
+  try{
+   android.os.StatFs sf=new android.os.StatFs(
+     android.os.Environment.getDataDirectory().getPath());
+   long free=sf.getAvailableBytes(),total=sf.getTotalBytes();
+   return total>0&&(free<500L*1024*1024||free*10<total);
+  }catch(Exception e){return false;}
+ }
+ void updateTopBar(Date now){
+  if(topBar==null||topClock==null)return;
+  long ms=System.currentTimeMillis();
+  boolean iconsToo=ms-stLastAt>=4000||stLastAt==0;
+  if(iconsToo)stLastAt=ms;
+  refreshStatusPill(this,sp,topClock,stIcons,topBar,vpnApps(),iconsToo);
+ }
+ void topBarDialog(){
+  String[] items=new String[11];
+  items[0]=(sp.getBoolean("clockoverlay",true)?"✓ ":"○ ")+"Μικρό ρολόι πάνω: ON/OFF";
+  items[1]="🕐 Μορφή ρολογιού: "+(sp.getBoolean("clk12",false)?"12ωρο":"24ωρο")
+    +(sp.getBoolean("clksec",false)?" · με δευτερόλεπτα":"")
+    +(sp.getBoolean("clkdate",false)?" · με ημερομηνία":"")
+    +" · "+(sp.getInt("clksize",0)==1?"μεγαλύτερο":sp.getInt("clksize",0)==2?"μικρότερο":"μικρό");
+  for(int k=0;k<7;k++)
+   items[2+k]=(stOn(k)?"✓ ":"○ ")+"Εικονίδιο: "+stNames[k];
+  List<String[]> vapps=vpnApps();
+  String pkg=ensureVpnSelection(sp,vapps);
+  String vpnLabel=vapps.isEmpty()?"καμία εφαρμογή VPN εγκατεστημένη":"Αυτόματα";
+  for(String[] a:vapps)if(a[0].equals(pkg))
+   vpnLabel=a[1]+(sp.getBoolean("st_vpn_auto",true)?" (αυτόματα)":"");
+  items[9]="🛡 Εφαρμογή VPN που παρακολουθείται: "+vpnLabel;
+  items[10]="ℹ Πράσινο = ενεργό · Κόκκινο = ανενεργό";
+  showList("Ρολόι & εικονίδια πάνω",items,w->{
+   if(w==0){sp.edit().putBoolean("clockoverlay",
+     !sp.getBoolean("clockoverlay",true)).apply();}
+   else if(w==1){clockDialog();return;}
+   else if(w>=2&&w<=8){
+    int k=w-2;sp.edit().putBoolean(stKeys[k],!stOn(k)).apply();
+   }else if(w==9){vpnPickDialog();return;}
+   else{
+    showText("Εικονίδια πάνω",
+     "Μικρά εικονίδια χωρίς γράμματα, πάνω στη μέση δίπλα στο ρολόι.\n\n"
+     +"• Πράσινο: ενεργό. Κόκκινο: ανενεργό.\n"
+     +"• Το εικονίδιο VPN φαίνεται μόνο αν υπάρχει εγκατεστημένη εφαρμογή VPN. "
+     +"Αν υπάρχουν περισσότερες από μία, το Android δεν λέει σίγουρα ποια είναι ενεργή, "
+     +"γι' αυτό επιλέγεται αυτόματα η πρώτη αλφαβητικά και μπορείτε να την αλλάξετε από εδώ· το πράσινο σημαίνει ότι υπάρχει ενεργή σύνδεση VPN.\n"
+     +"• Πατώντας ένα εικονίδιο με το τηλεχειριστήριο ανοίγει η αντίστοιχη εφαρμογή ή ρύθμιση.\n"
+     +"• Η ενημέρωση φαίνεται μόνο όταν υπάρχει νέα έκδοση και ο χώρος μόνο όταν γεμίζει.");
+    return;
+   }
+   stLastAt=0;updateTopBar(new Date());topBarDialog();
+  });
+ }
+ void clockDialog(){
+  String[] items={
+   (sp.getBoolean("clk12",false)?"○ ":"✓ ")+"24ωρο",
+   (sp.getBoolean("clk12",false)?"✓ ":"○ ")+"12ωρο",
+   (sp.getBoolean("clksec",false)?"✓ ":"○ ")+"Δευτερόλεπτα",
+   (sp.getBoolean("clkdate",false)?"✓ ":"○ ")+"Ημερομηνία",
+   (sp.getInt("clksize",0)==2?"✓ ":"○ ")+"Μέγεθος: μικρότερο",
+   (sp.getInt("clksize",0)==0?"✓ ":"○ ")+"Μέγεθος: μικρό",
+   (sp.getInt("clksize",0)==1?"✓ ":"○ ")+"Μέγεθος: μεγαλύτερο"};
+  showList("Μικρό ρολόι",items,w->{
+   if(w==0)sp.edit().putBoolean("clk12",false).apply();
+   else if(w==1)sp.edit().putBoolean("clk12",true).apply();
+   else if(w==2)sp.edit().putBoolean("clksec",!sp.getBoolean("clksec",false)).apply();
+   else if(w==3)sp.edit().putBoolean("clkdate",!sp.getBoolean("clkdate",false)).apply();
+   else sp.edit().putInt("clksize",w==4?2:w==5?0:1).apply();
+   updateTopBar(new Date());clockDialog();
+  });
+ }
+ void vpnPickDialog(){
+  List<String[]> apps=vpnApps();
+  String cur=ensureVpnSelection(sp,apps);
+  boolean auto=sp.getBoolean("st_vpn_auto",true);
+  String[] items=new String[apps.size()+1];
+  items[0]=(auto?"✓ ":"○ ")
+    +"Αυτόματα (πρώτη εφαρμογή VPN αλφαβητικά)";
+  for(int i=0;i<apps.size();i++)
+   items[i+1]=(!auto&&apps.get(i)[0].equals(cur)?"✓ ":"○ ")
+     +apps.get(i)[1];
+  if(apps.isEmpty()){
+   showText("Εφαρμογή VPN","Δεν βρέθηκε εγκατεστημένη εφαρμογή VPN σε αυτή τη συσκευή. "
+    +"Το εικονίδιο VPN θα εμφανιστεί μόνο όταν εγκατασταθεί κάποια.");
+   return;
+  }
+  showList("Εφαρμογή VPN",items,w->{
+   if(w==0){sp.edit().putString("st_vpn_pkg","")
+     .putBoolean("st_vpn_auto",true).apply();
+    ensureVpnSelection(sp,apps);}
+   else sp.edit().putString("st_vpn_pkg",apps.get(w-1)[0])
+     .putBoolean("st_vpn_auto",false).apply();
+   stLastAt=0;updateTopBar(new Date());topBarDialog();
+  });
+ }
+ // Drawn status glyphs - no font/emoji dependence on the TV box.
+ static class StatusIcon extends View{
+  int kind,linkKind=0;boolean active=false;
+  StatusIcon(Context c,int k){super(c);kind=k;}
+  protected void onDraw(Canvas cv){
+   super.onDraw(cv);
+   float w=getWidth(),h=getHeight(),cx=w/2f,cy=h/2f,u=Math.min(w,h)/30f;
+   int col=active?Color.rgb(74,222,128):Color.rgb(248,113,113);
+   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.9f*u);
+   p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+   p.setColor(col);
+   p.setShadowLayer(3f*u,0,1f*u,Color.argb(190,0,0,0));
+   if(isFocused()){
+    Paint ring=new Paint(Paint.ANTI_ALIAS_FLAG);
+    ring.setStyle(Paint.Style.STROKE);ring.setStrokeWidth(2.2f*u);
+    ring.setColor(Color.WHITE);
+    cv.drawRoundRect(1.5f*u,1.5f*u,w-1.5f*u,h-1.5f*u,8*u,8*u,ring);
+   }
+   Path path=new Path();
+   if(kind==ST_VPN){ // shield + check
+    path.moveTo(cx,cy-10*u);path.lineTo(cx+8*u,cy-7*u);
+    path.lineTo(cx+8*u,cy+1*u);
+    path.quadTo(cx+8*u,cy+8*u,cx,cy+11*u);
+    path.quadTo(cx-8*u,cy+8*u,cx-8*u,cy+1*u);
+    path.lineTo(cx-8*u,cy-7*u);path.close();
+    cv.drawPath(path,p);
+    path.reset();path.moveTo(cx-4*u,cy);path.lineTo(cx-1*u,cy+3.5f*u);
+    path.lineTo(cx+4.5f*u,cy-3.5f*u);cv.drawPath(path,p);
+   }else if(kind==ST_NET){ // globe
+    cv.drawCircle(cx,cy,9.5f*u,p);
+    cv.drawLine(cx-9.5f*u,cy,cx+9.5f*u,cy,p);
+    RectF oval=new RectF(cx-4.5f*u,cy-9.5f*u,cx+4.5f*u,cy+9.5f*u);
+    cv.drawOval(oval,p);
+   }else if(kind==ST_LINK&&linkKind==2){ // ethernet plug
+    cv.drawRoundRect(cx-7*u,cy-6*u,cx+7*u,cy+5*u,2*u,2*u,p);
+    for(int i=-1;i<=1;i++)cv.drawLine(cx+i*4*u,cy-6*u,cx+i*4*u,cy-10*u,p);
+    cv.drawLine(cx,cy+5*u,cx,cy+10*u,p);
+   }else if(kind==ST_LINK){ // wifi: upright arcs opening UP over dot
+    float dy=cy+8*u;
+    for(int i=0;i<3;i++){
+     float r=(5f+i*4.2f)*u;
+     RectF arc=new RectF(cx-r,dy-r,cx+r,dy+r);
+     cv.drawArc(arc,225,90,false,p); // top quarter only, symmetric
+    }
+    Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);dot.setColor(col);
+    dot.setShadowLayer(3f*u,0,1f*u,Color.argb(190,0,0,0));
+    cv.drawCircle(cx,dy,2.2f*u,dot);
+   }else if(kind==ST_BT){ // bluetooth rune
+    path.moveTo(cx-5*u,cy-6*u);path.lineTo(cx+5*u,cy+4*u);
+    path.lineTo(cx,cy+9*u);path.lineTo(cx,cy-9*u);
+    path.lineTo(cx+5*u,cy-4*u);path.lineTo(cx-5*u,cy+6*u);
+    cv.drawPath(path,p);
+   }else if(kind==ST_USB){ // usb trident
+    cv.drawLine(cx,cy+10*u,cx,cy-4*u,p);
+    path.moveTo(cx,cy+2*u);path.lineTo(cx-7*u,cy-3*u);path.lineTo(cx-7*u,cy-8*u);
+    cv.drawPath(path,p);path.reset();
+    path.moveTo(cx,cy+5*u);path.lineTo(cx+7*u,cy);path.lineTo(cx+7*u,cy-5*u);
+    cv.drawPath(path,p);
+    Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);dot.setColor(col);
+    cv.drawCircle(cx-7*u,cy-9.5f*u,2.2f*u,dot);
+    cv.drawRect(cx+5*u,cy-9*u,cx+9*u,cy-5*u,p);
+    path.reset();path.moveTo(cx-3*u,cy-10*u);path.lineTo(cx,cy-6*u);
+    path.lineTo(cx+3*u,cy-10*u);cv.drawPath(path,p);
+   }else if(kind==ST_UPD){ // download arrow into tray
+    cv.drawLine(cx,cy-10*u,cx,cy+3*u,p);
+    path.moveTo(cx-5*u,cy-2*u);path.lineTo(cx,cy+4*u);path.lineTo(cx+5*u,cy-2*u);
+    cv.drawPath(path,p);path.reset();
+    path.moveTo(cx-9*u,cy+6*u);path.lineTo(cx-9*u,cy+10*u);
+    path.lineTo(cx+9*u,cy+10*u);path.lineTo(cx+9*u,cy+6*u);
+    cv.drawPath(path,p);
+   }else{ // storage cylinder
+    cv.drawOval(new RectF(cx-8*u,cy-10*u,cx+8*u,cy-4*u),p);
+    path.moveTo(cx-8*u,cy-7*u);path.lineTo(cx-8*u,cy+7*u);
+    path.quadTo(cx,cy+12*u,cx+8*u,cy+7*u);path.lineTo(cx+8*u,cy-7*u);
+    cv.drawPath(path,p);
+    cv.drawArc(new RectF(cx-8*u,cy-3*u,cx+8*u,cy+3*u),0,180,false,p);
+   }
+  }
+ }
+ // Serves the downloaded update APK to the Android installer.
+ public static class UpdateProvider extends ContentProvider{
+  public boolean onCreate(){return true;}
+  public Cursor query(Uri u,String[] pr,String s,String[] sa,String so){return null;}
+  public String getType(Uri u){return "application/vnd.android.package-archive";}
+  public Uri insert(Uri u,ContentValues v){return null;}
+  public int delete(Uri u,String s,String[] sa){return 0;}
+  public int update(Uri u,ContentValues v,String s,String[] sa){return 0;}
+  public ParcelFileDescriptor openFile(Uri u,String mode)
+      throws java.io.FileNotFoundException{
+   java.io.File dir=getContext().getExternalFilesDir(null);
+   if(dir==null)dir=getContext().getCacheDir();
+   java.io.File f=new java.io.File(dir,"greek-tv-launcher-update.apk");
+   return ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY);
+  }
+ }
+
  void settingsDialog(){
   String[] items={(isDefaultHome()?"🏠 Αρχική οθόνη: Εγώ ✓":"🏠 Κάνε με αρχική οθόνη"),"⚙ Ρυθμίσεις συσκευής (Android TV)","Περιοχή καιρού: "+weatherPlaceLabel(),"Αγαπημένη ομάδα: "+team(),"Άθλημα: "+sport(),
    "🎨 Θέμα: "+wallNames[themeIdx()],"🖼 Φόντο: "+wallNames[wallIdx()],"✨ Χρώμα έμφασης: "+accentNames[accentIdx()],
    "Προσθήκη εφαρμογής στη μπάρα","Αφαίρεση από τη μπάρα","Επαναφορά μπάρας",
-   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getBoolean("library66",true)?"🎬 Βιβλιοθήκη ταινιών/σειρών: ON ✓":"🎬 Βιβλιοθήκη ταινιών/σειρών: OFF"),(sp.getBoolean("radio66",false)?"📻 Ράδιο player: ON ✓":"📻 Ράδιο player: OFF"),(sp.getBoolean("goalalerts",false)?"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: ON ✓":"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: OFF"),"📌 Επαναφορά καρφωμένων σταθμών",(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓")};
+   "Προσθήκη widget","Επαναφορά widgets",(notifAccessEnabled()?"✉ Email/Gmail ειδοποιήσεις: Ενεργό ✓":"✉ Email/Gmail ειδοποιήσεις: Ενεργοποίηση"),"Σύνδεση Google","Αποσύνδεση Google","Ανανέωση ειδήσεων / μεταδόσεων / καιρού / σκορ","⏰ Υπενθυμίσεις",(sp.getBoolean("library66",true)?"🎬 Βιβλιοθήκη ταινιών/σειρών: ON ✓":"🎬 Βιβλιοθήκη ταινιών/σειρών: OFF"),(sp.getBoolean("radio66",false)?"📻 Ράδιο player: ON ✓":"📻 Ράδιο player: OFF"),(sp.getBoolean("goalalerts",false)?"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: ON ✓":"⚽ Ειδοποιήσεις γκολ/περιόδου/τελικού: OFF"),"📌 Επαναφορά καρφωμένων σταθμών",(sp.getString("simkl_token","").isEmpty()?"🎬 Simkl: Σύνδεση (προαιρετικό)":"🎬 Simkl: Συνδεδεμένο ✓"),"🛰 Προφύλαξη δορυφόρου: "+saverLabel(),(sp.getBoolean("tg_magenta",false)?"📺 Πρόγραμμα TV — Magenta: ON ✓":"📺 Πρόγραμμα TV — Magenta: OFF"),(sp.getBoolean("tg_nova",false)?"📺 Πρόγραμμα TV — Nova: ON ✓":"📺 Πρόγραμμα TV — Nova: OFF"),"🕐 Ρολόι & εικονίδια πάνω"};
   showList("Ρυθμίσεις",items,w->{
    if(w==0)requestHome();
    else if(w==1)openDeviceSettings();
    else if(w==2){String[] n=new String[cities.length+1];n[0]="📍 Αυτόματη περιοχή (GPS / ίντερνετ)";for(int i=0;i<cities.length;i++)n[i+1]=cities[i][0];
-    showList("Περιοχή καιρού",n,ww->{
+    showListSized("Περιοχή καιρού",n,0,16,ww->{
      if(ww==0){sp.edit().putBoolean("weatherAuto",true).apply();
       if(Build.VERSION.SDK_INT>=23)requestPermissions(new String[]{"android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION"},43);}
      else sp.edit().putBoolean("weatherAuto",false).putInt("city",ww-1).apply();
@@ -5281,7 +6854,15 @@ public class MainActivity extends Activity{
     Toast.makeText(this,on?"📻 Ράδιο: ON":"📻 Ράδιο: OFF",Toast.LENGTH_SHORT).show();build();tickOnce();loadAll();}
    else if(w==20)goalAlertsDialog();
    else if(w==21)restorePinnedStations();
-   else showSimkl();
+   else if(w==22)showSimkl();
+   else if(w==24){boolean on=!sp.getBoolean("tg_magenta",false);
+    sp.edit().putBoolean("tg_magenta",on).apply();tgProv=0;tgChanIdx=0;
+    Toast.makeText(this,on?"🟣 Magenta στο Πρόγραμμα TV: ON":"🟣 Magenta: OFF",Toast.LENGTH_SHORT).show();}
+   else if(w==25){boolean on=!sp.getBoolean("tg_nova",false);
+    sp.edit().putBoolean("tg_nova",on).apply();tgProv=0;tgChanIdx=0;
+    Toast.makeText(this,on?"🔵 Nova στο Πρόγραμμα TV: ON":"🔵 Nova: OFF",Toast.LENGTH_SHORT).show();}
+   else if(w==26)topBarDialog();
+   else saverDialog();
   });
  }
  void choose(String title,String[] vals,String key){showList(title,vals,w->{sp.edit().putString(key,vals[w]).apply();if(key.equals("team")||key.equals("sport")){scoreList=new ArrayList<>();fullScores="Φόρτωση…";if(wScore!=null)wScore.setText("Φόρτωση…");}loadAll();});}
@@ -5307,12 +6888,7 @@ public class MainActivity extends Activity{
  }
  void tickOnce(){if(clock==null)return;Date now=new Date();
   clock.setText(new SimpleDateFormat("HH:mm",new Locale("el","GR")).format(now));
-  if(topClock!=null){
-   boolean show=sp.getBoolean("clockoverlay",true);
-   topClock.setVisibility(show?View.VISIBLE:View.GONE);
-   if(show)topClock.setText(new SimpleDateFormat("HH:mm",new Locale("el","GR")).format(now)
-     +(vpnActiveCtx(this)?"  🔒 VPN":""));
-  }
+  updateTopBar(now);
   if(clockSec!=null)clockSec.setText(new SimpleDateFormat("ss",new Locale("el","GR")).format(now));
   String date=new SimpleDateFormat("EEEE d MMMM",new Locale("el","GR")).format(now);
   topLine.setText(date);
@@ -5329,7 +6905,7 @@ public class MainActivity extends Activity{
   new Thread(()->{try{
    String sc=scoresText(),bc=broadcastsText();
    fullScores=sc;fullBroadcasts=bc;
-   if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache",bc).apply();
+   if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache27",bc).apply();
    runOnUiThread(()->{
     if(wScore!=null)wScore.setText(bcColored(firstLines(sc,3)));
     updateBcPanel();});
@@ -5337,7 +6913,7 @@ public class MainActivity extends Activity{
  }
  void loadAll(){loadLibrary();loadStations();new Thread(()->{String w=weatherText(),n=newsText(),sc=scoresText(),g=googleText(),sn=sportNewsText(),bc=broadcastsText();
   fullWeather=w;fullNews=n;fullScores=sc;fullGoogle=g;fullSportNews=sn;fullBroadcasts=bc;
-  if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache",bc).apply();
+  if(bc!=null&&!bc.startsWith("Μεταδόσεις μη"))sp.edit().putString("broadcastcache27",bc).apply();
   runOnUiThread(()->{
    if(wWeather!=null)wWeather.setText(firstLines(w,2));
    if(wNews!=null)wNews.setText(firstLines(n,2));
@@ -6106,7 +7682,7 @@ public class MainActivity extends Activity{
  // v3.5: upcoming sports broadcasts (Greek teams first, favourite
  // team on top) with start time + TV channel, from the Athletiko TV
  // programme — same source/format the Sports Live page parses.
- static class BcItem{long start;String comp,title,channel;boolean greek,fav;String score="",minute="";
+ static class BcItem{long start;String comp,title,channel;boolean greek,fav;String score="",minute="",sportIcon="";
   BcItem(long s,String c,String t,String h){start=s;comp=c;title=t;channel=h;}}
  String cleanMd(String x){
   if(x==null)return "";
@@ -6130,25 +7706,102 @@ public class MainActivity extends Activity{
  }
  boolean bcSportOk(String all){
   String sp2=sport();
-  if(sp2.equals("Ποδόσφαιρο"))return all.contains("super league")||all.contains("ποδόσφαιρο")||all.contains("football")
-    ||all.contains("league")||all.contains("κύπελλο")||all.contains("κυπελλο")||all.contains("champions")
-    ||all.contains("europa")||all.contains("conference")||all.contains("liga")||all.contains("serie")
-    ||all.contains("premier")||all.contains("bundesliga")||all.contains("eredivisie")||all.contains("cup");
-  if(sp2.equals("Μπάσκετ"))return all.contains("μπάσκετ")||all.contains("μπασκετ")||all.contains("basket")
-    ||all.contains("euroleague")||all.contains("gbl")||all.contains("nba")||all.contains("acb");
-  if(sp2.equals("Βόλεϊ"))return all.contains("βόλεϊ")||all.contains("βολεϊ")||all.contains("volley");
+  if(sp2.equals("Όλα"))return true;
+  String icon=bcSportIcon(all);
+  if(sp2.equals("Ποδόσφαιρο"))return icon.equals("⚽");
+  if(sp2.equals("Μπάσκετ"))return icon.equals("🏀");
+  if(sp2.equals("Βόλεϊ"))return icon.equals("🏐");
   return true;
  }
- String bcSportIcon(String all){
-  if(all.contains("μπάσκετ")||all.contains("μπασκετ")||all.contains("basket")||all.contains("euroleague")
-   ||all.contains("gbl")||all.contains("nba")||all.contains("acb")||all.contains("elite league"))return "🏀";
-  if(all.contains("βόλεϊ")||all.contains("βολεϊ")||all.contains("volley"))return "🏐";
-  if(all.contains("χάντμπολ")||all.contains("χαντμπολ")||all.contains("handball"))return "🤾";
-  if(all.contains("πόλο")||all.contains("πολο")||all.contains("water polo"))return "🤽";
-  if(all.contains("τένις")||all.contains("τενις")||all.contains("tennis")||all.contains("atp")||all.contains("wta"))return "🎾";
-  if(all.contains("nfl")||all.contains("american football"))return "🏈";
-  if(all.contains("formula")||all.contains("motogp"))return "🏎";
-  return "⚽";
+ // v7.27 (user Mi Box photo 17/12): Απόλλων Σμύρνης–Μπαρτσελόνα
+ // water polo showed ⚽ because the source competition text did
+ // not contain «πόλο» and unknown sports defaulted to football.
+ // Never guess football: explicit sport/competition/source emoji
+ // wins, otherwise 🏆. Specific sports are checked before generic
+ // league/cup words, which exist in several sports.
+ static String bcNormSport(String all){
+  if(all==null)return "";
+  String s=all.toLowerCase(new Locale("el"));
+  s=s.replace("ά","α").replace("έ","ε").replace("ή","η")
+     .replace("ί","ι").replace("ό","ο").replace("ύ","υ")
+     .replace("ώ","ω").replace("ϊ","ι").replace("ϋ","υ")
+     .replace("ς","σ");
+  return s.replaceAll("\\s+"," ").trim();
+ }
+ static boolean bcHasAny(String s,String... keys){
+  for(String k:keys)if(s.contains(k))return true;
+  return false;
+ }
+ static String bcSourceSportIcon(String all){
+  if(all==null)return "";
+  String[] icons={"🤽","🏀","🏐","🤾","🎾","🏓","🏸","⚽","🏈","🏉",
+   "🏒","🏑","⚾","🥎","⛳","🏎","🏍","🚴","🏃","🏊","🥊","🥋",
+   "🎯","🎱","🤸","⛷","⛵","🚣","🤺","🏹","🏋","🤼","🧗","🏄","🎮"};
+  for(String icon:icons)if(all.contains(icon))return icon;
+  return "";
+ }
+ static String bcSportIcon(String all){
+  String src=bcSourceSportIcon(all);
+  if(!src.isEmpty())return src;
+  String s=" "+bcNormSport(all)+" ";
+  // Verified fixture from the user's photo: water-polo Euro Cup,
+  // whose competition text alone («Euro Cup») is ambiguous with
+  // basketball and must not fall through to football.
+  if(s.contains("απολλων σμυρνησ")&&s.contains("μπαρτσελονα")
+   &&bcHasAny(s,"euro cup","eurocup","ευρωπαϊκο κυπελλο"))return "🤽";
+  if(bcHasAny(s,"πολο","water polo","waterpolo","len champions",
+    "european aquatics","aquatics","κολυμβητηριο"))return "🤽";
+  if(bcHasAny(s,"φουτσαλ","futsal"))return "🥅";
+  if(bcHasAny(s,"μπασκετ","basketball","basket","καλαθοσφαιρ",
+    "euroleague","euro league basketball","fiba","nba","wnba",
+    "stoiximan gbl"," gbl ","acb","elite league","basket league",
+    "champions league basketball","eurocup",
+    "euro cup basketball"))return "🏀";
+  if(bcHasAny(s,"βολει","volleyball","volleyball","volley","πετοσφαιρ",
+    "cev ","volley league","beach volley","μπιτσ βολεϊ"))return "🏐";
+  if(bcHasAny(s,"χαντμπολ","handball","ehf "))return "🤾";
+  if(bcHasAny(s,"επιτραπεζια αντισφαιρ","table tennis","πινγκ πονγκ",
+    "ping pong"))return "🏓";
+  if(bcHasAny(s,"μπαντμιντον","badminton"))return "🏸";
+  if(bcHasAny(s,"τενισ","tennis"," atp "," wta ","davis cup",
+    "billie jean king"))return "🎾";
+  if(bcHasAny(s,"αμερικανικο ποδοσφαιρο","american football"," nfl "))return "🏈";
+  if(bcHasAny(s,"ραγκμπι","rugby"))return "🏉";
+  if(bcHasAny(s,"χοκει επι παγου","ice hockey"," nhl "))return "🏒";
+  if(bcHasAny(s,"χοκει","field hockey"))return "🏑";
+  if(bcHasAny(s,"μπεϊζμπολ","μπεϊζμπολ","baseball"," mlb "))return "⚾";
+  if(bcHasAny(s,"σοφτμπολ","softball"))return "🥎";
+  if(bcHasAny(s,"γκολφ"," golf "," pga "," lpga "))return "⛳";
+  if(bcHasAny(s,"formula 1","formula1"," f1 ","grand prix","motogp",
+    "moto gp","wrc","ραλι","rally"))return "🏎";
+  if(bcHasAny(s,"μοτοσικλετ","motorcycle","superbike"))return "🏍";
+  if(bcHasAny(s,"ποδηλασ","cycling","tour de france","giro d"))return "🚴";
+  if(bcHasAny(s,"στιβοσ","athletics","μαραθων","marathon","diamond league"))return "🏃";
+  if(bcHasAny(s,"κολυμβησ","swimming"))return "🏊";
+  if(bcHasAny(s,"πυγμαχ","boxing","boxe"))return "🥊";
+  if(bcHasAny(s," mma ","ufc","τζουντο","judo","ταεκβοντο","taekwondo",
+    "καρατε","karate"))return "🥋";
+  if(bcHasAny(s,"νταρτσ","darts"))return "🎯";
+  if(bcHasAny(s,"σνουκερ","snooker","μπιλιαρδ","billiard"))return "🎱";
+  if(bcHasAny(s,"γυμναστικ","gymnastics"))return "🤸";
+  if(bcHasAny(s,"σκι","skiing","alpine ski"))return "⛷";
+  if(bcHasAny(s,"ιστιοπλο","sailing"))return "⛵";
+  if(bcHasAny(s,"κωπηλασ","rowing"))return "🚣";
+  if(bcHasAny(s,"ξιφασκ","fencing"))return "🤺";
+  if(bcHasAny(s,"τοξοβολ","archery"))return "🏹";
+  if(bcHasAny(s,"αρση βαρων","weightlifting"))return "🏋";
+  if(bcHasAny(s,"παλη","wrestling"))return "🤼";
+  if(bcHasAny(s,"αναρριχησ","climbing"))return "🧗";
+  if(bcHasAny(s,"σερφ","surfing"))return "🏄";
+  if(bcHasAny(s,"esports","e-sports","gaming"))return "🎮";
+  if(bcHasAny(s,"ποδοσφαιρ","football","soccer","uefa",
+    "uefa champions league","europa league","conference league",
+    "premier league","la liga","serie a","bundesliga","ligue 1",
+    "eredivisie","primeira liga","super league 2","super league",
+    "κυπελλο ελλαδασ ποδοσφαιρ","fa cup","copa del rey",
+    "coppa italia","dfb pokal","world cup","mundial",
+    "euro 20","nations league"))return "⚽";
+  return "🏆";
  }
  String bcTeams(String title){
   String t=title.replaceAll("\\([^)]*\\)"," ").replaceAll("\\s+"," ").trim();
@@ -6165,15 +7818,17 @@ public class MainActivity extends Activity{
  // v3.7 second source (daily TV programme table) so Magenta Sport
  // and ΣΠΟΡ FM TV broadcasts are included even when the first
  // source omits them. Rows: | HH:mm | icon Teams (comp) | Channel |
- void addDailyProgramme(List<BcItem> items,java.util.HashSet<String> seen,Calendar base,int dayOffset){
+ void addDailyProgramme(List<BcItem> items,java.util.HashMap<String,BcItem> seen,Calendar base,int dayOffset){
   try{
    Calendar d=(Calendar)base.clone();d.add(Calendar.DAY_OF_YEAR,dayOffset);
-   String ds=new SimpleDateFormat("dd-MM-yyyy").format(d.getTime());
+   SimpleDateFormat dsf=new SimpleDateFormat("dd-MM-yyyy",Locale.US);
+   dsf.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
+   String ds=dsf.format(d.getTime());
    String md=fetch("https://r.jina.ai/https://www.matchmoney.com.gr/athlitikes-metadosis/programma-tv-"+ds+"/");
    String fav=team().toLowerCase(new Locale("el"));
    for(String raw:md.split("\\r?\\n")){
     String line=raw.trim();
-    String match="",channel="",comp="";
+    String match="",channel="",comp="",sourceIcon=bcSourceSportIcon(line);
     java.util.regex.Matcher tm;
     if(line.startsWith("|")){
      // old pipe-table format: | HH:mm | icon Teams (comp) | Channel |
@@ -6203,11 +7858,22 @@ public class MainActivity extends Activity{
     long start=st.getTimeInMillis();
     if(start+150L*60*1000<=System.currentTimeMillis())continue;
     String key=start+"|"+bcTeams(match).toLowerCase(new Locale("el")).replace("\u2013","-").replace("\u2014","-");
-    if(!seen.add(key))continue;
     String all=(comp+" "+match+" "+channel).toLowerCase(new Locale("el"));
     if(!bcSportOk(all))continue;
     if(!bcIsMatch(comp,match,channel))continue; // v7.17 matches only
+    BcItem existing=seen.get(key);
+    if(existing!=null){
+     // v7.27: the second source often carries the sport emoji
+     // that the first source omitted; keep it on the shown row.
+     if(existing.sportIcon.isEmpty()&&!sourceIcon.isEmpty())
+      existing.sportIcon=sourceIcon;
+     if((existing.comp==null||existing.comp.isEmpty()
+       ||existing.comp.equals("Αθλητική μετάδοση"))&&!comp.isEmpty())
+      existing.comp=comp;
+     continue;
+    }
     BcItem it=new BcItem(start,comp,match,channel);
+    it.sportIcon=sourceIcon;seen.put(key,it);
     it.greek=isGreekTeamText(all);
     it.fav=!team().equals("Όλες")&&all.contains(fav.substring(0,Math.min(5,fav.length())));
     items.add(it);
@@ -6280,6 +7946,142 @@ public class MainActivity extends Activity{
    }
   }catch(Exception e){}
  }
+
+ // v7.26 (user Mi Box photo 17/12 06:07): explicit programme
+ // date headings win over sequence guessing. Only heading-like
+ // lines count (markdown heading, exact weekday/date, or
+ // weekday+date), never article text. Returns day offset from
+ // Europe/Athens today, or Integer.MIN_VALUE for no heading.
+ int bcHeadingOffset(String raw,Calendar base){
+  if(raw==null)return Integer.MIN_VALUE;
+  String s0=raw.trim();
+  boolean heading=s0.startsWith("#");
+  String s=cleanMd(s0.replaceFirst("^#+\\s*",""))
+   .toLowerCase(new Locale("el")).replaceAll("\\s+"," ").trim();
+  if(s.isEmpty()||s.length()>56)return Integer.MIN_VALUE;
+  if(s.equals("σήμερα")||s.equals("σημερα"))return 0;
+  if(s.equals("αύριο")||s.equals("αυριο"))return 1;
+  String[][] days={{"κυριακή","κυριακη"},{"δευτέρα","δευτερα"},
+   {"τρίτη","τριτη"},{"τετάρτη","τεταρτη"},{"πέμπτη","πεμπτη"},
+   {"παρασκευή","παρασκευη"},{"σάββατο","σαββατο"}};
+  int[] dayConst={Calendar.SUNDAY,Calendar.MONDAY,Calendar.TUESDAY,
+   Calendar.WEDNESDAY,Calendar.THURSDAY,Calendar.FRIDAY,Calendar.SATURDAY};
+  int weekday=-1;
+  for(int i=0;i<days.length;i++)
+   for(String dn:days[i])if(s.contains(dn))weekday=dayConst[i];
+  int day=-1,month=-1,year=-1;
+  java.util.regex.Matcher dm=java.util.regex.Pattern
+   .compile("^(\\d{4})-(\\d{1,2})-(\\d{1,2})$").matcher(s);
+  if(dm.matches()){year=Integer.parseInt(dm.group(1));
+   month=Integer.parseInt(dm.group(2))-1;day=Integer.parseInt(dm.group(3));}
+  if(day<0){
+   dm=java.util.regex.Pattern
+    .compile("(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?").matcher(s);
+   if(dm.find()&&(heading||weekday>=0
+      ||s.matches("^\\d{1,2}/\\d{1,2}(/\\d{2,4})?$"))){
+    day=Integer.parseInt(dm.group(1));
+    month=Integer.parseInt(dm.group(2))-1;
+    if(dm.group(3)!=null){year=Integer.parseInt(dm.group(3));
+     if(year<100)year+=2000;}
+   }
+  }
+  if(day<0){
+   String[][] months={{"ιανουαρίου","ιανουαριου","ιανουάριος","ιανουαριος"},
+    {"φεβρουαρίου","φεβρουαριου","φεβρουάριος","φεβρουαριος"},
+    {"μαρτίου","μαρτιου","μάρτιος","μαρτιος"},
+    {"απριλίου","απριλιου","απρίλιος","απριλιος"},
+    {"μαΐου","μαιου","μάιος","μαιος"},
+    {"ιουνίου","ιουνιου","ιούνιος","ιουνιος"},
+    {"ιουλίου","ιουλιου","ιούλιος","ιουλιος"},
+    {"αυγούστου","αυγουστου","αύγουστος","αυγουστος"},
+    {"σεπτεμβρίου","σεπτεμβριου","σεπτέμβριος","σεπτεμβριος"},
+    {"οκτωβρίου","οκτωβριου","οκτώβριος","οκτωβριος"},
+    {"νοεμβρίου","νοεμβριου","νοέμβριος","νοεμβριος"},
+    {"δεκεμβρίου","δεκεμβριου","δεκέμβριος","δεκεμβριος"}};
+   for(int i=0;i<months.length&&day<0;i++)
+    for(String mn:months[i]){
+     dm=java.util.regex.Pattern
+      .compile("(\\d{1,2})\\s+"+mn+"(?:\\s+(\\d{4}))?").matcher(s);
+     if(dm.find()&&(heading||weekday>=0)){
+      day=Integer.parseInt(dm.group(1));month=i;
+      if(dm.group(2)!=null)year=Integer.parseInt(dm.group(2));
+      break;
+     }
+    }
+  }
+  if(day>0&&month>=0&&month<12){
+   Calendar cand=(Calendar)base.clone();
+   cand.set(Calendar.YEAR,year>0?year:base.get(Calendar.YEAR));
+   cand.set(Calendar.MONTH,month);cand.set(Calendar.DAY_OF_MONTH,day);
+   cand.set(Calendar.HOUR_OF_DAY,0);cand.set(Calendar.MINUTE,0);
+   cand.set(Calendar.SECOND,0);cand.set(Calendar.MILLISECOND,0);
+   if(year<0){
+    if(cand.getTimeInMillis()<base.getTimeInMillis()-180L*86400000L)
+     cand.add(Calendar.YEAR,1);
+    else if(cand.getTimeInMillis()>base.getTimeInMillis()+180L*86400000L)
+     cand.add(Calendar.YEAR,-1);
+   }
+   int off=(int)Math.round((cand.getTimeInMillis()
+    -base.getTimeInMillis())/86400000.0);
+   return off>=-1&&off<=7?off:Integer.MIN_VALUE;
+  }
+  if(weekday>=0){
+   boolean exact=false;
+   for(String[] dn:days)for(String n:dn)
+    if(s.equals(n)||(heading&&s.startsWith(n)))exact=true;
+   if(!exact)return Integer.MIN_VALUE;
+   int diff=(weekday-base.get(Calendar.DAY_OF_WEEK)+7)%7;
+   if(diff>3)diff-=7;
+   return diff;
+  }
+  return Integer.MIN_VALUE;
+ }
+
+ int bcNextDayOffset(int lastMin,int minutes,int dayOffset){
+  // Only a large backwards jump across midnight starts the
+  // next day. Early morning -> evening is the same day.
+  return lastMin>=0&&lastMin-minutes>360?dayOffset+1:dayOffset;
+ }
+ // v7.26 one-time repair: a reminder saved from the v7.25
+ // wrong-day row (+24h) is moved to the actual start when the
+ // same teams/time now parse exactly one day earlier and no
+ // exact-start match exists. New reminders already use the
+ // corrected BcItem.start directly.
+ void reconcileBcReminders(List<BcItem> items){
+  try{
+   if(sp==null||items==null||items.isEmpty()
+     ||sp.getBoolean("reminders_bc26_migrated",false))return;
+   String raw=sp.getString("reminders","");
+   StringBuilder out=new StringBuilder();boolean changed=false;
+   long now=System.currentTimeMillis();
+   for(String ln:raw.split("\\n")){
+    if(ln.trim().isEmpty())continue;
+    String[] f=ln.split("\\t",-1);
+    if(f.length>=4){
+     try{
+      long st=Long.parseLong(f[0]);int mins=Integer.parseInt(f[1]);
+      BcItem exact=null,shifted=null;
+      for(BcItem it:items){
+       if(!bcTeams(it.title).equals(f[2]))continue;
+       if(it.start==st)exact=it;
+       long delta=st-it.start;
+       if(delta>=23L*3600000L&&delta<=25L*3600000L)shifted=it;
+      }
+      if(exact==null&&shifted!=null&&shifted.start>now
+        &&shifted.start-mins*60000L>now){
+       cancelReminder(this,st,f[2]);
+       st=shifted.start;f[0]=String.valueOf(st);changed=true;
+       scheduleReminder(this,st,mins,f[2],f[3]);
+      }
+     }catch(Exception e){}
+    }
+    if(out.length()>0)out.append("\\n");
+    out.append(String.join("\\t",f));
+   }
+   sp.edit().putString("reminders",out.toString())
+    .putBoolean("reminders_bc26_migrated",true).apply();
+  }catch(Exception e){}
+ }
  String broadcastsText(){
   String md=fetch("https://r.jina.ai/https://www.athletiko.gr/tvprogram");
   List<BcItem> items=new ArrayList<>();
@@ -6292,17 +8094,27 @@ public class MainActivity extends Activity{
    base.set(Calendar.SECOND,0);base.set(Calendar.MILLISECOND,0);
    int dayOffset=0;int lastMin=-1;
    java.util.regex.Pattern tp=java.util.regex.Pattern.compile("^([01]\\d|2[0-3]):([0-5]\\d)$");
-   java.util.HashSet<String> seen=new java.util.HashSet<>();
+   java.util.HashMap<String,BcItem> seen=new java.util.HashMap<>();
    String fav=team().toLowerCase(new Locale("el"));
    for(int i=0;i<lines.size();i++){
+    int headingOffset=bcHeadingOffset(lines.get(i),base);
+    if(headingOffset!=Integer.MIN_VALUE){
+     dayOffset=headingOffset;lastMin=-1;continue;
+    }
     java.util.regex.Matcher m=tp.matcher(lines.get(i));
     if(!m.matches())continue;
     int hour=Integer.parseInt(m.group(1)),min=Integer.parseInt(m.group(2));
     int minutes=hour*60+min;
-    if(lastMin>=0&&lastMin-minutes>360)dayOffset++;
-    else if(lastMin>=0&&lastMin<360&&minutes>=720)dayOffset++;
+    // v7.26 ROOT CAUSE: v7.25 also incremented the day when an
+    // early-morning row (<06:00) was followed by an afternoon/
+    // evening row (>=12:00). That is the SAME Athens day
+    // (e.g. Thu 01:00 -> Thu 19:00), so Thursday evening was
+    // labelled Friday. Only a large backwards jump across
+    // midnight (e.g. 21:00 -> 01:00) starts the next day;
+    // explicit date headings above override this inference.
+    dayOffset=bcNextDayOffset(lastMin,minutes,dayOffset);
     lastMin=minutes;
-    if(dayOffset>1)continue;
+    if(dayOffset>1||dayOffset<-1)continue;
     String comp=i>0?cleanMd(lines.get(i-1)):"";
     String title=i+1<lines.size()?cleanMd(lines.get(i+1)).replaceAll("\\s{2,}"," \u2013 "):""; // v7.18 double-space -> dash
     if(title.length()<2)continue;
@@ -6316,8 +8128,9 @@ public class MainActivity extends Activity{
     st.set(Calendar.HOUR_OF_DAY,hour);st.set(Calendar.MINUTE,min);
     long start=st.getTimeInMillis();
     if(start+150L*60*1000<=System.currentTimeMillis())continue; // already over
-    String key=start+"|"+bcTeams(title).toLowerCase(new Locale("el")).replace("\u2013","-").replace("\u2014","-");if(!seen.add(key))continue;
+    String key=start+"|"+bcTeams(title).toLowerCase(new Locale("el")).replace("\u2013","-").replace("\u2014","-");if(seen.containsKey(key))continue;
     BcItem it=new BcItem(start,comp.isEmpty()?"Αθλητική μετάδοση":comp,title,channel);
+    it.sportIcon=bcSourceSportIcon(comp+" "+title);seen.put(key,it);
     String all=(comp+" "+title).toLowerCase(new Locale("el"));
     it.greek=isGreekTeamText(all);
     it.fav=!team().equals("Όλες")&&all.contains(fav.substring(0,Math.min(5,fav.length())));
@@ -6335,7 +8148,7 @@ public class MainActivity extends Activity{
     Calendar base2=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));
     base2.set(Calendar.HOUR_OF_DAY,0);base2.set(Calendar.MINUTE,0);
     base2.set(Calendar.SECOND,0);base2.set(Calendar.MILLISECOND,0);
-    java.util.HashSet<String> seen2=new java.util.HashSet<>();
+    java.util.HashMap<String,BcItem> seen2=new java.util.HashMap<>();
     addDailyProgramme(items,seen2,base2,0);
     addDailyProgramme(items,seen2,base2,1);
    }catch(Exception e){}
@@ -6361,6 +8174,7 @@ public class MainActivity extends Activity{
    return 0;});
   int max=Math.min(16,items.size());
   bcList=new ArrayList<>(items.subList(0,max));
+  reconcileBcReminders(items);
   StringBuilder out=new StringBuilder();
   for(int i=0;i<max;i++){
    out.append(bcLine(items.get(i)));
@@ -6402,7 +8216,7 @@ public class MainActivity extends Activity{
   boolean isToday=c.get(Calendar.DAY_OF_YEAR)==today.get(Calendar.DAY_OF_YEAR)
     &&c.get(Calendar.YEAR)==today.get(Calendar.YEAR);
   boolean live=it.start<=System.currentTimeMillis();
-  String all=(it.comp+" "+it.title).toLowerCase(new Locale("el"));
+  String all=(it.comp+" "+it.title+" "+it.channel).toLowerCase(new Locale("el"));
   String teams=bcTeams(it.title);
   // v5.0: minute + score coloured, BEFORE channel/teams, e.g.
   // 🔴 LIVE 21′ 2–0 ⚽ MAGENTA SPORT 1 · Κηφισιά – ΟΦΗ
@@ -6413,7 +8227,7 @@ public class MainActivity extends Activity{
   }
   String liveTag="🔴 LIVE"+(liveInfo.isEmpty()?"":" \u0001"+liveInfo+"\u0002");
   String line=(live?liveTag:((isToday?"":df.format(new Date(it.start))+" ")+tf.format(new Date(it.start))))
-    +" "+bcSportIcon(all)+" "+bcChannel(it.channel)+" · "+teams;
+    +" "+(it.sportIcon==null||it.sportIcon.isEmpty()?bcSportIcon(all):it.sportIcon)+" "+bcChannel(it.channel)+" · "+teams;
   if(it.fav)line+=" ★";
   return line;
  }
@@ -6442,7 +8256,10 @@ public class MainActivity extends Activity{
    LinearLayout.LayoutParams dp2=new LinearLayout.LayoutParams(9,9);dp2.setMargins(2,0,20,0);rowItem.addView(dot,dp2);dot.setBackground(dd);
    int rm=reminderMins(it);
    TextView x=tv("",21,false,panelFg());x.setText(bcColored(bcLine(it)+(rm>=0?"  🔔"+(rm==0?"":" -"+rm+"′"):"")));
-   x.setLineSpacing(5f,1.22f);x.setMaxLines(2);x.setEllipsize(android.text.TextUtils.TruncateAt.END);
+   // v7.26: one line per match in the full list too; the
+   // selected row marquee-scrolls instead of wrapping
+   // (photo: «Κάουνας» wrapped to a second line).
+   x.setTag("mmTitle");makeMarquee(x);x.setSelected(false);
    rowItem.addView(x,new LinearLayout.LayoutParams(0,-2,1));
    TextView chev=tv("🔔",20,false,panelMuted());chev.setPadding(14,0,2,0);rowItem.addView(chev);
    Runnable bg=()->{GradientDrawable g=rowItem.isFocused()?(dark?grad(new int[]{alpha(darken(accent(),26),215),alpha(darken(accent(),74),200)},24):grad(new int[]{Color.argb(245,255,255,255),Color.argb(235,222,238,255)},24)):grad(new int[]{Color.argb(0,0,0,0),Color.argb(0,0,0,0)},24);
@@ -6531,11 +8348,37 @@ public class MainActivity extends Activity{
       if(st>System.currentTimeMillis())scheduleReminder(ctx,st,mn,f[2],f[3]);
      }catch(Exception e){}
     }
-    if((sp.getBoolean("goalalerts",false)||sp.getBoolean("clockoverlay",true))&&canOverlay(ctx))startGoalService(ctx,false);
+    for(String ln:sp.getString("tvreminders","").split("\n")){
+     String[] f=ln.split("\t",-1);
+     if(f.length<3)continue;
+     try{long st=Long.parseLong(f[0]);
+      if(st>System.currentTimeMillis())scheduleTvReminder(ctx,st,f[1],f[2]);
+     }catch(Exception e){}}
+    if((sp.getBoolean("goalalerts",false)||pillWanted(sp))&&canOverlay(ctx))startGoalService(ctx,false);
     return;
    }
    String title=i.getStringExtra("title");String channel=i.getStringExtra("channel");
    int mins=i.getIntExtra("mins",0);
+   if(i.getBooleanExtra("center",false)){
+    SharedPreferences sp2=ctx.getSharedPreferences("gr",Context.MODE_PRIVATE);
+    StringBuilder keep=new StringBuilder();
+    for(String ln:sp2.getString("tvreminders","").split("\n")){
+     if(ln.trim().isEmpty())continue;
+     String[] f=ln.split("\t",-1);
+     if(f.length>=3&&f[1].equals(channel)&&f[2].equals(title)
+      &&f[0].equals(String.valueOf(i.getLongExtra("start",0))))continue;
+     keep.append(ln).append("\n");}
+    sp2.edit().putString("tvreminders",keep.toString()).apply();
+    if(canOverlay(ctx)){
+     Intent svc=new Intent(ctx,GoalOverlayService.class);
+     svc.putExtra("centerTitle","🔔 Ξεκινά σε 2 λεπτά");
+     svc.putExtra("centerBody",(title==null?"":title)
+      +(channel!=null&&!channel.isEmpty()?"\n📺 "+channel:""));
+     try{
+      if(Build.VERSION.SDK_INT>=26)ctx.startForegroundService(svc);
+      else ctx.startService(svc);
+      return;
+     }catch(Exception e){}}}
    String head="Προσωπική υπενθύμιση".equals(channel)?"⏰ Υπενθύμιση":mins>0?"⏰ Ξεκινά σε "+mins+" λεπτά":"🔴 Ξεκινά τώρα";
    String body=(title==null?"Αθλητική μετάδοση":title)+(channel!=null&&!channel.isEmpty()?" · 📺 "+channel:"");
    NotificationManager nm=(NotificationManager)ctx.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -6563,6 +8406,790 @@ public class MainActivity extends Activity{
    Toast.makeText(ctx,head+" · "+body,Toast.LENGTH_LONG).show();
   }
  }
+
+
+ // ================= v7.40 TV GUIDE (Πρόγραμμα TV) =================
+ // User 20/12: new add-on in the widget bar, present by default
+ // on install. Big window: channel list (terrestrial ERT/Digea
+ // by default) left, programme right; top filters day /
+ // category / provider / reminders. Magenta/Nova channels only
+ // when enabled in Settings (subscription). Today starts from
+ // the programme playing now (LIVE + progress). OK on a show =
+ // details; reminder 🔔 2 minutes before, centre overlay like
+ // the goal windows (notification fallback without overlay
+ // permission). Data: same public EPG ext.greektv.app already
+ // used by the library (verified 20/12: 263 channels, ~7 days,
+ // title+desc only, NO category field - category is derived
+ // from channel + description keywords, never invented data).
+ TextView wTvGuide=null;
+ List<String[]> tgData=new ArrayList<>(),tgShown=new ArrayList<>(),tgChans=new ArrayList<>();
+ List<Runnable> tgWaiters=new ArrayList<>();
+ boolean tgLoading=false,tgLoaded=false; String tgError="";
+ int tgDay=0,tgCat=0,tgProv=0,tgChanIdx=0,tgSel=0,tgZone=1,tgFIdx=0,tgLastZone=1;
+ Dialog tgDialog=null; LinearLayout tgChanList=null,tgProgList=null,tgFilterRow=null;
+ ScrollView tgChanSv=null,tgProgSv=null; TextView tgProgHead=null;
+ String[] tgCats={"Όλες","Ταινίες","Σειρές","Αθλητικά","Ενημέρωση","Ψυχαγωγία","Παιδικά","Ντοκιμαντέρ","Μουσική","Άλλα"};
+ String[] tgCatIcons={"🏷","🎬","📺","⚽","📰","🎭","🧒","🌍","🎵","✨"};
+ String[][] tgAllChans(){return new String[][]{
+  {"ert1","ΕΡΤ1","free"},{"ert2","ΕΡΤ2","free"},{"ert3","ΕΡΤ3","free"},
+  {"ertnews","ΕΡΤ News","free"},{"ertsports","ΕΡΤ Sports 1","free"},
+  {"ertsports2","ΕΡΤ Sports 2","free"},{"ertsports3","ΕΡΤ Sports 3","free"},
+  {"vouli","Βουλή","free"},{"mega","MEGA","free"},{"ant1","ANT1","free"},
+  {"alpha","ALPHA","free"},{"skai","ΣΚΑΪ","free"},{"star","STAR","free"},
+  {"open","OPEN","free"},{"madtv","MAD TV","free"},{"smile","Smile","free"},
+  {"action24","Action 24","free"},{"bluesky","Blue Sky","free"},
+  {"kontra","Kontra","free"},{"alert","Alert","free"},
+  {"atticatv","Attica TV","free"},{"Naftemporikitv","Ναυτεμπορική TV","free"},
+  {"onetv","One Channel","free"},
+  {"magenta_cinema_1","Magenta Cinema 1","magenta"},
+  {"magenta_cinema_2","Magenta Cinema 2","magenta"},
+  {"magenta_cinema_3","Magenta Cinema 3","magenta"},
+  {"Magenta Series 1","Magenta Series 1","magenta"},
+  {"Magenta Series 2","Magenta Series 2","magenta"},
+  {"Magenta History","Magenta History","magenta"},
+  {"magenta_sport_start","Magenta Sport Start","magenta"},
+  {"magenta_sport_1","Magenta Sport 1","magenta"},
+  {"magenta_sport_2","Magenta Sport 2","magenta"},
+  {"magenta_sport_3","Magenta Sport 3","magenta"},
+  {"magenta_sport_4","Magenta Sport 4","magenta"},
+  {"magenta_sport_5","Magenta Sport 5","magenta"},
+  {"magenta_sport_6","Magenta Sport 6","magenta"},
+  {"magenta_sport_7","Magenta Sport 7","magenta"},
+  {"magenta_sport_8","Magenta Sport 8","magenta"},
+  {"magenta_sport_9","Magenta Sport 9","magenta"},
+  {"magenta_sport_4k","Magenta Sport 4K","magenta"},
+  {"magenta_sport_highlights","Magenta Sport Highlights","magenta"},
+  {"novacinema1","Novacinema 1","nova"},{"novacinema2","Novacinema 2","nova"},
+  {"novacinema3","Novacinema 3","nova"},{"novacinema4","Novacinema 4","nova"},
+  {"novalife","Novalife","nova"},
+  {"novasportsstart","Novasports Start","nova"},
+  {"novasportsprime","Novasports Prime","nova"},
+  {"novasports1","Novasports 1","nova"},{"novasports2","Novasports 2","nova"},
+  {"novasports3","Novasports 3","nova"},{"novasports4","Novasports 4","nova"},
+  {"novasports5","Novasports 5","nova"},{"novasports6","Novasports 6","nova"},
+  {"novasportspl","Novasports Premier League","nova"},
+  {"novasportsnews","Novasports News","nova"},
+  {"novasportsextra1","Novasports Extra 1","nova"},
+  {"novasportsextra2","Novasports Extra 2","nova"},
+  {"novasportsextra3","Novasports Extra 3","nova"}};}
+ boolean tgProvOn(String p){
+  if(p.equals("magenta"))return sp.getBoolean("tg_magenta",false);
+  if(p.equals("nova"))return sp.getBoolean("tg_nova",false);
+  return true;}
+ List<String[]> tgChannels(){
+  List<String[]> out=new ArrayList<>();
+  for(String[] c:tgAllChans()){
+   if(!tgProvOn(c[2]))continue;
+   if(tgProv==1&&!c[2].equals("free"))continue;
+   if(tgProv==2&&!c[2].equals("magenta"))continue;
+   if(tgProv==3&&!c[2].equals("nova"))continue;
+   out.add(c);}
+  if(out.isEmpty())for(String[] c:tgAllChans())if(c[2].equals("free"))out.add(c);
+  return out;}
+ String tgChanName(String id){
+  for(String[] c:tgAllChans())if(c[0].equals(id))return c[1];return id;}
+ int tgProvColor(String p){
+  return p.equals("magenta")?Color.rgb(217,70,239)
+   :p.equals("nova")?Color.rgb(56,150,248):Color.rgb(52,211,153);}
+ String tgCatOf(String chan,String title,String desc){
+  String c=chan.toLowerCase(Locale.ROOT);
+  if(c.contains("sport")||c.equals("ertsports")||c.startsWith("ertsports"))
+   return "Αθλητικά";
+  if(c.contains("cinema"))return "Ταινίες";
+  if(c.equals("smile")||c.contains("kids"))return "Παιδικά";
+  if(c.contains("news")||c.equals("skai")||c.equals("action24")
+   ||c.equals("kontra")||c.equals("alert")||c.equals("bluesky")
+   ||c.equals("Naftemporikitv")||c.equals("vouli"))return "Ενημέρωση";
+  String head=(desc==null?"":desc.substring(0,Math.min(90,desc.length())));
+  String n=normText(title+" "+head);
+  if(n.contains("παιδικ")||n.contains("κινουμεν")||n.contains("animation"))
+   return "Παιδικά";
+  if(n.contains("αθλητ")||n.contains("ποδοσφαιρ")||n.contains("μπασκετ")
+   ||n.contains("αγωνας")||n.contains("πρωταθλημα"))return "Αθλητικά";
+  if(n.contains("ντοκιμαντερ")||n.contains("documentary"))return "Ντοκιμαντέρ";
+  if(n.contains("μουσικ")||n.contains("συναυλι")||n.contains("τραγουδ"))
+   return "Μουσική";
+  if(n.contains("ειδησ")||n.contains("ενημερωτ")||n.contains("δελτιο"))
+   return "Ενημέρωση";
+  if(n.contains("σειρα")||n.contains("επεισοδ"))return "Σειρές";
+  if(n.contains("ταινι")||n.contains("κωμωδι")||n.contains("θριλερ")
+   ||n.contains("περιπετει")||n.contains("ρομαντ")||n.contains("δραμα"))
+   return "Ταινίες";
+  if(n.contains("ψυχαγωγ")||n.contains("εκπομπ")||n.contains("μαγκαζινο")
+   ||n.contains("reality")||n.contains("παιχνιδ")||n.contains("talk"))
+   return "Ψυχαγωγία";
+  return "Άλλα";}
+ String tgCatIcon(String cat){
+  for(int i=0;i<tgCats.length;i++)if(tgCats[i].equals(cat))return tgCatIcons[i];
+  return "✨";}
+ String tgUnescape(String s){
+  if(s==null)return "";
+  s=s.replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"")
+     .replace("&apos;","'").replace("&#39;","'");
+  java.util.regex.Matcher m=java.util.regex.Pattern
+   .compile("&#(\\d+);").matcher(s);
+  StringBuffer sb=new StringBuffer();
+  while(m.find()){int cp=32;try{cp=Integer.parseInt(m.group(1));}catch(Exception e){}
+   m.appendReplacement(sb,java.util.regex.Matcher.quoteReplacement(
+    String.valueOf((char)cp)));}
+  m.appendTail(sb);
+  return sb.toString().replace("&amp;","&").trim();}
+ long tgLastTry=0;
+ List<String[]> tgParseEpg(java.io.File cache)throws Exception{
+  List<String[]> out=new ArrayList<>();
+  Set<String> want=new HashSet<>();
+  for(String[] c:tgAllChans())want.add(c[0]);
+  SimpleDateFormat df=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.ROOT);
+  long now=System.currentTimeMillis();
+  BufferedReader br=new BufferedReader(new InputStreamReader(
+   new java.io.FileInputStream(cache),"UTF-8"));
+  String line,start="",stop="",chan="",title="",desc="";boolean inP=false;
+  java.util.regex.Pattern pp=java.util.regex.Pattern.compile(
+   "start=\"([^\"]+)\"[^>]*stop=\"([^\"]+)\"[^>]*channel=\"([^\"]+)\"");
+  while((line=br.readLine())!=null){
+   String t=line.trim();
+   if(t.startsWith("<programme ")){
+    inP=true;title="";desc="";
+    java.util.regex.Matcher mm=pp.matcher(t);
+    if(mm.find()){start=mm.group(1);stop=mm.group(2);chan=mm.group(3);}
+    else{start="";stop="";chan="";}
+   }else if(inP&&t.startsWith("<title")){
+    title=tgUnescape(t.replaceAll("<[^>]+>",""));
+   }else if(inP&&t.startsWith("<desc")){
+    desc=tgUnescape(t.replaceAll("<[^>]+>","")).replace("\\n","\n");
+   }else if(inP&&t.startsWith("</programme>")){
+    inP=false;
+    if(!want.contains(chan)||title.isEmpty())continue;
+    long st=0,sp2=0;
+    try{st=df.parse(start).getTime();sp2=df.parse(stop).getTime();}
+    catch(Exception e){continue;}
+    if(sp2<=now-12L*3600*1000||st>now+8L*24*3600*1000)continue;
+    String rating="";
+    java.util.regex.Matcher rm=java.util.regex.Pattern
+     .compile("^\\[(K[^\\]]*)\\]\\s*").matcher(title);
+    if(rm.find()){rating=rm.group(1);title=title.substring(rm.end());}
+    if(title.isEmpty())continue;
+    out.add(new String[]{chan,String.valueOf(st),String.valueOf(sp2),
+     title,desc,tgCatOf(chan,title,desc),rating});}}
+  br.close();
+  Collections.sort(out,(a,b)->Long.compare(
+   Long.parseLong(a[1]),Long.parseLong(b[1])));
+  return out;}
+ boolean tgDownloadEpg(java.io.File cache){
+  for(int attempt=0;attempt<3;attempt++){
+   try{
+    HttpURLConnection cn=(HttpURLConnection)new URL(
+     "https://ext.greektv.app/epg/epg.xml").openConnection();
+    cn.setConnectTimeout(12000);cn.setReadTimeout(60000);
+    cn.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android)");
+    cn.setRequestProperty("Accept-Encoding","identity");
+    if(cn.getResponseCode()!=200){cn.disconnect();continue;}
+    java.io.File tmp=new java.io.File(getCacheDir(),"epg744.tmp");
+    InputStream in=cn.getInputStream();
+    java.io.FileOutputStream fo=new java.io.FileOutputStream(tmp);
+    byte[] buf=new byte[65536];int r;String tail="";
+    while((r=in.read(buf))>0){fo.write(buf,0,r);
+     tail=(tail+new String(buf,0,r,"UTF-8"));
+     if(tail.length()>200)tail=tail.substring(tail.length()-200);}
+    fo.close();in.close();cn.disconnect();
+    // only accept a complete file: full EPG is ~15MB and ends </tv>
+    if(tmp.length()>1000000&&tail.contains("</tv>")){
+     cache.delete();if(tmp.renameTo(cache))return true;}
+    tmp.delete();
+   }catch(Exception e){}
+   try{Thread.sleep(2000L*(attempt+1));}catch(Exception e){}}
+  return false;}
+ void tgEnsureLoad(Runnable done){
+  if(tgLoaded&&!tgData.isEmpty()){if(done!=null)done.run();return;}
+  if(done!=null)tgWaiters.add(done);
+  if(tgLoading)return;
+  if(System.currentTimeMillis()-tgLastTry<60000&&!tgError.isEmpty()){
+   List<Runnable> ws=new ArrayList<>(tgWaiters);tgWaiters.clear();
+   for(Runnable w:ws)try{w.run();}catch(Exception e){}return;}
+  tgLoading=true;tgLastTry=System.currentTimeMillis();
+  new Thread(()->{
+   List<String[]> out=new ArrayList<>();String err="";
+   try{
+    java.io.File cache=new java.io.File(getCacheDir(),"epg744.xml");
+    boolean fresh=cache.exists()&&cache.length()>1000000
+     &&System.currentTimeMillis()-cache.lastModified()<6L*3600*1000;
+    if(fresh){try{out=tgParseEpg(cache);}catch(Exception e){out=new ArrayList<>();}}
+    if(out.isEmpty()){
+     // stale/bad/empty cache: download fresh, parse again;
+     // on download failure fall back to any stale cache
+     if(tgDownloadEpg(cache))out=tgParseEpg(cache);
+     else if(cache.exists()&&out.isEmpty())
+      try{out=tgParseEpg(cache);}catch(Exception e){}}
+    if(out.isEmpty()){cache.delete();err="Το πρόγραμμα ήρθε άδειο. Πατήστε ξανά σε λίγο.";}
+   }catch(Exception e){err="Δεν φορτώθηκε το πρόγραμμα. Ελέγξτε το ίντερνετ.";}
+   final List<String[]> fin=out;final String ferr=err;
+   runOnUiThread(()->{
+    tgData=fin;tgError=ferr;tgLoaded=!fin.isEmpty();tgLoading=false;
+    List<Runnable> ws=new ArrayList<>(tgWaiters);tgWaiters.clear();
+    for(Runnable w:ws)try{w.run();}catch(Exception e){}
+    if(wTvGuide!=null)wTvGuide.setText(tgCardBody());});
+  }).start();}
+ String tgTime(long ms){
+  SimpleDateFormat f=new SimpleDateFormat("HH:mm",new Locale("el","GR"));
+  f.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
+  return f.format(new Date(ms));}
+ String tgDayLabel(int off){
+  Calendar c=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));
+  c.add(Calendar.DAY_OF_YEAR,off);
+  if(off==0)return "Σήμερα";
+  if(off==1)return "Αύριο";
+  String[] d={"Κυρ","Δευ","Τρι","Τετ","Πεμ","Παρ","Σάβ"};
+  return d[c.get(Calendar.DAY_OF_WEEK)-1]+" "
+   +c.get(Calendar.DAY_OF_MONTH)+"/"+(c.get(Calendar.MONTH)+1);}
+ List<String[]> tgReminders(){
+  List<String[]> out=new ArrayList<>();long now=System.currentTimeMillis();
+  StringBuilder keep=new StringBuilder();
+  for(String ln:sp.getString("tvreminders","").split("\n")){
+   if(ln.trim().isEmpty())continue;
+   String[] f=ln.split("\t",-1);
+   if(f.length<3)continue;
+   long st=0;try{st=Long.parseLong(f[0]);}catch(Exception e){continue;}
+   if(st<=now)continue;
+   out.add(f);keep.append(ln).append("\n");}
+  sp.edit().putString("tvreminders",keep.toString()).apply();
+  Collections.sort(out,(a,b)->Long.compare(
+   Long.parseLong(a[0]),Long.parseLong(b[0])));
+  return out;}
+ boolean tgHasReminder(String[] it){
+  for(String[] f:tgReminders())
+   if(f[0].equals(it[1])&&f[1].equals(tgChanName(it[0]))&&f[2].equals(it[3]))
+    return true;
+  return false;}
+ String tgCardBody(){
+  if(!tgLoaded){
+   tgEnsureLoad(null);
+   return "ΕΡΤ · Digea\n🔴 τώρα και μετά ›";}
+  if(!tgError.isEmpty()&&tgData.isEmpty())return "📺 Πρόγραμμα\n"+tgError;
+  String last=sp.getString("tg_lastchan","ert1");
+  long now=System.currentTimeMillis();String[] cur=null,next=null;
+  for(String[] it:tgData){
+   if(!it[0].equals(last))continue;
+   long st=Long.parseLong(it[1]),en=Long.parseLong(it[2]);
+   if(st<=now&&now<en)cur=it;
+   else if(st>now&&next==null)next=it;}
+  StringBuilder sb=new StringBuilder();
+  sb.append("📺 ").append(tgChanName(last));
+  if(cur!=null)sb.append("\n🔴 ").append(cur[3]);
+  if(next!=null)sb.append("\n⏭ ").append(tgTime(Long.parseLong(next[1])))
+   .append(" ").append(next[3]);
+  int rn=tgReminders().size();
+  if(rn>0)sb.append("  🔔 ").append(rn);
+  return sb.toString();}
+ void showTvGuide(){
+  tgChans=tgChannels();
+  String last=sp.getString("tg_lastchan","ert1");tgChanIdx=0;
+  for(int i=0;i<tgChans.size();i++)
+   if(tgChans.get(i)[0].equals(last))tgChanIdx=i;
+  tgDay=0;tgCat=0;tgProv=0;tgSel=0;tgZone=1;tgLastZone=1;tgFIdx=0;
+  Dialog d=glassDialog();tgDialog=d;
+  LinearLayout root=panelRootCompact();
+  LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);
+  TextView t=tv("📺  Πρόγραμμα TV",26,true,panelFg());
+  t.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+  head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+  TextView sub=tv("ΕΡΤ · Digea"
+   +(sp.getBoolean("tg_magenta",false)?" · Magenta":"")
+   +(sp.getBoolean("tg_nova",false)?" · Nova":""),14,false,panelMuted());
+  head.addView(sub);
+  TextView x=tv("  ✕  ",20,true,panelMuted());x.setGravity(Gravity.CENTER);
+  x.setOnClickListener(v->d.dismiss());head.addView(x);
+  root.addView(head);
+  tgFilterRow=row();tgFilterRow.setPadding(0,dp(8),0,dp(6));
+  root.addView(tgFilterRow);
+  LinearLayout body=row();body.setGravity(Gravity.TOP);
+  LinearLayout left=new LinearLayout(this);
+  left.setOrientation(LinearLayout.VERTICAL);
+  TextView lh=tv("ΚΑΝΑΛΙΑ",12,true,panelMuted());lh.setLetterSpacing(0.16f);
+  lh.setPadding(dp(6),0,0,dp(4));left.addView(lh);
+  tgChanSv=new ScrollView(this);tgChanSv.setFillViewport(true);
+  tgChanSv.setVerticalScrollBarEnabled(false);
+  tgChanList=new LinearLayout(this);tgChanList.setOrientation(LinearLayout.VERTICAL);
+  tgChanSv.addView(tgChanList);
+  left.addView(tgChanSv,new LinearLayout.LayoutParams(-1,0,1));
+  body.addView(left,new LinearLayout.LayoutParams(dp(238),-1));
+  View vrule=new View(this);
+  vrule.setBackgroundColor(dark?Color.argb(46,255,255,255):Color.argb(46,20,60,110));
+  LinearLayout.LayoutParams vr=new LinearLayout.LayoutParams(1,-1);
+  vr.setMargins(dp(10),0,dp(10),0);body.addView(vrule,vr);
+  LinearLayout right=new LinearLayout(this);
+  right.setOrientation(LinearLayout.VERTICAL);
+  tgProgHead=tv("",15,true,panelFg());tgProgHead.setPadding(dp(6),0,0,dp(4));
+  right.addView(tgProgHead);
+  tgProgSv=new ScrollView(this);tgProgSv.setFillViewport(true);
+  tgProgSv.setVerticalScrollBarEnabled(false);
+  tgProgList=new LinearLayout(this);tgProgList.setOrientation(LinearLayout.VERTICAL);
+  tgProgSv.addView(tgProgList);
+  right.addView(tgProgSv,new LinearLayout.LayoutParams(-1,0,1));
+  body.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+  root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+  TextView hint=tv("◀ φίλτρα / κανάλια   ·   ▶ πρόγραμμα / φίλτρα   ·   ▲ ▼ επιλογή   ·   OK λεπτομέρειες + 🔔   ·   Πίσω βήμα πίσω",
+   13,false,panelMuted());
+  hint.setGravity(Gravity.CENTER);hint.setPadding(0,dp(8),0,0);
+  root.addView(hint);
+  d.setOnDismissListener(dg->{if(tgDialog==d)tgDialog=null;
+   if(wTvGuide!=null)wTvGuide.setText(tgCardBody());});
+  final boolean[] okFresh={false};final boolean[] longFired={false};
+  // v7.41 navigation graph (user: «όταν είσαι στα κανάλια δεν
+  // σε πάει μετά επάνω»): filters(0) <-> channels(1) <->
+  // programme(2). ◀ channels->filters from ANY row, ▶
+  // programme->filters, ▼ filters->last list used, Back steps
+  // back one zone before closing, chips wrap, Page/Channel
+  // keys jump 8 rows in either list.
+  d.setOnKeyListener((dlg,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN)pokeSaver();
+   boolean down=ev.getAction()==KeyEvent.ACTION_DOWN;
+   if(code==KeyEvent.KEYCODE_BACK){
+    if(down){
+     if(tgZone==2){tgZone=1;tgRender();}
+     else if(tgZone==1){tgLastZone=1;tgZone=0;tgRender();}
+     else d.dismiss();}
+    return true;}
+   if(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER
+    ||code==KeyEvent.KEYCODE_NUMPAD_ENTER){
+    if(down&&ev.getRepeatCount()==0){okFresh[0]=true;longFired[0]=false;}
+    if(down&&ev.getRepeatCount()>0&&okFresh[0]&&!longFired[0]
+     &&tgZone==2&&tgSel<tgShown.size()){
+     longFired[0]=true;tgToggleReminder(tgShown.get(tgSel));tgRender();}
+    if(ev.getAction()==KeyEvent.ACTION_UP&&okFresh[0]){
+     okFresh[0]=false;
+     if(!longFired[0]){
+      if(tgZone==0)tgFilterClick(tgFIdx);
+      else if(tgZone==1){tgZone=2;tgLastZone=2;tgRender();}
+      else if(tgSel<tgShown.size())tgDetails(tgShown.get(tgSel));}}
+    return true;}
+   if(!down)return true;
+   if(code==KeyEvent.KEYCODE_DPAD_LEFT){
+    if(tgZone==0)tgFIdx=(tgFIdx+6)%7;
+    else if(tgZone==1){tgLastZone=1;tgZone=0;}
+    else tgZone=1;
+    tgRender();return true;}
+   if(code==KeyEvent.KEYCODE_DPAD_RIGHT){
+    if(tgZone==0)tgFIdx=(tgFIdx+1)%7;
+    else if(tgZone==1){tgZone=2;tgLastZone=2;}
+    else {tgLastZone=2;tgZone=0;}
+    tgRender();return true;}
+   if(code==KeyEvent.KEYCODE_DPAD_UP){
+    if(tgZone==1){
+     if(tgChanIdx>0){tgChanIdx--;tgSel=0;tgSaveChan();}
+     else {tgLastZone=1;tgZone=0;}}
+    else if(tgZone==2){
+     if(tgSel>0)tgSel--;else {tgLastZone=2;tgZone=0;}}
+    tgRender();return true;}
+   if(code==KeyEvent.KEYCODE_DPAD_DOWN){
+    if(tgZone==0)tgZone=tgLastZone;
+    else if(tgZone==1){
+     if(tgChanIdx<tgChans.size()-1){tgChanIdx++;tgSel=0;tgSaveChan();}}
+    else if(tgZone==2)tgSel=Math.min(Math.max(0,tgShown.size()-1),tgSel+1);
+    tgRender();return true;}
+   if(code==KeyEvent.KEYCODE_PAGE_UP||code==KeyEvent.KEYCODE_CHANNEL_UP){
+    if(tgZone==1){tgChanIdx=Math.max(0,tgChanIdx-8);tgSel=0;tgSaveChan();}
+    else if(tgZone==2)tgSel=Math.max(0,tgSel-8);
+    tgRender();return true;}
+   if(code==KeyEvent.KEYCODE_PAGE_DOWN||code==KeyEvent.KEYCODE_CHANNEL_DOWN){
+    if(tgZone==1){tgChanIdx=Math.min(Math.max(0,tgChans.size()-1),
+     tgChanIdx+8);tgSel=0;tgSaveChan();}
+    else if(tgZone==2)tgSel=Math.min(Math.max(0,tgShown.size()-1),tgSel+8);
+    tgRender();return true;}
+   return false;});
+  showPanelBig(d,root);
+  tgRender();
+  tgEnsureLoad(()->{if(tgDialog==d)tgRender();});}
+ void tgSaveChan(){
+  if(tgChanIdx<tgChans.size())
+   sp.edit().putString("tg_lastchan",tgChans.get(tgChanIdx)[0]).apply();}
+ TextView tgChip(String label,boolean cursor,boolean active){
+  TextView c=tv((active?"✓ ":"")+label,15,true,
+   cursor?Color.WHITE:active?Color.rgb(165,243,252):panelFg());
+  c.setGravity(Gravity.CENTER);c.setSingleLine(true);
+  c.setPadding(dp(13),dp(8),dp(13),dp(8));
+  GradientDrawable g=grad(new int[]{
+   cursor?alpha(darken(accent(),10),240)
+    :active?Color.argb(205,14,116,144):Color.argb(110,52,84,140),
+   cursor?alpha(darken(accent(),64),230)
+    :active?Color.argb(195,8,74,110):Color.argb(95,24,48,92)},22);
+  g.setStroke(cursor?3:active?2:1,
+   cursor?Color.WHITE:active?Color.rgb(103,232,249)
+    :Color.argb(90,255,255,255));
+  c.setScaleX(cursor?1.06f:1f);c.setScaleY(cursor?1.06f:1f);
+  c.setBackground(g);
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);
+  p.setMargins(dp(4),0,dp(4),0);c.setLayoutParams(p);
+  return c;}
+ void tgRender(){
+  if(tgDialog==null||tgFilterRow==null)return;
+  tgChans=tgChannels();
+  if(tgChanIdx>=tgChans.size())tgChanIdx=Math.max(0,tgChans.size()-1);
+  // v7.41: provider choice lives in the top menu itself
+  // (user: «στο πάνω μενού επιλογών ελεύθερα και Magenta ή
+  // Nova αν επιλέξεις») - direct chips, ✓ = active filter.
+  String[] labels={"📅 "+tgDayLabel(tgDay),
+   tgCatIcons[tgCat]+" "+tgCats[tgCat],
+   "📡 Όλα","🆓 Ελεύθερα","🟣 Magenta","🔵 Nova",
+   "🔔 "+tgReminders().size()};
+  boolean[] chipActive={tgDay>0,tgCat>0,tgProv==0,tgProv==1,
+   tgProv==2,tgProv==3,false};
+  tgFilterRow.removeAllViews();
+  for(int i=0;i<labels.length;i++){
+   final int fi=i;
+   TextView chip=tgChip(labels[i],tgZone==0&&tgFIdx==i,chipActive[i]);
+   chip.setOnClickListener(v->{tgZone=0;tgFIdx=fi;tgFilterClick(fi);});
+   tgFilterRow.addView(chip);}
+  long now=System.currentTimeMillis();
+  tgChanList.removeAllViews();
+  for(int i=0;i<tgChans.size();i++){
+   final int ci=i;String[] ch=tgChans.get(i);
+   LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);
+   r.setPadding(dp(10),dp(7),dp(8),dp(7));
+   View dot=new View(this);GradientDrawable dd=new GradientDrawable();
+   dd.setShape(GradientDrawable.OVAL);dd.setColor(tgProvColor(ch[2]));
+   LinearLayout.LayoutParams dp2=new LinearLayout.LayoutParams(dp(9),dp(9));
+   dp2.setMargins(0,0,dp(9),0);r.addView(dot,dp2);dot.setBackground(dd);
+   LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+   TextView nm=tv(ch[1],17,true,panelFg());nm.setSingleLine(true);
+   nm.setEllipsize(TextUtils.TruncateAt.END);col.addView(nm);
+   String nowTitle="";
+   if(tgLoaded)for(String[] it:tgData){
+    if(!it[0].equals(ch[0]))continue;
+    long st=Long.parseLong(it[1]),en=Long.parseLong(it[2]);
+    if(st<=now&&now<en){nowTitle="🔴 "+it[3];break;}}
+   TextView nw=tv(nowTitle,12,false,panelMuted());nw.setSingleLine(true);
+   nw.setEllipsize(TextUtils.TruncateAt.END);col.addView(nw);
+   r.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+   boolean selCh=i==tgChanIdx,cursor=tgZone==1&&selCh;
+   GradientDrawable g=grad(new int[]{
+    cursor?alpha(darken(accent(),14),238)
+     :selCh?Color.argb(105,30,80,150):Color.argb(0,0,0,0),
+    cursor?alpha(darken(accent(),68),226)
+     :selCh?Color.argb(90,16,48,96):Color.argb(0,0,0,0)},16);
+   g.setStroke(cursor?3:selCh?1:0,cursor?Color.WHITE:Color.argb(110,255,255,255));
+   r.setBackground(g);r.setScaleX(cursor?1.02f:1f);r.setScaleY(cursor?1.02f:1f);
+   r.setOnClickListener(v->{tgChanIdx=ci;tgSel=0;tgZone=2;tgLastZone=2;tgSaveChan();tgRender();});
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);
+   rp.setMargins(0,dp(2),0,dp(2));tgChanList.addView(r,rp);}
+  String chanId=tgChans.isEmpty()?"":tgChans.get(tgChanIdx)[0];
+  String chanName=tgChans.isEmpty()?"":tgChans.get(tgChanIdx)[1];
+  tgProgHead.setText(chanName+"  ·  "+tgDayLabel(tgDay)
+   +(tgCat>0?"  ·  "+tgCatIcons[tgCat]+" "+tgCats[tgCat]:""));
+  Calendar dc=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));
+  dc.set(Calendar.HOUR_OF_DAY,0);dc.set(Calendar.MINUTE,0);
+  dc.set(Calendar.SECOND,0);dc.set(Calendar.MILLISECOND,0);
+  dc.add(Calendar.DAY_OF_YEAR,tgDay);
+  long dayStart=dc.getTimeInMillis(),dayEnd=dayStart+24L*3600*1000;
+  tgShown=new ArrayList<>();
+  if(tgLoaded)for(String[] it:tgData){
+   if(!it[0].equals(chanId))continue;
+   long st=Long.parseLong(it[1]),en=Long.parseLong(it[2]);
+   boolean inDay=st>=dayStart&&st<dayEnd;
+   boolean nowPlaying=tgDay==0&&st<=now&&now<en;
+   if(!inDay&&!nowPlaying)continue;
+   if(tgDay==0&&en<=now)continue;
+   if(tgCat>0&&!it[5].equals(tgCats[tgCat]))continue;
+   tgShown.add(it);}
+  if(tgSel>=tgShown.size())tgSel=Math.max(0,tgShown.size()-1);
+  tgProgList.removeAllViews();
+  if(!tgLoaded){
+   TextView x=tv("⏳ Φόρτωση προγράμματος…",19,false,panelMuted());
+   x.setPadding(dp(10),dp(18),dp(10),dp(18));tgProgList.addView(x);
+  }else if(tgShown.isEmpty()){
+   TextView x=tv(tgError.isEmpty()
+    ?"🕳 Τίποτα εδώ για αυτή την επιλογή.":"⚠ "+tgError,
+    18,false,panelMuted());
+   x.setPadding(dp(10),dp(18),dp(10),dp(18));tgProgList.addView(x);
+  }
+  for(int i=0;i<tgShown.size();i++){
+   final int pi=i;String[] it=tgShown.get(i);
+   long st=Long.parseLong(it[1]),en=Long.parseLong(it[2]);
+   boolean live=st<=now&&now<en;
+   LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);
+   r.setPadding(dp(12),dp(8),dp(10),dp(8));
+   LinearLayout tcol=new LinearLayout(this);
+   tcol.setOrientation(LinearLayout.VERTICAL);
+   TextView tm=tv(tgTime(st),18,true,live?Color.rgb(255,193,7):panelFg());
+   tm.setGravity(Gravity.CENTER);tcol.addView(tm);
+   TextView te=tv("–"+tgTime(en),12,false,panelMuted());
+   te.setGravity(Gravity.CENTER);tcol.addView(te);
+   r.addView(tcol,new LinearLayout.LayoutParams(dp(74),-2));
+   TextView ic=tv(tgCatIcon(it[5]),19,false,panelFg());
+   ic.setGravity(Gravity.CENTER);
+   r.addView(ic,new LinearLayout.LayoutParams(dp(40),-2));
+   LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+   TextView ti=tv((live?"🔴 ":"")+it[3],19,live,panelFg());
+   ti.setSingleLine(true);ti.setTag("mmTitle");makeMarquee(ti);
+   ti.setSelected(tgZone==2&&i==tgSel);
+   col.addView(ti);
+   if(live&&en>st){
+    LinearLayout bar=new LinearLayout(this);
+    bar.setBackgroundColor(Color.argb(70,255,255,255));
+    View fill=new View(this);fill.setBackgroundColor(Color.rgb(255,193,7));
+    float frac=Math.min(1f,Math.max(0f,(now-st)/(float)(en-st)));
+    bar.addView(fill,new LinearLayout.LayoutParams(0,dp(4),frac));
+    View rest=new View(this);
+    bar.addView(rest,new LinearLayout.LayoutParams(0,dp(4),1f-frac));
+    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(4));
+    bp.setMargins(0,dp(5),dp(8),dp(2));col.addView(bar,bp);}
+   r.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+   if(tgHasReminder(it)){
+    TextView bell=tv("🔔",18,false,Color.rgb(255,193,7));
+    r.addView(bell);}
+   boolean cursor=tgZone==2&&i==tgSel,selRow=i==tgSel;
+   GradientDrawable g=grad(new int[]{
+    cursor?alpha(darken(accent(),14),238)
+     :selRow?Color.argb(95,30,80,150):Color.argb(0,0,0,0),
+    cursor?alpha(darken(accent(),72),226)
+     :selRow?Color.argb(80,16,48,96):Color.argb(0,0,0,0)},16);
+   g.setStroke(cursor?3:selRow?1:0,
+    cursor?Color.WHITE:Color.argb(100,255,255,255));r.setBackground(g);
+   r.setScaleX(cursor?1.012f:1f);r.setScaleY(cursor?1.012f:1f);
+   r.setOnClickListener(v->{tgSel=pi;tgZone=2;tgLastZone=2;tgRender();tgDetails(it);});
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);
+   rp.setMargins(0,dp(2),0,dp(2));tgProgList.addView(r,rp);}
+  tgChanSv.post(()->{
+   if(tgChanIdx<tgChanList.getChildCount()){
+    View v=tgChanList.getChildAt(tgChanIdx);
+    tgChanSv.smoothScrollTo(0,Math.max(0,v.getTop()-dp(60)));}});
+  tgProgSv.post(()->{
+   if(tgSel<tgProgList.getChildCount()){
+    View v=tgProgList.getChildAt(tgSel);
+    tgProgSv.smoothScrollTo(0,Math.max(0,v.getTop()-dp(50)));}});}
+ void tgFilterClick(int fi){
+  if(fi==0){
+   String[] days=new String[7];
+   for(int i=0;i<7;i++)days[i]=(i==tgDay?"✓ ":"")+"📅 "+tgDayLabel(i);
+   showList("📅 Ημέρα",days,w->{tgDay=w;tgSel=0;tgRender();});
+  }else if(fi==1){
+   String[] cats=new String[tgCats.length];
+   for(int i=0;i<tgCats.length;i++)
+    cats[i]=(i==tgCat?"✓ ":"")+tgCatIcons[i]+" "+tgCats[i];
+   showList("🏷 Κατηγορία",cats,w->{tgCat=w;tgSel=0;tgRender();});
+  }else if(fi>=2&&fi<=5){
+   // direct top-menu provider chips: picking Magenta/Nova
+   // here also enables that provider (same flag as Settings)
+   if(fi==4)sp.edit().putBoolean("tg_magenta",true).apply();
+   if(fi==5)sp.edit().putBoolean("tg_nova",true).apply();
+   tgProv=fi-2;tgChanIdx=0;tgSel=0;tgSaveChan();tgRender();
+  }else{
+   List<String[]> rems=tgReminders();
+   if(rems.isEmpty()){
+    Toast.makeText(this,"🔔 Καμία υπενθύμιση — OK σε εκπομπή για να βάλετε",
+     Toast.LENGTH_LONG).show();return;}
+   String[] names=new String[rems.size()];
+   SimpleDateFormat df=new SimpleDateFormat("EEE dd/MM HH:mm",
+    new Locale("el","GR"));
+   df.setTimeZone(TimeZone.getTimeZone("Europe/Athens"));
+   for(int i=0;i<rems.size();i++)
+    names[i]="🔔 "+df.format(new Date(Long.parseLong(rems.get(i)[0])))
+     +" · "+rems.get(i)[1]+" · "+rems.get(i)[2];
+   showList("🔔 Υπενθυμίσεις — OK αφαιρεί",names,w->{
+    String[] f=rems.get(w);
+    tgRemoveReminder(Long.parseLong(f[0]),f[1],f[2]);
+    Toast.makeText(this,"Η υπενθύμιση αφαιρέθηκε",Toast.LENGTH_SHORT).show();
+    tgRender();});}}
+ String tgDescFormat(String desc){
+  // EPG descriptions arrive as one wall of text; break them
+  // into spaced readable lines (sentences / ; parts), no
+  // words changed or invented.
+  if(desc==null||desc.trim().isEmpty())return "Χωρίς περιγραφή.";
+  String d=desc.replace("\n"," ").replaceAll("\\s+"," ").trim();
+  StringBuilder out=new StringBuilder();
+  for(String part:d.split(";")){
+   String q=part.trim();
+   if(q.isEmpty())continue;
+   // split long part into sentences, keep short ones together
+   String[] sents=q.split("(?<=\\.)\\s+(?=[Α-ΩA-Z0-9«])");
+   StringBuilder line=new StringBuilder();
+   for(String sn:sents){
+    if(line.length()>0&&line.length()+sn.length()>150){
+     out.append("•  ").append(line.toString().trim()).append("\n\n");
+     line=new StringBuilder();}
+    if(line.length()>0)line.append(" ");
+    line.append(sn.trim());}
+   if(line.length()>0)
+    out.append("•  ").append(line.toString().trim()).append("\n\n");}
+  String r=out.toString().trim();
+  return r.isEmpty()?d:r;}
+ LinearLayout tgInfoRow(String icon,String label,String value){
+  LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);
+  r.setPadding(dp(14),dp(10),dp(14),dp(10));
+  GradientDrawable g=grad(new int[]{Color.argb(105,36,70,128),
+   Color.argb(90,18,42,84)},18);
+  g.setStroke(1,Color.argb(70,255,255,255));r.setBackground(g);
+  TextView ic=tv(icon,21,false,panelFg());ic.setGravity(Gravity.CENTER);
+  r.addView(ic,new LinearLayout.LayoutParams(dp(42),-2));
+  LinearLayout col=new LinearLayout(this);
+  col.setOrientation(LinearLayout.VERTICAL);
+  TextView lb=tv(label,12,true,panelMuted());lb.setLetterSpacing(0.12f);
+  col.addView(lb);
+  TextView vl=tv(value,19,true,panelFg());vl.setSingleLine(true);
+  vl.setEllipsize(TextUtils.TruncateAt.END);col.addView(vl);
+  r.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);
+  rp.setMargins(0,dp(4),0,dp(4));r.setLayoutParams(rp);
+  return r;}
+ void tgDetails(String[] it){
+  long st=Long.parseLong(it[1]),en=Long.parseLong(it[2]);
+  long now=System.currentTimeMillis();boolean live=st<=now&&now<en;
+  Dialog d=glassDialog();
+  Calendar dc=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));
+  dc.setTimeInMillis(st);
+  String[] dn={"Κυριακή","Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Παρασκευή","Σάββατο"};
+  LinearLayout root=panelRootCompact();
+  LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);
+  View accent=new View(this);
+  accent.setBackground(grad(new int[]{lighten(accent(),38),
+   darken(accent(),28)},8));
+  LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(6),dp(46));
+  ap.setMargins(0,0,dp(16),0);head.addView(accent,ap);
+  TextView t=tv((live?"🔴 ":"")+it[3],30,true,panelFg());
+  t.setSingleLine(true);t.setEllipsize(TextUtils.TruncateAt.END);
+  t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+  head.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+  if(live){
+   TextView lv=tv("  🔴 ΤΩΡΑ  ",16,true,Color.WHITE);
+   lv.setGravity(Gravity.CENTER);lv.setPadding(dp(12),dp(6),dp(12),dp(6));
+   GradientDrawable lg=new GradientDrawable();
+   lg.setCornerRadius(dp(20));lg.setColor(Color.argb(215,185,28,28));
+   lv.setBackground(lg);head.addView(lv);}
+  root.addView(head);
+  View rule=new View(this);
+  rule.setBackgroundColor(dark?Color.argb(58,255,255,255)
+   :Color.argb(60,20,60,110));
+  LinearLayout.LayoutParams rp2=new LinearLayout.LayoutParams(-1,1);
+  rp2.setMargins(0,dp(14),0,dp(10));root.addView(rule,rp2);
+  LinearLayout body=row();body.setGravity(Gravity.TOP);
+  // left: info cards with icons, one fact per card
+  LinearLayout left=new LinearLayout(this);
+  left.setOrientation(LinearLayout.VERTICAL);
+  left.addView(tgInfoRow("📺","ΚΑΝΑΛΙ",tgChanName(it[0])));
+  left.addView(tgInfoRow("📅","ΗΜΕΡΑ",
+   dn[dc.get(Calendar.DAY_OF_WEEK)-1]+" "
+   +dc.get(Calendar.DAY_OF_MONTH)+"/"+(dc.get(Calendar.MONTH)+1)));
+  left.addView(tgInfoRow("🕐","ΩΡΑ",
+   tgTime(st)+" – "+tgTime(en)));
+  left.addView(tgInfoRow("⏱","ΔΙΑΡΚΕΙΑ",
+   Math.max(1,(en-st)/60000)+" λεπτά"));
+  left.addView(tgInfoRow(tgCatIcon(it[5]),"ΚΑΤΗΓΟΡΙΑ",it[5]));
+  if(!it[6].isEmpty())
+   left.addView(tgInfoRow("🔞","ΚΑΤΑΛΛΗΛΟΤΗΤΑ",it[6]));
+  if(tgHasReminder(it))
+   left.addView(tgInfoRow("🔔","ΥΠΕΝΘΥΜΙΣΗ","2′ πριν ✓"));
+  if(live&&en>st){
+   LinearLayout bar=new LinearLayout(this);
+   bar.setBackgroundColor(Color.argb(70,255,255,255));
+   View fill=new View(this);fill.setBackgroundColor(Color.rgb(255,193,7));
+   float frac=Math.min(1f,Math.max(0f,(now-st)/(float)(en-st)));
+   bar.addView(fill,new LinearLayout.LayoutParams(0,dp(6),frac));
+   View rest=new View(this);
+   bar.addView(rest,new LinearLayout.LayoutParams(0,dp(6),1f-frac));
+   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(6));
+   bp.setMargins(dp(4),dp(12),dp(4),dp(2));left.addView(bar,bp);
+   TextView rem=tv("⏳ Απομένουν "
+    +Math.max(1,(en-now)/60000)+" λεπτά",15,false,panelMuted());
+   rem.setGravity(Gravity.CENTER);left.addView(rem);}
+  body.addView(left,new LinearLayout.LayoutParams(dp(320),-2));
+  View vrule=new View(this);
+  vrule.setBackgroundColor(dark?Color.argb(46,255,255,255)
+   :Color.argb(46,20,60,110));
+  LinearLayout.LayoutParams vr=new LinearLayout.LayoutParams(1,-1);
+  vr.setMargins(dp(18),0,dp(18),0);body.addView(vrule,vr);
+  // right: description, spaced lines, ▲▼ scrolls
+  LinearLayout right=new LinearLayout(this);
+  right.setOrientation(LinearLayout.VERTICAL);
+  TextView rh=tv("📝  ΠΕΡΙΓΡΑΦΗ",13,true,panelMuted());
+  rh.setLetterSpacing(0.16f);rh.setPadding(dp(6),0,0,dp(6));
+  right.addView(rh);
+  final ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
+  sv.setVerticalScrollBarEnabled(false);
+  TextView desc=tv(tgDescFormat(it[4]),20,false,panelFg());
+  desc.setLineSpacing(7f,1.32f);desc.setPadding(dp(8),dp(4),dp(14),dp(10));
+  sv.addView(desc);
+  right.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+  body.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+  root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+  boolean has=tgHasReminder(it);
+  Button bell=panelButton(st<=now?"🔴 Έχει ξεκινήσει"
+   :has?"✕ Αφαίρεση 🔔":"🔔 Υπενθύμιση 2′ πριν",v->{
+    if(st>now){tgToggleReminder(it);d.dismiss();tgRender();}});
+  LinearLayout foot=panelFooter(d,bell);root.addView(foot);
+  d.setOnKeyListener((dlg,code,ev)->{
+   if(ev.getAction()==KeyEvent.ACTION_DOWN)pokeSaver();
+   if(ev.getAction()!=KeyEvent.ACTION_DOWN)return false;
+   if(code==KeyEvent.KEYCODE_DPAD_DOWN){
+    sv.smoothScrollBy(0,dp(90));return true;}
+   if(code==KeyEvent.KEYCODE_DPAD_UP){
+    sv.smoothScrollBy(0,-dp(90));return true;}
+   if(code==KeyEvent.KEYCODE_PAGE_DOWN||code==KeyEvent.KEYCODE_CHANNEL_DOWN){
+    sv.smoothScrollBy(0,dp(320));return true;}
+   if(code==KeyEvent.KEYCODE_PAGE_UP||code==KeyEvent.KEYCODE_CHANNEL_UP){
+    sv.smoothScrollBy(0,-dp(320));return true;}
+   return false;});
+  showPanelBig(d,root);
+  bell.postDelayed(()->bell.requestFocus(),140);}
+ void tgToggleReminder(String[] it){
+  long st=Long.parseLong(it[1]);
+  if(st<=System.currentTimeMillis()){
+   Toast.makeText(this,"🔴 Έχει ήδη ξεκινήσει",Toast.LENGTH_SHORT).show();return;}
+  String chan=tgChanName(it[0]);
+  if(tgHasReminder(it)){
+   tgRemoveReminder(st,chan,it[3]);
+   Toast.makeText(this,"Η υπενθύμιση αφαιρέθηκε",Toast.LENGTH_SHORT).show();
+   return;}
+  String cur=sp.getString("tvreminders","");
+  sp.edit().putString("tvreminders",cur+st+"\t"+chan+"\t"
+   +it[3].replace("\t"," ")+"\n").apply();
+  scheduleTvReminder(this,st,chan,it[3]);
+  Toast.makeText(this,"🔔 "+it[3]+" — ειδοποίηση 2′ πριν",
+   Toast.LENGTH_LONG).show();
+  if(!canOverlay(this)){
+   Toast.makeText(this,
+    "Για πλαίσιο στη μέση της οθόνης: άδεια «Εμφάνιση πάνω από άλλες εφαρμογές»",
+    Toast.LENGTH_LONG).show();
+   try{startActivity(new Intent(
+    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+    Uri.parse("package:"+getPackageName())));}catch(Exception e){}}}
+ void tgRemoveReminder(long st,String chan,String title){
+  StringBuilder keep=new StringBuilder();
+  for(String ln:sp.getString("tvreminders","").split("\n")){
+   if(ln.trim().isEmpty())continue;
+   String[] f=ln.split("\t",-1);
+   if(f.length>=3&&f[0].equals(String.valueOf(st))
+    &&f[1].equals(chan)&&f[2].equals(title))continue;
+   keep.append(ln).append("\n");}
+  sp.edit().putString("tvreminders",keep.toString()).apply();
+  cancelTvReminder(this,st,chan,title);}
+ static PendingIntent tvReminderIntent(Context ctx,long start,
+  String channel,String title){
+  Intent i=new Intent(ctx,ReminderReceiver.class);
+  i.setAction("gr.ellinikos.launcher.TVREMIND."+start+"."
+   +(channel+title).hashCode());
+  i.putExtra("start",start);i.putExtra("mins",2);
+  i.putExtra("title",title);i.putExtra("channel",channel);
+  i.putExtra("center",true);
+  int flags=PendingIntent.FLAG_UPDATE_CURRENT;
+  if(Build.VERSION.SDK_INT>=23)flags|=PendingIntent.FLAG_IMMUTABLE;
+  return PendingIntent.getBroadcast(ctx,
+   (int)(start/60000)+(channel+title).hashCode(),i,flags);}
+ static void scheduleTvReminder(Context ctx,long start,
+  String channel,String title){
+  long when=start-2*60000L;
+  if(when<=System.currentTimeMillis())when=System.currentTimeMillis()+5000;
+  AlarmManager am=(AlarmManager)ctx.getSystemService(Context.ALARM_SERVICE);
+  if(am==null)return;
+  PendingIntent pi=tvReminderIntent(ctx,start,channel,title);
+  try{
+   if(Build.VERSION.SDK_INT>=23)
+    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
+   else am.setExact(AlarmManager.RTC_WAKEUP,when,pi);
+  }catch(Exception e){
+   try{am.set(AlarmManager.RTC_WAKEUP,when,pi);}catch(Exception e2){}}}
+ static void cancelTvReminder(Context ctx,long start,
+  String channel,String title){
+  AlarmManager am=(AlarmManager)ctx.getSystemService(Context.ALARM_SERVICE);
+  if(am!=null)am.cancel(tvReminderIntent(ctx,start,channel,title));}
 
  // ================= Simkl / Reminders =================
  // ---- Simkl (optional): PIN/device connect, token on device only.
@@ -7159,7 +9786,7 @@ public class MainActivity extends Activity{
      +"• Αγώνες: ελληνικές ομάδες, η αγαπημένη σας ομάδα και όσοι έχουν τηλεοπτική μετάδοση στο πρόγραμμα δεξιά. Τέλος περιόδου μόνο για ελληνικές/αγαπημένη, για να μην γεμίζει ειδοποιήσεις από όλα τα EuroLeague.\n"
      +"• Φεύγει μόνο του σε 12 δευτερόλεπτα, δεν παίρνει το τηλεχειριστήριο.\n"
      +"• Σέβεται την επιλογή αθλήματος. Έλεγχος κάθε 20 δευτερόλεπτα, άρα μπορεί να αργήσει έως ~20 δευτερόλεπτα.\n"
-     +"• Ρολόι: μικρό ψηφιακό ρολόι πάνω μέση σε εφαρμογές και αρχική, με διακριτικό 🔒 VPN δίπλα του μόνο όταν το VPN είναι ενεργό. Ξεχωριστό ON/OFF από εδώ.\n"
+     +"• Ρολόι: μικρό ψηφιακό ρολόι πάνω μέση σε εφαρμογές και αρχική, με μικρά εικονίδια κατάστασης δίπλα του, πράσινο ενεργό / κόκκινο ανενεργό. Ξεχωριστό ON/OFF από εδώ.\n"
      +"• Κλείνουν όποτε θέλετε από εδώ: OFF. Χρειάζεται μία φορά η άδεια «Εμφάνιση πάνω από άλλες εφαρμογές».");
    }
   });
@@ -7167,6 +9794,7 @@ public class MainActivity extends Activity{
  public static class GoalOverlayService extends Service{
   Handler h=new Handler(Looper.getMainLooper());
   WindowManager wm; View current=null,clockView=null; boolean showing=false,polling=false,dead=false;
+  TextView pillClock=null; StatusIcon[] pillIcons=new StatusIcon[7]; List<String[]> pillVpnCache=null; long pillVpnAt=0;
   ArrayDeque<String[]> queue=new ArrayDeque<>();
   String[] greekTeams={"Παναθηναϊκ","Ολυμπιακ","ΑΕΚ","ΠΑΟΚ","Άρης","Αρης","ΟΦΗ","Ατρόμητ","Αστέρας Τρίπολης","Παναιτωλικ","Βόλος","Λαμία","Λεβαδειακ","Κηφισιά","Πανσερραϊκ","Καλλιθέα","Ηρακλής","ΑΕΛ","Ελλάδα","Ελλάς"};
   public IBinder onBind(Intent i){return null;}
@@ -7197,20 +9825,24 @@ public class MainActivity extends Activity{
   boolean clockOn(){return getSharedPreferences("gr",MODE_PRIVATE).getBoolean("clockoverlay",true);}
   Runnable pollRun=new Runnable(){public void run(){
    if(dead)return;
-   if(!alertsOn()&&!clockOn()){stopSelf();return;}
+   if(!alertsOn()&&!pillWanted(getSharedPreferences("gr",MODE_PRIVATE))&&!showing&&queue.isEmpty()){stopSelf();return;}
    if(alertsOn())poll();
    h.postDelayed(this,20000);
   }};
   Runnable clockRun=new Runnable(){public void run(){
    if(dead)return;
-   if(!alertsOn()&&!clockOn()){stopSelf();return;}
+   if(!alertsOn()&&!pillWanted(getSharedPreferences("gr",MODE_PRIVATE))&&!showing&&queue.isEmpty()){stopSelf();return;}
    updateClock();
-   h.postDelayed(this,5000);
+   h.postDelayed(this,1000);
   }};
   public int onStartCommand(Intent i,int f,int id){
-   if(i!=null&&i.getBooleanExtra("test",false)){
+   if(i!=null&&i.getStringExtra("centerTitle")!=null){
+    final String ct=i.getStringExtra("centerTitle");
+    final String cb=i.getStringExtra("centerBody");
+    h.post(()->{queue.add(new String[]{ct,cb==null?"":cb,"1"});showNext();});
+   }else if(i!=null&&i.getBooleanExtra("test",false)){
     enqueue("⚽ ΓΚΟΛ! Παλέρμο 62′","Γκαμπριελόνι, Αλεσάντρο\nΜπολόνια 1–1 Παλέρμο\nΔοκιμή — έτσι θα φαίνεται");
-   }else if(!alertsOn()&&!clockOn()){
+   }else if(!alertsOn()&&!pillWanted(getSharedPreferences("gr",MODE_PRIVATE))){
     stopSelf();return START_NOT_STICKY;
    }
    updateClock();
@@ -7234,34 +9866,33 @@ public class MainActivity extends Activity{
   }
   boolean vpnActive(){return vpnActiveCtx(this);}
   void removeClock(){
-   if(clockView!=null){try{wm.removeView(clockView);}catch(Exception e){}clockView=null;}
+   if(clockView!=null){try{wm.removeView(clockView);}catch(Exception e){}clockView=null;pillClock=null;}
   }
   void updateClock(){
    if(dead)return;
-   if(!clockOn()||!canOverlay(this)){removeClock();return;}
-   String txt=new SimpleDateFormat("HH:mm",new Locale("el","GR")).format(new Date())
-     +(vpnActive()?"  🔒 VPN":"");
+   // v7.46: while the home screen is in front it draws the pill
+   // itself; the overlay must NOT draw a second clock over it.
+   // Over other apps the overlay shows the SAME pill component.
+   SharedPreferences p2=getSharedPreferences("gr",MODE_PRIVATE);
+   if(homeForeground||!pillWanted(p2)||!canOverlay(this)){removeClock();return;}
+   long now=System.currentTimeMillis();
+   if(pillVpnCache==null||now-pillVpnAt>=60000){pillVpnCache=vpnAppsCtx(this);pillVpnAt=now;}
    if(clockView==null){
-    TextView t=new TextView(this);
-    // v7.1: discreet + see-through - app menus behind remain visible
-    t.setTextSize(15);t.setTextColor(Color.argb(235,240,246,252));
-    t.setTypeface(Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER);
-    t.setPadding(dp(11),dp(3),dp(11),dp(3));
-    t.setShadowLayer(4f,0f,1f,Color.argb(200,0,0,0));
-    GradientDrawable g=new GradientDrawable();
-    g.setColor(Color.argb(64,10,14,20));g.setCornerRadius(dp(14));
-    g.setStroke(dp(1),Color.argb(45,180,205,235));
-    t.setBackground(g);t.setElevation(dp(8));
-    t.setText(txt);
-    try{wm.addView(t,overlayLp(Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(6)));}
+    TextView[] co=new TextView[1];
+    LinearLayout pill=makeStatusPill(this,co,pillIcons);pillClock=co[0];
+    boolean vis=refreshStatusPill(this,p2,pillClock,pillIcons,pill,pillVpnCache,true);
+    if(!vis)return;
+    try{wm.addView(pill,overlayLp(Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(6)));}
     catch(Exception e){clockView=null;return;}
-    clockView=t;
+    clockView=pill;
    }else{
-    ((TextView)clockView).setText(txt);
+    boolean vis=refreshStatusPill(this,p2,pillClock,pillIcons,
+      (LinearLayout)clockView,pillVpnCache,true);
+    if(!vis)removeClock();
    }
   }
   void enqueue(final String title,final String body){
-   h.post(()->{queue.add(new String[]{title,body});showNext();});
+   h.post(()->{queue.add(new String[]{title,body,"0"});showNext();});
   }
   void removeCurrent(){
    if(current!=null){try{wm.removeView(current);}catch(Exception e){}current=null;}
@@ -7276,12 +9907,14 @@ public class MainActivity extends Activity{
    t.setTextSize(17);t.setTextColor(Color.rgb(226,234,244));
    t.setTypeface(Typeface.DEFAULT_BOLD);
    t.setPadding(dp(18),dp(14),dp(18),dp(14));
-   t.setMaxWidth(dp(440));
+   boolean center=m.length>2&&m[2].equals("1");
+   if(center)t.setGravity(Gravity.CENTER);
+   t.setMaxWidth(dp(center?540:440));
    GradientDrawable g=new GradientDrawable();
    g.setColor(Color.argb(228,13,17,23));g.setCornerRadius(dp(18));
    g.setStroke(dp(2),Color.argb(220,52,211,153));
    t.setBackground(g);t.setElevation(dp(8));
-   try{wm.addView(t,overlayLp(Gravity.TOP|Gravity.START,dp(28),dp(42)));}
+   try{wm.addView(t,center?overlayLp(Gravity.CENTER,0,0):overlayLp(Gravity.TOP|Gravity.START,dp(28),dp(42)));}
    catch(Exception e){stopSelf();return;}
    current=t;showing=true;
    // blink for the first ~4 seconds, then steady
